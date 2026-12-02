@@ -10,8 +10,10 @@ import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_audio_player.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_colorful_icon.dart';
+import 'package:rikipath_mobile/features/catalog/application/jlpt_catalog_controller.dart';
 import 'package:rikipath_mobile/features/placement_test/application/placement_test_controller.dart';
 import 'package:rikipath_mobile/features/placement_test/domain/placement_test.dart';
+import 'package:rikipath_mobile/features/placement_test/presentation/widgets/placement_comparison_card.dart';
 
 class PlacementTestScreen extends ConsumerStatefulWidget {
   const PlacementTestScreen({super.key});
@@ -139,6 +141,7 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
               state: state,
               result: state.result!,
               onRetake: controller.prepareRetake,
+              onCompareAttempts: () => unawaited(controller.loadComparison()),
               onApplyRecommendation: () async {
                 final applied = await controller.applyRecommendation();
                 if (applied && context.mounted) {
@@ -168,6 +171,13 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
           }
           return _PlacementIntroView(
             state: state,
+            onSwitchScope: (mode, levelId) => unawaited(
+              controller.switchScope(
+                assessmentMode: mode,
+                assessmentLevelId: levelId,
+              ),
+            ),
+            onCompareAttempts: () => unawaited(controller.loadComparison()),
             onStart: () {
               if (state.shouldRetryResultRecovery) {
                 unawaited(controller.refreshStatus());
@@ -190,15 +200,39 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
   }
 }
 
-class _PlacementIntroView extends StatelessWidget {
-  const _PlacementIntroView({required this.state, required this.onStart});
+class _PlacementIntroView extends ConsumerWidget {
+  const _PlacementIntroView({
+    required this.state,
+    required this.onStart,
+    required this.onSwitchScope,
+    required this.onCompareAttempts,
+  });
 
   final PlacementTestFlowState state;
   final VoidCallback onStart;
+  final void Function(String mode, int? levelId) onSwitchScope;
+  final VoidCallback onCompareAttempts;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final status = state.status;
+    final allowance = status.attemptAllowance;
+    final quotaExhausted =
+        status.quotaInitialized &&
+        !status.canStartNewAttempt &&
+        !status.hasActiveAttempt &&
+        !state.shouldRetryResultRecovery;
+    final activeMode = state.selectedAssessmentMode ?? status.assessmentMode;
+    final catalogLevels = ref.watch(jlptCatalogControllerProvider).asData?.value ?? const [];
+    final availableLevels = catalogLevels
+        .where(
+          (item) =>
+              item.code.toUpperCase() != 'N1' &&
+              (status.availableAssessmentLevelIds.isEmpty ||
+                  status.availableAssessmentLevelIds.contains(item.id)),
+        )
+        .toList(growable: false);
+
     return ListView(
       key: const ValueKey<String>('placement_test_intro_view'),
       padding: const EdgeInsets.fromLTRB(
@@ -218,7 +252,6 @@ class _PlacementIntroView extends StatelessWidget {
                   const SakuraColorfulIcon(
                     type: SakuraColorfulIconType.placementTest,
                     size: 40,
-                    useEmoji: true,
                   ),
                   const SizedBox(width: AppSpacing.space3),
                   Expanded(
@@ -241,6 +274,110 @@ class _PlacementIntroView extends StatelessWidget {
                   ),
                 ],
               ),
+              if (status.quotaInitialized && allowance != null) ...[
+                const SizedBox(height: AppSpacing.space3),
+                Wrap(
+                  spacing: AppSpacing.space2,
+                  runSpacing: AppSpacing.space2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    RikiStatusBadge(
+                      key: const ValueKey<String>('placement_quota_badge'),
+                      label: 'Còn ${allowance.remaining}/${allowance.limit} lượt',
+                      tone: allowance.remaining > 0
+                          ? RikiStatusTone.brand
+                          : RikiStatusTone.warning,
+                    ),
+                    if (status.isGoalConfirmed && status.targetJlptLevelName != null)
+                      RikiStatusBadge(
+                        label: 'Mục tiêu: JLPT ${status.targetJlptLevelName}',
+                        tone: RikiStatusTone.info,
+                      ),
+                  ],
+                ),
+              ],
+              if (status.isGoalConfirmed &&
+                  status.placementCompatibilityStatus ==
+                      'INSUFFICIENT_FOR_TARGET' &&
+                  status.placementCompatibilityReason != null) ...[
+                const SizedBox(height: AppSpacing.space3),
+                Container(
+                  key: const ValueKey<String>(
+                    'placement_compatibility_warning',
+                  ),
+                  padding: const EdgeInsets.all(AppSpacing.space3),
+                  decoration: BoxDecoration(
+                    color: AppColors.warningBackground,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.warningBorder),
+                  ),
+                  child: Text(
+                    status.placementCompatibilityReason!,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.warningText,
+                    ),
+                  ),
+                ),
+              ],
+              if (status.quotaInitialized) ...[
+                const SizedBox(height: AppSpacing.space4),
+                Text(
+                  'Phương thức đánh giá',
+                  style: AppTypography.cardTitle,
+                ),
+                const SizedBox(height: AppSpacing.space2),
+                Wrap(
+                  spacing: AppSpacing.space2,
+                  runSpacing: AppSpacing.space2,
+                  children: [
+                    ChoiceChip(
+                      key: const ValueKey<String>('placement_mode_comprehensive'),
+                      label: const Text('Tổng hợp (N5–N3)'),
+                      selected: activeMode == 'COMPREHENSIVE',
+                      onSelected: state.isStarting
+                          ? null
+                          : (_) => onSwitchScope('COMPREHENSIVE', null),
+                    ),
+                    ChoiceChip(
+                      key: const ValueKey<String>('placement_mode_targeted'),
+                      label: const Text('Theo cấp độ JLPT'),
+                      selected: activeMode != 'COMPREHENSIVE',
+                      onSelected: state.isStarting
+                          ? null
+                          : (_) => onSwitchScope(
+                              'TARGETED',
+                              state.selectedAssessmentLevelId ??
+                                  status.targetJlptLevelId ??
+                                  availableLevels.firstOrNull?.id,
+                            ),
+                    ),
+                  ],
+                ),
+                if (activeMode != 'COMPREHENSIVE' &&
+                    availableLevels.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.space2),
+                  Wrap(
+                    spacing: AppSpacing.space2,
+                    runSpacing: AppSpacing.space2,
+                    children: [
+                      for (final lvl in availableLevels)
+                        ChoiceChip(
+                          key: ValueKey<String>(
+                            'placement_scope_level_${lvl.code}',
+                          ),
+                          label: Text(lvl.code),
+                          selected:
+                              (state.selectedAssessmentLevelId ??
+                                  status.targetJlptLevelId) ==
+                              lvl.id,
+                          onSelected: state.isStarting
+                              ? null
+                              : (_) => onSwitchScope('TARGETED', lvl.id),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
               if (status.hasCompletedPlacementTest) ...[
                 const SizedBox(height: AppSpacing.space4),
                 Container(
@@ -275,7 +412,39 @@ class _PlacementIntroView extends StatelessWidget {
                           ),
                         ),
                       ],
+                      if (status.completedAttempts.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.space2),
+                        for (final item in status.completedAttempts)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              'Lần ${item.attemptNumber}: '
+                              '${item.scorePercent?.toStringAsFixed(0) ?? '-'}%',
+                              style: AppTypography.metadata.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                      ],
                     ],
+                  ),
+                ),
+              ],
+              if (quotaExhausted) ...[
+                const SizedBox(height: AppSpacing.space3),
+                Container(
+                  key: const ValueKey<String>('placement_quota_exhausted_banner'),
+                  padding: const EdgeInsets.all(AppSpacing.space3),
+                  decoration: BoxDecoration(
+                    color: AppColors.warningBackground,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.warningBorder),
+                  ),
+                  child: Text(
+                    context.l10n.placementIssueAttemptLimitReached,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.warningText,
+                    ),
                   ),
                 ),
               ],
@@ -299,11 +468,29 @@ class _PlacementIntroView extends StatelessWidget {
                           ? context.l10n.placementRetake
                           : context.l10n.placementStart),
                 leadingIcon: Icons.play_arrow_rounded,
-                onPressed: state.isStarting ? null : onStart,
+                onPressed: state.isStarting || quotaExhausted ? null : onStart,
               ),
+              if (status.completedAttempts.length >= 2) ...[
+                const SizedBox(height: AppSpacing.space3),
+                RikiSecondaryButton(
+                  key: const ValueKey<String>(
+                    'placement_compare_attempts_button',
+                  ),
+                  label: state.isLoadingComparison
+                      ? 'Đang tải so sánh...'
+                      : 'So sánh Lần 1 vs Lần 2',
+                  onPressed: state.isLoadingComparison
+                      ? null
+                      : onCompareAttempts,
+                ),
+              ],
             ],
           ),
         ),
+        if (state.comparison != null) ...[
+          const SizedBox(height: AppSpacing.space4),
+          PlacementComparisonCard(comparison: state.comparison!),
+        ],
       ],
     );
   }
@@ -366,23 +553,41 @@ class _PlacementActiveAttemptView extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Container(
-                    key: const ValueKey<String>('placement_test_timer_badge'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.space3,
-                      vertical: AppSpacing.space1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.brandTint,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '$minutes:$seconds',
-                      style: AppTypography.metadata.copyWith(
-                        color: AppColors.brandPrimary,
-                        fontWeight: FontWeight.w700,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (state.isAutosaving || state.lastAutosavedAt != null)
+                        Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.space2),
+                          child: Text(
+                            state.isAutosaving ? 'Đang lưu...' : 'Đã lưu',
+                            key: const ValueKey<String>(
+                              'placement_autosave_badge',
+                            ),
+                            style: AppTypography.metadata.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      Container(
+                        key: const ValueKey<String>('placement_test_timer_badge'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.space3,
+                          vertical: AppSpacing.space1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.brandTint,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$minutes:$seconds',
+                          style: AppTypography.metadata.copyWith(
+                            color: AppColors.brandPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
@@ -661,6 +866,7 @@ class _PlacementResultView extends StatelessWidget {
     required this.state,
     required this.result,
     required this.onRetake,
+    required this.onCompareAttempts,
     required this.onApplyRecommendation,
     required this.onSetExamDate,
     required this.onOpenStandardRoadmap,
@@ -669,6 +875,7 @@ class _PlacementResultView extends StatelessWidget {
   final PlacementTestFlowState state;
   final PlacementTestResult result;
   final VoidCallback onRetake;
+  final VoidCallback onCompareAttempts;
   final VoidCallback onApplyRecommendation;
   final VoidCallback onSetExamDate;
   final VoidCallback onOpenStandardRoadmap;
@@ -730,6 +937,24 @@ class _PlacementResultView extends StatelessWidget {
                   ),
                 ],
               ),
+              if (result.assessmentMessage != null &&
+                  result.assessmentMessage!.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.space3),
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.space3),
+                  decoration: BoxDecoration(
+                    color: AppColors.brandTint,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.brandBorder),
+                  ),
+                  child: Text(
+                    result.assessmentMessage!,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.brandStrong,
+                    ),
+                  ),
+                ),
+              ],
               if (result.levelBreakdowns.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.space4),
                 Text(
@@ -872,15 +1097,40 @@ class _PlacementResultView extends StatelessWidget {
                   child: Text(context.l10n.placementOpenStandardRoadmap),
                 ),
               ],
+              if (state.status.completedAttempts.length >= 2) ...[
+                const SizedBox(height: AppSpacing.space3),
+                RikiSecondaryButton(
+                  key: const ValueKey<String>(
+                    'placement_result_compare_button',
+                  ),
+                  label: state.isLoadingComparison
+                      ? 'Đang tải so sánh...'
+                      : 'So sánh Lần 1 vs Lần 2',
+                  onPressed: state.isLoadingComparison
+                      ? null
+                      : onCompareAttempts,
+                ),
+              ],
               const SizedBox(height: AppSpacing.space3),
               RikiSecondaryButton(
                 key: const ValueKey<String>('placement_retake_button'),
-                label: context.l10n.placementRetake,
-                onPressed: state.isApplyingRecommendation ? null : onRetake,
+                label: state.status.quotaInitialized &&
+                        !state.status.canStartNewAttempt
+                    ? 'Đã hết lượt đánh giá (${state.status.attemptAllowance?.started ?? 2}/${state.status.attemptAllowance?.limit ?? 2})'
+                    : context.l10n.placementRetake,
+                onPressed: state.isApplyingRecommendation ||
+                        (state.status.quotaInitialized &&
+                            !state.status.canStartNewAttempt)
+                    ? null
+                    : onRetake,
               ),
             ],
           ),
         ),
+        if (state.comparison != null) ...[
+          const SizedBox(height: AppSpacing.space4),
+          PlacementComparisonCard(comparison: state.comparison!),
+        ],
       ],
     );
   }
@@ -939,6 +1189,8 @@ String _issueMessage(BuildContext context, PlacementTestActionIssue issue) {
       context.l10n.placementIssueValidation,
     PlacementTestActionIssue.examDateRequired =>
       context.l10n.placementIssueExamDateRequired,
+    PlacementTestActionIssue.attemptLimitReached =>
+      context.l10n.placementIssueAttemptLimitReached,
     PlacementTestActionIssue.expired => context.l10n.placementIssueExpired,
     PlacementTestActionIssue.bankNotReady =>
       context.l10n.placementIssueBankNotReady,

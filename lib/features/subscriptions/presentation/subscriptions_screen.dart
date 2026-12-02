@@ -33,10 +33,27 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
   int? _purchasingPlanId;
   bool _checkingStatus = false;
 
+  List<PurchasedSubscriptionRecord> _historyItems =
+      const <PurchasedSubscriptionRecord>[];
+  List<String> _historyCategories = const <String>[];
+  int _historyPage = 1;
+  int _historyTotal = 0;
+  bool _historyHasMore = false;
+  bool _historyLoading = false;
+  bool _historyLoadedOnce = false;
+  String? _historyError;
+  String? _selectedStatus;
+  String? _selectedCategory;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_loadHistory(reset: true));
+      }
+    });
   }
 
   @override
@@ -128,6 +145,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
       if (status != 'Pending') {
         _pollTimer?.cancel();
         if (status == 'Paid') {
+          unawaited(_loadHistory(reset: true));
           toasts.success(title: 'Thanh toán thành công! Gói học đã được kích hoạt.');
         } else if (!silent) {
           toasts.info(title: 'Trạng thái đơn #$purchaseId: $status');
@@ -146,10 +164,58 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
     }
   }
 
+  Future<void> _loadHistory({bool reset = false, bool append = false}) async {
+    final repo = ref.read(subscriptionV2RepositoryProvider);
+    if (repo == null || _historyLoading) return;
+    final targetPage = reset ? 1 : (append ? _historyPage + 1 : _historyPage);
+    setState(() {
+      _historyLoading = true;
+      if (reset) {
+        _historyError = null;
+      }
+    });
+    try {
+      final result = await repo.fetchHistory(
+        status: _selectedStatus,
+        category: _selectedCategory,
+        page: targetPage,
+        pageSize: 8,
+      );
+      if (!mounted) return;
+      final mergedCategories = <String>{
+        ..._historyCategories,
+        ...result.availableCategories,
+        for (final item in result.items)
+          if (item.category != null && item.category!.trim().isNotEmpty)
+            item.category!.trim(),
+      }.toList(growable: false);
+      setState(() {
+        _historyItems = append
+            ? <PurchasedSubscriptionRecord>[..._historyItems, ...result.items]
+            : result.items;
+        _historyPage = result.page;
+        _historyTotal = result.total;
+        _historyHasMore = result.hasMore;
+        _historyCategories = mergedCategories;
+        _historyLoadedOnce = true;
+        _historyLoading = false;
+        _historyError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _historyLoading = false;
+        _historyLoadedOnce = true;
+        _historyError = appErrorMessage(error, context.l10n);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final accessAsync = ref.watch(studyAccessProvider);
     final plansAsync = ref.watch(subscriptionPlansProvider);
+    final hasHistoryV2 = ref.watch(subscriptionV2RepositoryProvider) != null;
 
     return Scaffold(
       key: const Key('subscriptions_screen'),
@@ -162,6 +228,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
           await Future.wait([
             ref.read(studyAccessProvider.future),
             ref.read(subscriptionPlansProvider.future),
+            if (hasHistoryV2) _loadHistory(reset: true),
           ]);
         },
         child: ListView(
@@ -222,57 +289,15 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
                       ],
                     ),
             },
-            if (accessAsync case AsyncData(:final value)
+            if (hasHistoryV2) ...[
+              const SizedBox(height: AppSpacing.space4),
+              ..._buildV2HistorySection(),
+            ] else if (accessAsync case AsyncData(:final value)
                 when value.purchases.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.space4),
               Text('Lịch sử gói đã mua', style: AppTypography.cardTitle),
               const SizedBox(height: AppSpacing.space2),
-              for (final p in value.purchases)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: RikiCard(
-                    backgroundColor: AppColors.cardWarmWhite,
-                    borderColor: AppColors.cardBorderMuted,
-                    padding: const EdgeInsets.all(AppSpacing.space3),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                p.planName,
-                                style: AppTypography.bodyMedium.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                [
-                                  '${_vndFmt.format(p.amountPaid)}đ',
-                                  if (p.endDate != null)
-                                    'HSD ${_subDateFmt.format(p.endDate!)}',
-                                  'Lượt AI còn: ${p.aiUsesRemaining}',
-                                ].join(' · '),
-                                style: AppTypography.metadata.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          p.active ? 'Đang dùng' : 'Hết hạn',
-                          style: AppTypography.bodySmall.copyWith(
-                            color: p.active
-                                ? AppColors.success
-                                : AppColors.textSecondary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              for (final p in value.purchases) _buildHistoryCard(p),
             ],
           ],
         ),
@@ -323,6 +348,13 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
   }
 
   Widget _buildAccessCard(StudyAccessStatus access) {
+    final totalLimitedCredits =
+        access.aiGradingUsesRemaining +
+        (access.speaking ? 0 : access.speakingUsesRemaining) +
+        (access.writing ? 0 : access.writingUsesRemaining) +
+        access.learningPathUsesRemaining;
+    final hasUnlimitedPool = access.speaking || access.writing;
+
     return RikiCard(
       key: const Key('subscription_access_card'),
       backgroundColor: AppColors.cardWarmWhite,
@@ -331,11 +363,40 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            access.active
-                ? (access.planName ?? 'Gói tự học đang hoạt động')
-                : 'Chưa có gói tự học hoạt động',
-            style: AppTypography.cardTitle,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  access.active
+                      ? (access.planName ?? 'Gói tự học đang hoạt động')
+                      : 'Chưa có gói tự học hoạt động',
+                  style: AppTypography.cardTitle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                key: const Key('subscription_ai_wallet_summary'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.brandTint,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.brandBorder),
+                ),
+                child: Text(
+                  hasUnlimitedPool
+                      ? 'Ví lượt AI · $totalLimitedCredits+ lượt'
+                      : 'Ví lượt AI · $totalLimitedCredits lượt',
+                  style: AppTypography.metadata.copyWith(
+                    color: AppColors.brandPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
           if (access.selfStudyExpiresAt != null) ...[
             const SizedBox(height: 4),
@@ -348,6 +409,14 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
             ),
           ],
           const SizedBox(height: 10),
+          Text(
+            'Phân bổ lượt AI theo kỹ năng',
+            style: AppTypography.metadata.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -371,6 +440,215 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
         ],
       ),
     );
+  }
+
+  void _applyHistoryFilter({
+    String? status,
+    bool clearStatus = false,
+    String? category,
+    bool clearCategory = false,
+  }) {
+    setState(() {
+      if (clearStatus) {
+        _selectedStatus = null;
+      } else if (status != null) {
+        _selectedStatus = status;
+      }
+      if (clearCategory) {
+        _selectedCategory = null;
+      } else if (category != null) {
+        _selectedCategory = category;
+      }
+    });
+    unawaited(_loadHistory(reset: true));
+  }
+
+  List<Widget> _buildV2HistorySection() {
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Text('Lịch sử gói đã mua', style: AppTypography.cardTitle),
+          ),
+          if (_historyTotal > 0)
+            Text(
+              '$_historyTotal giao dịch',
+              style: AppTypography.metadata.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.space2),
+      Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          ChoiceChip(
+            key: const Key('sub_history_status_all'),
+            label: const Text('Tất cả'),
+            selected: _selectedStatus == null,
+            visualDensity: VisualDensity.compact,
+            onSelected: (_) => _applyHistoryFilter(clearStatus: true),
+          ),
+          ChoiceChip(
+            key: const Key('sub_history_status_active'),
+            label: const Text('Đang dùng'),
+            selected: _selectedStatus == 'active',
+            visualDensity: VisualDensity.compact,
+            onSelected: (_) => _applyHistoryFilter(status: 'active'),
+          ),
+          ChoiceChip(
+            key: const Key('sub_history_status_expired'),
+            label: const Text('Hết hạn'),
+            selected: _selectedStatus == 'expired',
+            visualDensity: VisualDensity.compact,
+            onSelected: (_) => _applyHistoryFilter(status: 'expired'),
+          ),
+        ],
+      ),
+      if (_historyCategories.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(
+              key: const Key('sub_history_category_all'),
+              label: const Text('Tất cả loại'),
+              selected: _selectedCategory == null,
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) => _applyHistoryFilter(clearCategory: true),
+            ),
+            for (final category in _historyCategories)
+              ChoiceChip(
+                key: ValueKey('sub_history_category_$category'),
+                label: Text(_historyCategoryLabel(category)),
+                selected: _selectedCategory == category,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => _applyHistoryFilter(category: category),
+              ),
+          ],
+        ),
+      ],
+      const SizedBox(height: AppSpacing.space2),
+      if (_historyLoading && !_historyLoadedOnce)
+        const RikiSkeleton(height: 88)
+      else if (_historyError != null && _historyItems.isEmpty) ...[
+        RikiErrorBanner(message: _historyError!),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => _loadHistory(reset: true),
+            icon: const Icon(Icons.refresh),
+            label: const Text('Thử lại'),
+          ),
+        ),
+      ] else if (_historyItems.isEmpty)
+        RikiCard(
+          key: const Key('sub_history_empty'),
+          backgroundColor: AppColors.cardWarmWhite,
+          borderColor: AppColors.cardBorderMuted,
+          padding: const EdgeInsets.all(AppSpacing.space3),
+          child: Text(
+            'Chưa có giao dịch phù hợp.',
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+        )
+      else ...[
+        for (final p in _historyItems) _buildHistoryCard(p),
+        if (_historyHasMore)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Center(
+              child: OutlinedButton(
+                key: const Key('sub_history_load_more_button'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: _historyLoading
+                    ? null
+                    : () => _loadHistory(append: true),
+                child: Text(_historyLoading ? 'Đang tải...' : 'Tải thêm'),
+              ),
+            ),
+          ),
+      ],
+    ];
+  }
+
+  Widget _buildHistoryCard(PurchasedSubscriptionRecord p) {
+    final categoryLabel = p.category != null && p.category!.trim().isNotEmpty
+        ? _historyCategoryLabel(p.category!.trim())
+        : null;
+    final statusLabel = switch (p.status?.toLowerCase()) {
+      'active' => 'Đang dùng',
+      'paid' => p.active ? 'Đang dùng' : 'Đã thanh toán',
+      'expired' => 'Hết hạn',
+      'pending' => 'Chờ thanh toán',
+      'cancelled' || 'canceled' => 'Đã hủy',
+      'failed' => 'Thất bại',
+      _ => p.active ? 'Đang dùng' : 'Hết hạn',
+    };
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: RikiCard(
+        key: ValueKey('sub_history_item_${p.id}'),
+        backgroundColor: AppColors.cardWarmWhite,
+        borderColor: AppColors.cardBorderMuted,
+        padding: const EdgeInsets.all(AppSpacing.space3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    p.planName,
+                    style: AppTypography.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      ?categoryLabel,
+                      '${_vndFmt.format(p.amountPaid)}đ',
+                      if (p.endDate != null)
+                        'HSD ${_subDateFmt.format(p.endDate!)}',
+                      'Lượt AI còn: ${p.aiUsesRemaining}',
+                    ].join(' · '),
+                    style: AppTypography.metadata.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              statusLabel,
+              style: AppTypography.bodySmall.copyWith(
+                color: p.active ? AppColors.success : AppColors.textSecondary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _historyCategoryLabel(String category) {
+    return switch (category.toLowerCase()) {
+      'self_study' || 'selfstudy' => 'Tự học',
+      'speaking' => 'Luyện nói AI',
+      'writing' => 'Luyện viết AI',
+      'ai_grading' || 'aigrading' => 'Chấm bài AI',
+      'learning_path' || 'learningpath' => 'Lộ trình AI',
+      _ => category,
+    };
   }
 
   Widget _buildPlanCard(SubscriptionPlanOffer plan) {

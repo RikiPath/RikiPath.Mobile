@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/app/router/app_router.dart';
@@ -5,17 +7,29 @@ import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/locale_controller.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
+import 'package:rikipath_mobile/core/storage/session_reset_service.dart';
 import 'package:rikipath_mobile/core/widgets/riki_toast_host.dart';
+import 'package:rikipath_mobile/features/analytics/application/analytics_controller.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
-import 'package:rikipath_mobile/features/calendar/application/mentor_calendar_controller.dart';
 import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
-import 'package:rikipath_mobile/features/cohorts/application/mentor_cohort_controller.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_kpi_controller.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_controller.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_schedule_v3_controller.dart';
+import 'package:rikipath_mobile/features/home/application/home_controller.dart';
+import 'package:rikipath_mobile/features/home/application/learning_moments_controller.dart';
+import 'package:rikipath_mobile/features/home/application/sidebar_counters_controller.dart';
+import 'package:rikipath_mobile/features/learning/application/learner_journey_controller.dart';
+import 'package:rikipath_mobile/features/learning/application/learning_controller.dart';
+import 'package:rikipath_mobile/features/learning/application/learning_path_controller.dart';
+import 'package:rikipath_mobile/features/learning/application/standard_roadmap_controller.dart';
+import 'package:rikipath_mobile/features/mock_test/application/mock_test_library_controller.dart';
+import 'package:rikipath_mobile/features/notebook/application/notebook_controller.dart';
 import 'package:rikipath_mobile/features/notifications/application/notification_controller.dart';
 import 'package:rikipath_mobile/features/notifications/application/push_notification_service.dart';
+import 'package:rikipath_mobile/features/notifications/domain/legacy_notification_normalizer.dart';
 import 'package:rikipath_mobile/features/notifications/domain/push_notification_payload.dart';
+import 'package:rikipath_mobile/features/onboarding/application/learner_startup_controller.dart';
+import 'package:rikipath_mobile/features/placement_test/application/placement_test_controller.dart';
+import 'package:rikipath_mobile/features/practice/application/daily_review_controller.dart';
+import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
+import 'package:rikipath_mobile/features/subscriptions/application/subscription_controller.dart';
 
 class RikiPathApp extends ConsumerStatefulWidget {
   const RikiPathApp({super.key});
@@ -26,6 +40,35 @@ class RikiPathApp extends ConsumerStatefulWidget {
 
 class _RikiPathAppState extends ConsumerState<RikiPathApp> {
   int? _bootstrappedPushUserId;
+
+  void _invalidateUserScopedProviders() {
+    ref.invalidate(userProfileControllerProvider);
+    ref.invalidate(learnerStartupDestinationProvider);
+    ref.invalidate(homeControllerProvider);
+    ref.invalidate(sidebarCountersProvider);
+    ref.invalidate(pendingLearningMomentsProvider);
+    ref.invalidate(learnerAchievementsProvider);
+    ref.invalidate(learnerJourneyControllerProvider);
+    ref.invalidate(learningControllerProvider);
+    ref.invalidate(learningPathControllerProvider);
+    ref.invalidate(activeLearningPathProvider);
+    ref.invalidate(standardRoadmapProvider);
+    ref.invalidate(dailyReviewControllerProvider);
+    ref.invalidate(notebookControllerProvider);
+    ref.invalidate(learnerAnalyticsControllerProvider);
+    ref.invalidate(learnerSkillMonthlyProvider);
+    ref.invalidate(learnerStudyHistoryProvider);
+    ref.invalidate(learnerMyCoursesProvider);
+    ref.invalidate(learnerTransferRequestsProvider);
+    ref.invalidate(learnerComplaintsProvider);
+    ref.invalidate(notificationControllerProvider);
+    ref.invalidate(studyAccessProvider);
+    ref.invalidate(placementTestControllerProvider);
+    ref.invalidate(placementTestStatusProvider);
+    ref.invalidate(mockTestLibraryProvider);
+    ref.invalidate(mockTestLibraryHistoryProvider);
+    ref.invalidate(mockTestWrongQuestionsProvider);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,35 +82,32 @@ class _RikiPathAppState extends ConsumerState<RikiPathApp> {
           .read(notificationBellTriggerProvider.notifier)
           .onRealtimeNotification(payload);
       if (payload.title.isNotEmpty || payload.body.isNotEmpty) {
+        final normalizedTitle = normalizeLegacyNotificationText(payload.title);
+        final normalizedBody = normalizeLegacyNotificationText(payload.body);
         ref
             .read(rikiToastServiceProvider.notifier)
             .info(
-              title: payload.title.isNotEmpty ? payload.title : 'Thông báo mới',
-              description: payload.body,
+              title: normalizedTitle.isNotEmpty
+                  ? normalizedTitle
+                  : 'Thông báo mới',
+              description: normalizedBody,
             );
       }
       ref.invalidate(notificationControllerProvider);
-      ref.invalidate(mentorAvailabilityControllerProvider);
-      ref.invalidate(mentorCalendarEventsProvider);
-      ref.invalidate(mentorAssignedCohortsProvider);
+      ref.invalidate(sidebarCountersProvider);
+      ref.invalidate(pendingLearningMomentsProvider);
       ref.invalidate(learnerMyCoursesProvider);
-      ref.invalidate(mentorScheduleV3ControllerProvider);
-      if (payload.type == 'MentorVerificationResult' ||
-          (payload.title.isEmpty && payload.body.isEmpty)) {
-        ref.invalidate(mentorProfileControllerProvider);
-      }
+      ref.invalidate(learnerTransferRequestsProvider);
+      ref.invalidate(learnerComplaintsProvider);
     }
 
     ref.listen<int?>(authenticatedUserIdProvider, (previous, next) {
       if (previous != next) {
         ref.read(rikiToastServiceProvider.notifier).clear();
-        ref.invalidate(mentorAvailabilityControllerProvider);
-        ref.invalidate(mentorProfileControllerProvider);
-        ref.invalidate(mentorWeeklyScheduleControllerProvider);
-        ref.invalidate(mentorKpiSummaryProvider);
-        ref.invalidate(mentorCalendarEventsProvider);
-        ref.invalidate(mentorAssignedCohortsProvider);
-        ref.invalidate(learnerMyCoursesProvider);
+        if (previous != null) {
+          unawaited(ref.read(sessionResetServiceProvider).clearAllCaches());
+        }
+        _invalidateUserScopedProviders();
       }
       if (next != null) {
         ref

@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
+import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/cohort_operations.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_summary_facts.dart';
 import 'package:rikipath_mobile/features/mentor/application/learner_mentor_controller.dart';
 import 'package:rikipath_mobile/features/mentor/domain/learner_mentor_meeting.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_shared_widgets.dart';
 
 /// Màn hình thông tin chi tiết Mentor cho Lớp học nhóm (theo chuẩn Neo-Japoniste Sakura).
 class LearnerMentorProfileScreen extends ConsumerWidget {
@@ -45,7 +45,7 @@ class LearnerMentorProfileScreen extends ConsumerWidget {
       key: const Key('learner_mentor_profile_screen'),
       backgroundColor: AppColors.learnerBackground,
       appBar: AppBar(
-        title: const Text('Hồ sơ cố vấn'),
+        title: const Text('Hồ sơ Giáo viên'),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: AppSpacing.space3),
@@ -56,28 +56,43 @@ class LearnerMentorProfileScreen extends ConsumerWidget {
       body: SafeArea(
         top: false,
         child: switch ((mentorsState, directState)) {
-          (AsyncLoading(), AsyncLoading()) => const MentorListSkeleton(
+          (AsyncLoading(), AsyncLoading()) => const RikiSectionSkeleton(
             key: Key('learner_mentor_profile_loading'),
+            itemCount: 3,
+            cardHeight: 118,
+            showSearch: false,
+            showFilters: false,
           ),
           (_, AsyncData(value: final mentor?)) =>
             _buildProfile(context, ref, mentor),
           (AsyncError(), AsyncError()) || (_, AsyncError()) => Center(
-            child: MentorErrorState(
+            child: RikiErrorState(
               key: const Key('learner_mentor_profile_error'),
-              message: 'Không thể tải hồ sơ cố vấn.',
-              onRetry: () {
+              title: context.l10n.toastActionFailedTitle,
+              message: 'Không thể tải hồ sơ Giáo viên.',
+              actionLabel: context.l10n.retry,
+              onAction: () {
                 ref.read(learnerMentorListControllerProvider.notifier).retry();
                 ref.invalidate(learnerMentorPublicProfileProvider(mentorId));
               },
+              compact: true,
             ),
           ),
-          (AsyncError(), AsyncLoading()) => const MentorListSkeleton(
+          (AsyncError(), AsyncLoading()) => const RikiSectionSkeleton(
             key: Key('learner_mentor_profile_loading'),
+            itemCount: 3,
+            cardHeight: 118,
+            showSearch: false,
+            showFilters: false,
           ),
-          (AsyncData(), AsyncLoading()) => const MentorListSkeleton(
+          (AsyncData(), AsyncLoading()) => const RikiSectionSkeleton(
             key: Key('learner_mentor_profile_loading'),
+            itemCount: 3,
+            cardHeight: 118,
+            showSearch: false,
+            showFilters: false,
           ),
-          _ => const Center(child: Text('Không tìm thấy hồ sơ cố vấn.')),
+          _ => const Center(child: Text('Không tìm thấy hồ sơ Giáo viên.')),
         },
       ),
     );

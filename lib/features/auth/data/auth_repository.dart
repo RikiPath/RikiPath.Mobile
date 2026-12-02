@@ -32,6 +32,12 @@ abstract interface class AuthRepository {
   Future<void> changePassword(int userId, ChangePasswordRequestDto request);
 
   Future<void> requestPasswordReset(String email);
+
+  Future<void> resetPassword(ResetPasswordRequestDto request);
+
+  Future<void> changeUnverifiedEmail(ChangeUnverifiedEmailRequestDto request);
+
+  Future<void> setPassword(SetPasswordRequestDto request);
 }
 
 class ApiAuthRepository implements AuthRepository {
@@ -137,10 +143,41 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> requestPasswordReset(String email) {
-    // TODO(auth-api): Connect this only after a password-recovery endpoint and
-    // request/response contract are published by the backend.
-    throw const PasswordRecoveryUnavailableException();
+  Future<void> requestPasswordReset(String email) async {
+    final response = await _apiClient.post<Object?>(
+      AuthApiPaths.forgotPassword,
+      data: <String, Object?>{'email': email.trim()},
+    );
+    _ensureSuccessEnvelope(response.data);
+  }
+
+  @override
+  Future<void> resetPassword(ResetPasswordRequestDto request) async {
+    final response = await _apiClient.post<Object?>(
+      AuthApiPaths.resetPassword,
+      data: request.toJson(),
+    );
+    _ensureSuccessEnvelope(response.data);
+  }
+
+  @override
+  Future<void> changeUnverifiedEmail(
+    ChangeUnverifiedEmailRequestDto request,
+  ) async {
+    final response = await _apiClient.post<Object?>(
+      AuthApiPaths.changeUnverifiedEmail,
+      data: request.toJson(),
+    );
+    _ensureSuccessEnvelope(response.data);
+  }
+
+  @override
+  Future<void> setPassword(SetPasswordRequestDto request) async {
+    final response = await _apiClient.post<Object?>(
+      AuthApiPaths.setPassword,
+      data: request.toJson(),
+    );
+    _ensureSuccessEnvelope(response.data);
   }
 }
 

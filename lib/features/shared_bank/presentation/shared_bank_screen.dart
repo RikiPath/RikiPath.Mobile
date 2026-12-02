@@ -17,13 +17,13 @@ class SharedBankScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.learnerBackground,
       appBar: LearningHeader.detail(
-        title: 'Ngân hàng kiến thức',
-        subtitle: 'Chọn tài nguyên bạn muốn khám phá',
+        title: context.l10n.sharedBankTitle,
+        subtitle: context.l10n.sharedBankSubtitle,
         onBack: () => popOrGo(context, AppRoutes.learn),
         actions: [
           IconButton(
             key: const ValueKey<String>('shared_bank_kana_dict_button'),
-            tooltip: 'Từ điển Kana → Kanji',
+            tooltip: context.l10n.kanaKanjiDictionaryTooltip,
             icon: const Icon(Icons.translate_rounded),
             onPressed: () => showJapaneseDictionarySheet(context, ref),
           ),
@@ -44,7 +44,7 @@ class SharedBankScreen extends ConsumerWidget {
               key: const ValueKey<String>('shared_bank_vocabulary'),
               icon3d: Sakura3DIconType.vocabulary,
               label: context.l10n.vocabulary,
-              description: 'Khám phá và ghi nhớ từ mới.',
+              description: context.l10n.sharedBankVocabularyDesc,
               onTap: () => context.push(AppRoutes.vocabulary),
             ),
             const SizedBox(height: AppSpacing.space3),
@@ -52,7 +52,7 @@ class SharedBankScreen extends ConsumerWidget {
               key: const ValueKey<String>('shared_bank_kanji'),
               icon3d: Sakura3DIconType.kanji,
               label: context.l10n.skillKanji,
-              description: 'Khám phá chữ Hán và cách viết.',
+              description: context.l10n.sharedBankKanjiDesc,
               onTap: () => context.push(AppRoutes.kanji),
             ),
             const SizedBox(height: AppSpacing.space3),
@@ -60,7 +60,7 @@ class SharedBankScreen extends ConsumerWidget {
               key: const ValueKey<String>('shared_bank_grammar'),
               icon3d: Sakura3DIconType.grammar,
               label: context.l10n.grammar,
-              description: 'Nắm vững các cấu trúc tiếng Nhật.',
+              description: context.l10n.sharedBankGrammarDesc,
               onTap: () => context.push(AppRoutes.grammar),
             ),
           ],

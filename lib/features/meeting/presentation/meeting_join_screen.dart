@@ -9,9 +9,9 @@ import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
 import 'package:rikipath_mobile/features/meeting/application/meeting_join_intent_controller.dart';
+import 'package:rikipath_mobile/features/meeting/application/meeting_link_launcher.dart';
 import 'package:rikipath_mobile/features/meeting/domain/meeting_join_target.dart';
 import 'package:rikipath_mobile/features/meeting/domain/meeting_native_rollout.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_meeting_link_launcher.dart';
 
 class MeetingJoinScreen extends ConsumerStatefulWidget {
   const MeetingJoinScreen({super.key});
@@ -82,7 +82,7 @@ class _MeetingJoinScreenState extends ConsumerState<MeetingJoinScreen> {
       return;
     }
     final opened = await ref
-        .read(mentorMeetingLinkLauncherProvider)
+        .read(meetingLinkLauncherProvider)
         .open(target.browserFallbackUri);
     if (!mounted) return;
     setState(() => _isOpening = false);

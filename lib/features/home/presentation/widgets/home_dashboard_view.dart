@@ -6,6 +6,8 @@ import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_colorful_icon.dart';
 import 'package:rikipath_mobile/features/analytics/domain/learner_analytics.dart';
 import 'package:rikipath_mobile/features/home/domain/home_dashboard.dart';
+import 'package:rikipath_mobile/features/home/domain/learning_moment.dart';
+import 'package:rikipath_mobile/features/home/presentation/widgets/learning_moments_banner.dart';
 import 'package:rikipath_mobile/features/learning/domain/learner_journey.dart';
 import 'package:rikipath_mobile/features/learning/domain/learning_snapshot.dart';
 import 'package:rikipath_mobile/features/learning/domain/standard_roadmap.dart';
@@ -40,6 +42,11 @@ class HomeDashboardView extends StatelessWidget {
     this.onOpenVocabulary,
     this.onOpenGrammar,
     this.onOpenWriting,
+    this.srsDueCount = 0,
+    this.homeworkPendingCount = 0,
+    this.pendingMoment,
+    this.onClaimMoment,
+    this.onDismissMoment,
     super.key,
   });
 
@@ -68,6 +75,11 @@ class HomeDashboardView extends StatelessWidget {
   final VoidCallback? onOpenVocabulary;
   final VoidCallback? onOpenGrammar;
   final VoidCallback? onOpenWriting;
+  final int srsDueCount;
+  final int homeworkPendingCount;
+  final LearningMoment? pendingMoment;
+  final Future<void> Function(LearningMoment)? onClaimMoment;
+  final Future<void> Function(LearningMoment)? onDismissMoment;
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +122,19 @@ class HomeDashboardView extends StatelessWidget {
             key: const ValueKey<String>('home_hero_banner'),
             onTap: onOpenLearning,
           ),
+          if (pendingMoment != null &&
+              onClaimMoment != null &&
+              onDismissMoment != null) ...[
+            const SizedBox(height: AppSpacing.space3),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
+              child: LearningMomentsBanner(
+                moment: pendingMoment!,
+                onClaimAndOpen: onClaimMoment!,
+                onDismiss: onDismissMoment!,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.space4),
 
           // 3. Learning Analytics & streak/completion (2 equal-height cards)
@@ -178,8 +203,11 @@ class HomeDashboardView extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
             child: _PracticeSections(
               dailyReviewState: dailyReviewState,
+              srsDueCount: srsDueCount,
+              homeworkPendingCount: homeworkPendingCount,
               onOpenReview: onOpenReview,
               onOpenPractice: onOpenPractice,
+              onOpenMeeting: onOpenMeeting,
             ),
           ),
           const SizedBox(height: AppSpacing.space3),
@@ -1141,15 +1169,47 @@ class _PracticeSections extends StatelessWidget {
     required this.dailyReviewState,
     required this.onOpenReview,
     required this.onOpenPractice,
+    required this.onOpenMeeting,
+    this.srsDueCount = 0,
+    this.homeworkPendingCount = 0,
   });
 
   final AsyncValue<DailyReviewState> dailyReviewState;
   final VoidCallback onOpenReview;
   final VoidCallback onOpenPractice;
+  final VoidCallback onOpenMeeting;
+  final int srsDueCount;
+  final int homeworkPendingCount;
 
   @override
   Widget build(BuildContext context) {
     final dailyReview = dailyReviewState.value;
+    final hasResume =
+        dailyReview != null &&
+        dailyReview.currentIndex > 0 &&
+        !dailyReview.isComplete;
+    final Widget? reviewBadge = hasResume
+        ? Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: AppColors.brandTint,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(
+                color: AppColors.borderSubtlePink,
+                width: 1,
+              ),
+            ),
+            child: Text(
+              context.l10n.homeResumeReview,
+              style: const TextStyle(
+                color: AppColors.brandPrimary,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          )
+        : (srsDueCount > 0 ? RikiCountBadge(count: srsDueCount) : null);
+
     final cards = <Widget>[
       SakuraNavigationCard(
         key: const ValueKey<String>('home_daily_review_card'),
@@ -1157,32 +1217,19 @@ class _PracticeSections extends StatelessWidget {
         fallbackIcon: Icons.style_outlined,
         title: context.l10n.dailyReviewTitle,
         description: context.l10n.homeReviewDescription,
-        badge:
-            (dailyReview != null &&
-                dailyReview.currentIndex > 0 &&
-                !dailyReview.isComplete)
-            ? Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.brandTint,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  border: Border.all(
-                    color: AppColors.borderSubtlePink,
-                    width: 1,
-                  ),
-                ),
-                child: Text(
-                  context.l10n.homeResumeReview,
-                  style: const TextStyle(
-                    color: AppColors.brandPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              )
-            : null,
+        badge: reviewBadge,
         onTap: onOpenReview,
       ),
+      if (homeworkPendingCount > 0)
+        SakuraNavigationCard(
+          key: const ValueKey<String>('home_pending_homework_card'),
+          icon3d: Sakura3DIconType.notebook,
+          fallbackIcon: Icons.assignment_outlined,
+          title: 'Bài tập lớp học',
+          description: 'Hoàn thành bài tập được Giáo viên giao',
+          badge: RikiCountBadge(count: homeworkPendingCount),
+          onTap: onOpenMeeting,
+        ),
       SakuraNavigationCard(
         key: const ValueKey<String>('home_start_practice_card'),
         icon3d: Sakura3DIconType.mockExam,
@@ -1195,9 +1242,10 @@ class _PracticeSections extends StatelessWidget {
 
     return Column(
       children: [
-        cards.first,
-        const SizedBox(height: AppSpacing.space3),
-        cards.last,
+        for (var i = 0; i < cards.length; i++) ...[
+          cards[i],
+          if (i < cards.length - 1) const SizedBox(height: AppSpacing.space3),
+        ],
       ],
     );
   }

@@ -22,7 +22,11 @@ class RikiPromotionalPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('✨', style: AppTypography.metadata),
+          const Icon(
+            Icons.auto_awesome_rounded,
+            size: 15,
+            color: AppColors.brandPrimary,
+          ),
           const SizedBox(width: 6),
           Flexible(
             child: Text(

@@ -340,6 +340,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get termsSuffix => 'に同意したものとみなされます。';
 
   @override
+  String get legalPolicyOk => '了解';
+
+  @override
+  String get legalPrivacyBody =>
+      'RikiPathは、アカウント情報、JLPT学習データ、グループクラスのスケジュールをプラットフォームのプライバシーポリシーに従って保護します。';
+
+  @override
+  String get legalTermsBody =>
+      'RikiPathアカウントを登録することで、学習規定、クラス登録ルール、およびコミュニティ基準に同意したものとみなされます。';
+
+  @override
   String get registerFailedTitle => 'アカウントを作成できません';
 
   @override
@@ -566,7 +577,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'パスワード再設定は現在アプリで利用できません。サポートへお問い合わせください。';
 
   @override
-  String get authErrorUnsupportedRole => 'モバイルアプリは学習者とメンターのアカウントに対応しています。';
+  String get authErrorUnsupportedRole => 'モバイルアプリは現在、学習者アカウントのみに対応しています。';
 
   @override
   String get mentorLandingTitle => 'メンターエリア';
@@ -698,7 +709,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get unsupportedRoleDescription =>
-      'このアカウントはモバイルアプリに対応していません。ログアウトして学習者または相談員のアカウントをご利用ください。';
+      'このアカウントはモバイルアプリに対応していません。ログアウトして学習者アカウントでログインするか、RikiPath Webをご利用ください。';
 
   @override
   String get authErrorNetwork => 'RikiPathに接続できません。通信環境を確認して再試行してください。';
@@ -1143,10 +1154,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onboardingCustomMinutesLabel => '1日の学習時間を入力';
 
   @override
-  String get onboardingCustomMinutesHelper => '1日1〜1,440分の範囲で入力してください。';
+  String get onboardingCustomMinutesHelper => '1日15〜480分の範囲で入力してください。';
 
   @override
-  String get onboardingCustomMinutesError => '1～1,440分を入力してください。';
+  String get onboardingCustomMinutesError => '15～480分を入力してください。';
 
   @override
   String studyMinutesPerDay(int minutes) {
@@ -4931,4 +4942,98 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get mentorOpenNotificationCenterSubtitle =>
       '新規予約、空き枠承認、異議対応、受講者メッセージを確認します。';
+
+  @override
+  String get placementIssueAttemptLimitReached =>
+      'この評価範囲の上限（2回）に達しました。結果を確認するか別の評価範囲を選択してください。';
+
+  @override
+  String get learnTabRoadmap => 'ロードマップ';
+
+  @override
+  String get learnTabLibrary => 'ライブラリ';
+
+  @override
+  String get kanaKanjiDictionaryTooltip => 'かな→漢字辞書';
+
+  @override
+  String get sharedBankTitle => '知識バンク';
+
+  @override
+  String get sharedBankSubtitle => '学習するリソースを選んでください';
+
+  @override
+  String get sharedBankVocabularyDesc => '新しい単語を調べて覚えましょう。';
+
+  @override
+  String get sharedBankKanjiDesc => '漢字と書き順を学びましょう。';
+
+  @override
+  String get sharedBankGrammarDesc => '日本語の文型をしっかり身につけましょう。';
+
+  @override
+  String get srsAddToReview => 'SRSに追加';
+
+  @override
+  String get srsAddedToReview => 'SRS登録済み';
+
+  @override
+  String get srsEnrollFailed => 'SRSカードを追加できませんでした。';
+
+  @override
+  String get notebookV3WorkspaceTab => 'ノートV3';
+
+  @override
+  String get notebookV3FavoritesTab => 'お気に入り';
+
+  @override
+  String get notebookV3SavedTab => '保存済み';
+
+  @override
+  String get notebookV3CollectionsTab => '単語帳';
+
+  @override
+  String get notebookV3QuickSave => 'クイック保存';
+
+  @override
+  String get notebookV3SearchHint => 'フォルダ・ページ・保存項目を検索';
+
+  @override
+  String get notebookV3NewFolder => '新規フォルダ';
+
+  @override
+  String get notebookV3NewFile => '新規ファイル';
+
+  @override
+  String get notebookV3NewPage => '新規ページ';
+
+  @override
+  String get srsV2OverviewTab => '概要';
+
+  @override
+  String get srsV2StudyTab => '学習セッション';
+
+  @override
+  String get srsV2CardsTab => 'カード一覧';
+
+  @override
+  String get srsV2ModeFlip => 'フラッシュカード';
+
+  @override
+  String get srsV2ModeTyping => '入力';
+
+  @override
+  String get srsV2ModeMcq => '4択';
+
+  @override
+  String get srsV2ModeMixed => 'ミックス';
+
+  @override
+  String get practiceSetsTitle => '練習問題セット';
+
+  @override
+  String get textScanTakePhoto => 'カメラ撮影';
+
+  @override
+  String get aiCreditRemaining => 'AI残り回数';
 }

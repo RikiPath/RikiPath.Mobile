@@ -14,6 +14,7 @@ import 'package:rikipath_mobile/features/learning/domain/recommended_learning_pa
 import 'package:rikipath_mobile/features/mock_test/domain/mock_test_attempt_status.dart';
 import 'package:rikipath_mobile/features/placement_test/data/api_placement_test_repository.dart';
 import 'package:rikipath_mobile/features/placement_test/data/placement_test_draft_store.dart';
+import 'package:rikipath_mobile/features/placement_test/domain/placement_attempt_comparison.dart';
 import 'package:rikipath_mobile/features/placement_test/domain/placement_test.dart';
 import 'package:rikipath_mobile/features/placement_test/domain/placement_test_repository.dart';
 import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
@@ -51,6 +52,7 @@ final placementTestControllerProvider =
 enum PlacementTestActionIssue {
   validation,
   examDateRequired,
+  attemptLimitReached,
   expired,
   bankNotReady,
   invalidAnswer,
@@ -81,6 +83,9 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
 
   int? _userId;
   Future<void> _draftWrites = Future<void>.value();
+  Timer? _autosaveTimer;
+  String? _selectedAssessmentMode;
+  int? _selectedAssessmentLevelId;
   bool _goalApplied = false;
   bool _pathGenerated = false;
   bool _transitionAttempted = false;
@@ -97,12 +102,29 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
     }
 
     session.addListener(handleIdentityChange);
-    ref.onDispose(() => session.removeListener(handleIdentityChange));
+    ref.onDispose(() {
+      _autosaveTimer?.cancel();
+      _autosaveTimer = null;
+      session.removeListener(handleIdentityChange);
+    });
     return _loadInitial();
   }
 
+  Future<PlacementTestStatus> _loadStatusForCurrentScope() {
+    final repo = _repository;
+    if (repo is PlacementScopedRepository &&
+        (_selectedAssessmentMode != null ||
+            _selectedAssessmentLevelId != null)) {
+      return (repo as PlacementScopedRepository).loadStatusScoped(
+        assessmentLevelId: _selectedAssessmentLevelId,
+        assessmentMode: _selectedAssessmentMode,
+      );
+    }
+    return repo.loadStatus();
+  }
+
   Future<PlacementTestFlowState> _loadInitial() async {
-    final status = await _repository.loadStatus();
+    final status = await _loadStatusForCurrentScope();
     if (status.hasActiveAttempt) {
       PlacementTestAttempt? active;
       try {
@@ -148,7 +170,15 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
         );
       }
       final restored = await _restoreDraft(synchronized);
-      return PlacementTestFlowState(status: status, attempt: restored);
+      return PlacementTestFlowState(
+        status: status,
+        attempt: restored,
+        selectedAssessmentMode: _selectedAssessmentMode ?? status.assessmentMode,
+        selectedAssessmentLevelId:
+            _selectedAssessmentLevelId ??
+            status.targetJlptLevelId ??
+            status.latestAssessmentLevelId,
+      );
     }
 
     final completedId = status.latestCompletedAttemptId;
@@ -161,20 +191,43 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
               attemptId: completedId,
             )) {
           await _clearDraftForAttempt(completedId);
-          return PlacementTestFlowState(status: status);
+          return PlacementTestFlowState(
+            status: status,
+            selectedAssessmentMode:
+                _selectedAssessmentMode ?? status.assessmentMode,
+            selectedAssessmentLevelId:
+                _selectedAssessmentLevelId ??
+                status.targetJlptLevelId ??
+                status.latestAssessmentLevelId,
+          );
         }
         final alreadyApplied = await _hasAppliedCompletedResult(status);
         if (alreadyApplied) {
           return PlacementTestFlowState(
             status: status,
             hasAppliedCompletedResult: true,
+            selectedAssessmentMode:
+                _selectedAssessmentMode ?? status.assessmentMode,
+            selectedAssessmentLevelId:
+                _selectedAssessmentLevelId ??
+                status.targetJlptLevelId ??
+                status.latestAssessmentLevelId,
           );
         }
         final result = await _repository.loadResult(completedId);
         _validateRecoveredResult(result, completedId);
         _goalApplied =
             status.targetJlptLevelId == result.recommendedTargetJlptLevelId;
-        return PlacementTestFlowState(status: status, result: result);
+        return PlacementTestFlowState(
+          status: status,
+          result: result,
+          selectedAssessmentMode:
+              _selectedAssessmentMode ?? status.assessmentMode,
+          selectedAssessmentLevelId:
+              _selectedAssessmentLevelId ??
+              status.targetJlptLevelId ??
+              status.latestAssessmentLevelId,
+        );
       } catch (error) {
         final issue = _classify(error);
         if (issue == PlacementTestActionIssue.notFound) {
@@ -184,6 +237,12 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
           status: status,
           actionIssue: issue,
           actionRetryable: _retryable(error),
+          selectedAssessmentMode:
+              _selectedAssessmentMode ?? status.assessmentMode,
+          selectedAssessmentLevelId:
+              _selectedAssessmentLevelId ??
+              status.targetJlptLevelId ??
+              status.latestAssessmentLevelId,
         );
       }
     }
@@ -193,6 +252,11 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
           status.hasCompletedPlacementTest &&
           status.isReadyForLearningPath &&
           status.targetJlptLevelId != null,
+      selectedAssessmentMode: _selectedAssessmentMode ?? status.assessmentMode,
+      selectedAssessmentLevelId:
+          _selectedAssessmentLevelId ??
+          status.targetJlptLevelId ??
+          status.latestAssessmentLevelId,
     );
   }
 
@@ -222,6 +286,8 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
   }
 
   Future<void> refreshStatus() async {
+    _autosaveTimer?.cancel();
+    _autosaveTimer = null;
     _goalApplied = false;
     _pathGenerated = false;
     _transitionAttempted = false;
@@ -229,9 +295,119 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
     state = await AsyncValue.guard(_loadInitial);
   }
 
+  Future<void> switchScope({
+    required String assessmentMode,
+    int? assessmentLevelId,
+  }) async {
+    final current = state.value;
+    if (current == null || current.isStarting || current.isSubmitting) return;
+    _selectedAssessmentMode = assessmentMode;
+    _selectedAssessmentLevelId = assessmentMode == 'COMPREHENSIVE'
+        ? null
+        : assessmentLevelId;
+    state = AsyncData(
+      current.copyWith(
+        selectedAssessmentMode: _selectedAssessmentMode,
+        selectedAssessmentLevelId: _selectedAssessmentLevelId,
+        clearSelectedLevel: assessmentMode == 'COMPREHENSIVE',
+        clearComparison: true,
+        clearActionIssue: true,
+      ),
+    );
+    final repo = _repository;
+    if (repo is PlacementScopedRepository) {
+      try {
+        final refreshed = await (repo as PlacementScopedRepository)
+            .loadStatusScoped(
+              assessmentLevelId: _selectedAssessmentLevelId,
+              assessmentMode: _selectedAssessmentMode,
+            );
+        final latest = state.value;
+        if (latest != null) {
+          state = AsyncData(latest.copyWith(status: refreshed));
+        }
+      } catch (error) {
+        final latest = state.value;
+        if (latest != null) {
+          state = AsyncData(
+            latest.copyWith(
+              actionIssue: _classify(error),
+              actionRetryable: _retryable(error),
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  Future<PlacementAttemptComparison?> loadComparison() async {
+    final current = state.value;
+    if (current == null || current.status.completedAttempts.length < 2) {
+      return null;
+    }
+    if (current.comparison != null &&
+        current.comparison!.firstAttemptId ==
+            current.status.completedAttempts.first.attemptId &&
+        current.comparison!.secondAttemptId ==
+            current.status.completedAttempts[1].attemptId) {
+      return current.comparison;
+    }
+    state = AsyncData(
+      current.copyWith(isLoadingComparison: true, clearActionIssue: true),
+    );
+    try {
+      final firstId = current.status.completedAttempts[0].attemptId;
+      final secondId = current.status.completedAttempts[1].attemptId;
+      final results = await Future.wait<PlacementTestResult>(<
+        Future<PlacementTestResult>
+      >[_repository.loadResult(firstId), _repository.loadResult(secondId)]);
+      final comparison = PlacementAttemptComparison.fromResults(
+        results[0],
+        results[1],
+      );
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(
+          latest.copyWith(
+            isLoadingComparison: false,
+            comparison: comparison,
+          ),
+        );
+      }
+      return comparison;
+    } catch (error) {
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(
+          latest.copyWith(
+            isLoadingComparison: false,
+            actionIssue: _classify(error),
+            actionRetryable: _retryable(error),
+          ),
+        );
+      }
+      return null;
+    }
+  }
+
   Future<bool> startTest() async {
     final current = state.value;
     if (current == null || current.isStarting || current.isSubmitting) {
+      return false;
+    }
+    if (current.status.quotaInitialized &&
+        !current.status.canStartNewAttempt &&
+        !current.status.hasActiveAttempt) {
+      state = AsyncData(
+        current.copyWith(
+          actionIssue:
+              current.status.cannotStartReason ==
+                  'PLACEMENT_ATTEMPT_LIMIT_REACHED'
+              ? PlacementTestActionIssue.attemptLimitReached
+              : PlacementTestActionIssue.conflict,
+          actionRetryable: false,
+        ),
+      );
       return false;
     }
 
@@ -244,7 +420,22 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
       ),
     );
     try {
-      final started = await _repository.start();
+      final repo = _repository;
+      final started =
+          repo is PlacementScopedRepository &&
+              (_selectedAssessmentMode != null ||
+                  _selectedAssessmentLevelId != null ||
+                  current.status.hasCompletedPlacementTest)
+          ? await (repo as PlacementScopedRepository).startScoped(
+              retakeTargetAssessment: current.status.hasCompletedPlacementTest,
+              assessmentLevelId: _selectedAssessmentMode == 'COMPREHENSIVE'
+                  ? null
+                  : (_selectedAssessmentLevelId ??
+                        current.status.targetJlptLevelId),
+              assessmentMode:
+                  _selectedAssessmentMode ?? current.status.assessmentMode,
+            )
+          : await repo.start();
       if (started.questions.isEmpty) {
         throw const FormatException('Invalid Placement Test start response.');
       }
@@ -331,7 +522,52 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
     state = AsyncData(
       current.copyWith(attempt: updated, clearActionIssue: true),
     );
-    return _persistDraft(updated);
+    final savedLocally = await _persistDraft(updated);
+    _scheduleServerAutosave(updated.id);
+    return savedLocally;
+  }
+
+  void _scheduleServerAutosave(int attemptId) {
+    final repo = _repository;
+    if (repo is! PlacementAnswersSaveRepository) return;
+    final saveRepo = repo as PlacementAnswersSaveRepository;
+    _autosaveTimer?.cancel();
+    _autosaveTimer = Timer(const Duration(milliseconds: 400), () {
+      unawaited(_flushServerAutosave(attemptId, saveRepo));
+    });
+  }
+
+  Future<void> _flushServerAutosave(
+    int attemptId,
+    PlacementAnswersSaveRepository repo,
+  ) async {
+    final current = state.value;
+    final attempt = current?.attempt;
+    if (current == null ||
+        attempt == null ||
+        attempt.id != attemptId ||
+        current.isSubmitting ||
+        current.result != null) {
+      return;
+    }
+    state = AsyncData(current.copyWith(isAutosaving: true));
+    try {
+      final saved = await repo.saveAnswers(attemptId, buildSubmission());
+      final latest = state.value;
+      if (latest != null && latest.attempt?.id == attemptId) {
+        state = AsyncData(
+          latest.copyWith(
+            isAutosaving: false,
+            lastAutosavedAt: saved.savedAt,
+          ),
+        );
+      }
+    } catch (_) {
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(latest.copyWith(isAutosaving: false));
+      }
+    }
   }
 
   void expireIfNeeded() {
@@ -356,6 +592,8 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
   }
 
   Future<PlacementTestSubmitOutcome> submit() async {
+    _autosaveTimer?.cancel();
+    _autosaveTimer = null;
     final current = state.value;
     final attempt = current?.attempt;
     if (current == null ||
@@ -797,9 +1035,13 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
       await _draftStore.clear(userId: userId, attemptId: attempt.id);
       return attempt;
     }
+    final mergedAnswers = <int, int>{
+      ...attempt.answers,
+      ...draft.selectedOptionIdsByQuestionId,
+    };
     return attempt.copyWith(
       currentQuestionIndex: draft.currentQuestionIndex,
-      answers: draft.selectedOptionIdsByQuestionId,
+      answers: mergedAnswers,
     );
   }
 
@@ -853,6 +1095,8 @@ class PlacementTestController extends AsyncNotifier<PlacementTestFlowState> {
   PlacementTestActionIssue _classify(Object error) {
     final code = error is ApiError ? error.errorCode : null;
     switch (code) {
+      case 'PLACEMENT_ATTEMPT_LIMIT_REACHED':
+        return PlacementTestActionIssue.attemptLimitReached;
       case 'PLACEMENT_BANK_NOT_READY':
         return PlacementTestActionIssue.bankNotReady;
       case 'PLACEMENT_ATTEMPT_EXPIRED':
@@ -894,6 +1138,12 @@ class PlacementTestFlowState {
     this.result,
     this.isStarting = false,
     this.isSubmitting = false,
+    this.isAutosaving = false,
+    this.lastAutosavedAt,
+    this.isLoadingComparison = false,
+    this.comparison,
+    this.selectedAssessmentMode,
+    this.selectedAssessmentLevelId,
     this.actionIssue,
     this.actionRetryable = false,
     this.recommendationPhase = PlacementRecommendationPhase.idle,
@@ -906,6 +1156,12 @@ class PlacementTestFlowState {
   final PlacementTestResult? result;
   final bool isStarting;
   final bool isSubmitting;
+  final bool isAutosaving;
+  final DateTime? lastAutosavedAt;
+  final bool isLoadingComparison;
+  final PlacementAttemptComparison? comparison;
+  final String? selectedAssessmentMode;
+  final int? selectedAssessmentLevelId;
   final PlacementTestActionIssue? actionIssue;
   final bool actionRetryable;
   final PlacementRecommendationPhase recommendationPhase;
@@ -948,6 +1204,12 @@ class PlacementTestFlowState {
     PlacementTestResult? result,
     bool? isStarting,
     bool? isSubmitting,
+    bool? isAutosaving,
+    DateTime? lastAutosavedAt,
+    bool? isLoadingComparison,
+    PlacementAttemptComparison? comparison,
+    String? selectedAssessmentMode,
+    int? selectedAssessmentLevelId,
     PlacementTestActionIssue? actionIssue,
     bool? actionRetryable,
     PlacementRecommendationPhase? recommendationPhase,
@@ -956,6 +1218,8 @@ class PlacementTestFlowState {
     bool clearAttempt = false,
     bool clearResult = false,
     bool clearActionIssue = false,
+    bool clearComparison = false,
+    bool clearSelectedLevel = false,
   }) {
     return PlacementTestFlowState(
       status: status ?? this.status,
@@ -963,6 +1227,17 @@ class PlacementTestFlowState {
       result: clearResult ? null : result ?? this.result,
       isStarting: isStarting ?? this.isStarting,
       isSubmitting: isSubmitting ?? this.isSubmitting,
+      isAutosaving: isAutosaving ?? this.isAutosaving,
+      lastAutosavedAt: clearAttempt
+          ? null
+          : lastAutosavedAt ?? this.lastAutosavedAt,
+      isLoadingComparison: isLoadingComparison ?? this.isLoadingComparison,
+      comparison: clearComparison ? null : comparison ?? this.comparison,
+      selectedAssessmentMode:
+          selectedAssessmentMode ?? this.selectedAssessmentMode,
+      selectedAssessmentLevelId: clearSelectedLevel
+          ? null
+          : selectedAssessmentLevelId ?? this.selectedAssessmentLevelId,
       actionIssue: clearActionIssue ? null : actionIssue ?? this.actionIssue,
       actionRetryable: clearActionIssue
           ? false

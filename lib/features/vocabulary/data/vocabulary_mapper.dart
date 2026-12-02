@@ -1,9 +1,13 @@
+import 'package:rikipath_mobile/core/network/media_url_resolver.dart';
 import 'package:rikipath_mobile/core/widgets/jlpt_badge.dart';
 import 'package:rikipath_mobile/features/vocabulary/data/vocabulary_dtos.dart';
 import 'package:rikipath_mobile/features/vocabulary/domain/vocabulary.dart';
 
 abstract final class VocabularyMapper {
-  static VocabularyEntry fromRemote(VocabularyCardDto dto) {
+  static VocabularyEntry fromRemote(
+    VocabularyCardDto dto, {
+    Uri? apiBaseUrl,
+  }) {
     return VocabularyEntry(
       routeKey: 'remote-${dto.id}',
       remoteId: dto.id,
@@ -14,7 +18,7 @@ abstract final class VocabularyMapper {
       source: VocabularyDataSource.remote,
       partOfSpeech: _nonEmpty(dto.partOfSpeech),
       exampleSentence: _nonEmpty(dto.exampleSentence),
-      audioUrl: _audioUri(dto.audioUrl),
+      audioUrl: _audioUri(dto.audioUrl, apiBaseUrl: apiBaseUrl),
     );
   }
 
@@ -31,15 +35,7 @@ abstract final class VocabularyMapper {
     return normalized == null || normalized.isEmpty ? null : normalized;
   }
 
-  static Uri? _audioUri(String? value) {
-    final normalized = _nonEmpty(value);
-    if (normalized == null) return null;
-    final uri = Uri.tryParse(normalized);
-    if (uri == null ||
-        !uri.hasAuthority ||
-        (uri.scheme != 'http' && uri.scheme != 'https')) {
-      return null;
-    }
-    return uri;
+  static Uri? _audioUri(String? value, {Uri? apiBaseUrl}) {
+    return MediaUrlResolver.resolveUri(value, apiBaseUrl: apiBaseUrl);
   }
 }

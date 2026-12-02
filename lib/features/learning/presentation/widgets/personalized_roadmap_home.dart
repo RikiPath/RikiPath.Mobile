@@ -12,6 +12,7 @@ import 'package:rikipath_mobile/features/learning/domain/recommended_learning_pa
 import 'package:rikipath_mobile/features/learning/domain/standard_roadmap.dart';
 import 'package:rikipath_mobile/features/learning/presentation/widgets/sakura_learning_journey_map.dart';
 import 'package:rikipath_mobile/features/placement_test/application/placement_test_controller.dart';
+import 'package:rikipath_mobile/features/profile/domain/user_profile.dart';
 
 /// Chỉ hiển thị lộ trình AI đang hoạt động; bài học có sẵn thuộc Thư viện.
 class PersonalizedRoadmapHome extends ConsumerWidget {
@@ -49,15 +50,38 @@ class PersonalizedRoadmapHome extends ConsumerWidget {
             primaryLabel: 'Thử lại',
             onShowLessons: onShowLessons,
           ),
-          data: (placement) => !placement.hasCompletedPlacementTest
+          data: (placement) =>
+              !placement.hasCompletedPlacementTest &&
+                  !placement.isReadyForLearningPath &&
+                  placement.targetJlptLevelId == null &&
+                  placement.placementDecision != PlacementDecision.skipped
               ? _RoadmapMessage(
                   title: 'Bạn chưa có lộ trình cá nhân hóa',
                   description:
-                      'Hoàn thành bài đánh giá đầu vào để RikiPath đề xuất lộ trình phù hợp với năng lực và mục tiêu JLPT của bạn.',
-                  onPrimary: () => context.push(AppRoutes.placementTest),
-                  primaryLabel: 'Làm bài đánh giá đầu vào',
+                      'Thiết lập mục tiêu JLPT và hoàn thành đánh giá năng lực để RikiPath khởi tạo lộ trình phù hợp với bạn.',
+                  onPrimary: () =>
+                      context.push('${AppRoutes.onboarding}?from=roadmap'),
+                  primaryLabel: 'Đặt mục tiêu JLPT',
                   onShowLessons: onShowLessons,
                 )
+              : !placement.hasCompletedPlacementTest
+              ? (placement.placementDecision == PlacementDecision.skipped
+                    ? _RoadmapMessage(
+                        title: 'Lộ trình tiêu chuẩn đã sẵn sàng',
+                        description:
+                            'Bạn đã bỏ qua đánh giá năng lực. Mở lộ trình tiêu chuẩn ngay hoặc làm bài đánh giá để mở khóa lộ trình AI.',
+                        onPrimary: () => context.push(AppRoutes.learnRoadmap),
+                        primaryLabel: 'Mở lộ trình tiêu chuẩn',
+                        onShowLessons: onShowLessons,
+                      )
+                    : _RoadmapMessage(
+                        title: 'Bạn chưa có lộ trình cá nhân hóa',
+                        description:
+                            'Làm bài đánh giá năng lực để mở lộ trình AI, hoặc bỏ qua để sử dụng lộ trình tiêu chuẩn.',
+                        onPrimary: () => context.push(AppRoutes.placementTest),
+                        primaryLabel: 'Bắt đầu đánh giá năng lực',
+                        onShowLessons: onShowLessons,
+                      ))
               : _NoActiveRoadmap(
                   isEligible: placement.isReadyForLearningPath,
                   onShowLessons: onShowLessons,
@@ -108,10 +132,12 @@ class _NoActiveRoadmap extends ConsumerWidget {
               : 'Kết quả đánh giá đã có, nhưng mục tiêu học tập chưa đủ điều kiện tạo lộ trình.',
           onPrimary: isEligible
               ? () => context.push('${AppRoutes.learnRoadmap}?mode=ai')
-              : null,
+              : () => context.push(AppRoutes.profileJlptGoal),
           primaryLabel: hasDraft
               ? 'Xem bản xem trước'
-              : 'Tạo lộ trình cá nhân hóa',
+              : isEligible
+              ? 'Tạo lộ trình cá nhân hóa'
+              : 'Đặt mục tiêu JLPT',
           onShowLessons: onShowLessons,
         );
       },

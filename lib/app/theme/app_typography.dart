@@ -168,7 +168,7 @@ abstract final class AppTypography {
   );
 
   static const TextStyle motivationalTitle = TextStyle(
-    color: AppColors.sakuraDeep,
+    color: AppColors.brandStrong,
     fontSize: 15,
     height: 1.35,
     fontWeight: FontWeight.w700,

@@ -270,6 +270,13 @@ class _ProfileSuccessViewState extends ConsumerState<_ProfileSuccessView>
                 onTap: () => context.push(AppRoutes.learnerMyCourses),
               ),
               ProfileActionTile(
+                key: const ValueKey<String>('profile_homework_hub_action'),
+                icon: Icons.assignment_outlined,
+                title: 'Bài tập về nhà',
+                subtitle: 'Xem tất cả bài tập được giao và nộp bài nhanh',
+                onTap: () => context.push(AppRoutes.homework),
+              ),
+              ProfileActionTile(
                 key: const ValueKey<String>('profile_subscriptions_action'),
                 icon: Icons.workspace_premium_outlined,
                 title: 'Gói tự học & Lượt AI',
@@ -293,16 +300,6 @@ class _ProfileSuccessViewState extends ConsumerState<_ProfileSuccessView>
           child: ProfileSection(
             title: l10n.account,
             children: [
-              ProfileActionTile(
-                key: const ValueKey<String>(
-                  'profile_mentor_application_action',
-                ),
-                icon: Icons.workspace_premium_outlined,
-                colorfulIcon: SakuraColorfulIconType.mentorApplication,
-                title: l10n.profileMentorApplicationTitle,
-                subtitle: l10n.profileMentorApplicationSubtitle,
-                onTap: () => context.push(AppRoutes.mentorApplication),
-              ),
               ProfileActionTile(
                 key: const ValueKey<String>('profile_edit_action'),
                 icon: Icons.person_outline_rounded,

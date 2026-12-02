@@ -792,7 +792,7 @@ void main() {
         0,
         reason: 'Transfer must never enroll directly',
       );
-      expect(find.text('Chờ Admin xem xét'), findsOneWidget);
+      expect(find.text('Chờ Quản trị viên xem xét'), findsOneWidget);
       // A pending request hides the form (one pending request per enrollment).
       expect(find.byKey(const Key('transfer_submit_button')), findsNothing);
     },

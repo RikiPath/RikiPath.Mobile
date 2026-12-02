@@ -137,38 +137,43 @@ class SakuraCalendarDrawer extends StatelessWidget {
                         onToggleEventType(SakuraCalendarEventType.consultation),
                   ),
                   _CalendarFilterTile(
-                    label: isMentor
-                        ? 'Lịch trống đã đăng ký'
-                        : 'Lịch lớp nhóm sắp mở',
-                    color: const Color(0xFF64748B),
+                    label: 'Hạn nộp bài tập',
+                    color: AppColors.warning,
                     isChecked: visibleEventTypes.contains(
-                      SakuraCalendarEventType.availableSlot,
+                      SakuraCalendarEventType.homeworkDeadline,
                     ),
                     onToggle: () => onToggleEventType(
-                      SakuraCalendarEventType.availableSlot,
+                      SakuraCalendarEventType.homeworkDeadline,
                     ),
                   ),
-                  if (!isMentor) ...[
-                    _CalendarFilterTile(
-                      label: 'Ôn tập',
-                      color: const Color(0xFFD97706),
-                      isChecked: visibleEventTypes.contains(
-                        SakuraCalendarEventType.srsReview,
-                      ),
-                      onToggle: () =>
-                          onToggleEventType(SakuraCalendarEventType.srsReview),
+                  _CalendarFilterTile(
+                    label: 'Ngày thi JLPT',
+                    color: AppColors.brandPrimary,
+                    isChecked: visibleEventTypes.contains(
+                      SakuraCalendarEventType.examDate,
                     ),
-                    _CalendarFilterTile(
-                      label: 'Bài học đã hoàn thành',
-                      color: const Color(0xFF15803D),
-                      isChecked: visibleEventTypes.contains(
-                        SakuraCalendarEventType.learningPlan,
-                      ),
-                      onToggle: () => onToggleEventType(
-                        SakuraCalendarEventType.learningPlan,
-                      ),
+                    onToggle: () =>
+                        onToggleEventType(SakuraCalendarEventType.examDate),
+                  ),
+                  _CalendarFilterTile(
+                    label: 'Ôn tập',
+                    color: const Color(0xFFD97706),
+                    isChecked: visibleEventTypes.contains(
+                      SakuraCalendarEventType.srsReview,
                     ),
-                  ],
+                    onToggle: () =>
+                        onToggleEventType(SakuraCalendarEventType.srsReview),
+                  ),
+                  _CalendarFilterTile(
+                    label: 'Bài học đã hoàn thành',
+                    color: const Color(0xFF15803D),
+                    isChecked: visibleEventTypes.contains(
+                      SakuraCalendarEventType.learningPlan,
+                    ),
+                    onToggle: () => onToggleEventType(
+                      SakuraCalendarEventType.learningPlan,
+                    ),
+                  ),
                   if (extraSection != null) ...[
                     const SizedBox(height: AppSpacing.space3),
                     const Divider(color: AppColors.border),

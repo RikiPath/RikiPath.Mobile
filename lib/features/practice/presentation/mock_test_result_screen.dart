@@ -7,7 +7,9 @@ import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/mock_test/application/mock_test_controller.dart';
+import 'package:rikipath_mobile/features/mock_test/application/mock_test_library_controller.dart';
 import 'package:rikipath_mobile/features/mock_test/domain/mock_test.dart';
+import 'package:rikipath_mobile/features/mock_test/domain/mock_test_v2.dart';
 import 'package:rikipath_mobile/features/mock_test/domain/mock_test_display_title.dart';
 import 'package:rikipath_mobile/features/mock_test/presentation/widgets/mock_test_review_sheets.dart';
 
@@ -303,14 +305,50 @@ class _MockTestDetailedReviewScreenState
   }
 }
 
-class _ReviewQuestionCard extends StatelessWidget {
+class _ReviewQuestionCard extends ConsumerStatefulWidget {
   const _ReviewQuestionCard({required this.index, required this.question});
 
   final int index;
   final LiveMockTestQuestionReview question;
 
   @override
+  ConsumerState<_ReviewQuestionCard> createState() =>
+      _ReviewQuestionCardState();
+}
+
+class _ReviewQuestionCardState extends ConsumerState<_ReviewQuestionCard> {
+  MockQuestionAiExplanation? _aiExplanation;
+  bool _loadingAi = false;
+  String? _aiError;
+
+  Future<void> _requestAiExplanation() async {
+    if (_loadingAi || _aiExplanation != null) return;
+    setState(() {
+      _loadingAi = true;
+      _aiError = null;
+    });
+    try {
+      final result = await ref
+          .read(mockTestControllerProvider.notifier)
+          .explainQuestion(widget.question.questionId);
+      if (!mounted) return;
+      setState(() {
+        _loadingAi = false;
+        _aiExplanation = result;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingAi = false;
+        _aiError = 'Không tải được giải thích AI lúc này.';
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final question = widget.question;
+    final supportsV2Ai = ref.watch(mockTestV2RepositoryProvider) != null;
     final isMultiple =
         question.questionType.toLowerCase() == 'multiplechoice';
     final isStructured = question.questionType.toLowerCase() == 'ordering' ||
@@ -364,7 +402,7 @@ class _ReviewQuestionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            context.l10n.questionNumber(index + 1),
+            context.l10n.questionNumber(widget.index + 1),
             style: AppTypography.badgeText.copyWith(
               color: question.isCorrect
                   ? AppColors.success
@@ -385,6 +423,59 @@ class _ReviewQuestionCard extends StatelessWidget {
                 color: AppColors.learnerTextSecondary,
               ),
             ),
+          ],
+          if (supportsV2Ai) ...[
+            const SizedBox(height: AppSpacing.space2),
+            if (_aiExplanation == null)
+              OutlinedButton.icon(
+                key: ValueKey<String>('mock_ai_explain_${question.questionId}'),
+                onPressed: _loadingAi ? null : _requestAiExplanation,
+                icon: _loadingAi
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_awesome_outlined, size: 16),
+                label: Text(_loadingAi ? 'Đang phân tích...' : 'Giải thích AI'),
+              )
+            else ...[
+              Container(
+                key: ValueKey<String>(
+                  'mock_ai_explanation_box_${question.questionId}',
+                ),
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.space3),
+                decoration: BoxDecoration(
+                  color: AppColors.brandTint,
+                  borderRadius: BorderRadius.circular(AppRadius.input),
+                  border: Border.all(color: AppColors.brandBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _aiExplanation!.explanation,
+                      style: AppTypography.bodySmall,
+                    ),
+                    for (final opt in _aiExplanation!.options) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '• ${opt.isCorrect ? "✓" : "✕"} ${opt.reason}',
+                        style: AppTypography.caption,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+            if (_aiError != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                _aiError!,
+                style: AppTypography.caption.copyWith(color: AppColors.error),
+              ),
+            ],
           ],
         ],
       ),

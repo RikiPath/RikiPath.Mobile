@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:rikipath_mobile/app/theme/app_colors.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_dashboard.dart';
+import 'package:rikipath_mobile/features/meeting/domain/meeting_models.dart';
 
 enum SakuraCalendarViewMode {
   agenda('agenda', 'Lịch biểu', Icons.view_agenda_outlined),
@@ -18,11 +18,13 @@ enum SakuraCalendarViewMode {
 
 enum SakuraCalendarEventType {
   consultation('consultation', 'Lớp học nhóm'),
-  availableSlot('availableSlot', 'Lịch dạy còn trống'),
+  availableSlot('availableSlot', 'Lịch lớp sắp mở'),
   studySession('studySession', 'Học tập'),
   srsReview('srsReview', 'Ôn tập'),
   learningPlan('learningPlan', 'Bài học'),
-  practiceTest('practiceTest', 'Luyện đề');
+  practiceTest('practiceTest', 'Luyện đề'),
+  homeworkDeadline('homeworkDeadline', 'Hạn nộp bài tập'),
+  examDate('examDate', 'Ngày thi JLPT');
 
   const SakuraCalendarEventType(this.id, this.labelVi);
 
@@ -36,6 +38,8 @@ enum SakuraCalendarEventType {
     SakuraCalendarEventType.learningPlan => Icons.menu_book_outlined,
     SakuraCalendarEventType.srsReview => Icons.style_outlined,
     SakuraCalendarEventType.practiceTest => Icons.assignment_outlined,
+    SakuraCalendarEventType.homeworkDeadline => Icons.assignment_late_outlined,
+    SakuraCalendarEventType.examDate => Icons.flag_outlined,
   };
 }
 
@@ -129,6 +133,10 @@ class SakuraCalendarEvent {
         return const Color(0xFF22C55E); // Completed lesson accent: Green (#22C55E)
       case SakuraCalendarEventType.practiceTest:
         return const Color(0xFF3B82F6); // Practice test accent: Blue (#3B82F6)
+      case SakuraCalendarEventType.homeworkDeadline:
+        return AppColors.warning; // Homework deadline accent: Amber/Orange
+      case SakuraCalendarEventType.examDate:
+        return AppColors.brandPrimary; // JLPT Exam accent: Sakura Primary
     }
   }
 
@@ -160,6 +168,10 @@ class SakuraCalendarEvent {
         return const Color(0xFFECFDF5); // Completed lesson background: Green (#ECFDF5)
       case SakuraCalendarEventType.practiceTest:
         return const Color(0xFFEEF6FF);
+      case SakuraCalendarEventType.homeworkDeadline:
+        return AppColors.warningBackground;
+      case SakuraCalendarEventType.examDate:
+        return AppColors.brandTint;
     }
   }
 
@@ -189,6 +201,10 @@ class SakuraCalendarEvent {
         return const Color(0xFFA7E5C4); // Completed lesson border: Green (#A7E5C4)
       case SakuraCalendarEventType.practiceTest:
         return const Color(0xFFBFDBFE);
+      case SakuraCalendarEventType.homeworkDeadline:
+        return AppColors.warningBorder;
+      case SakuraCalendarEventType.examDate:
+        return AppColors.brandBorder;
     }
   }
 
@@ -214,6 +230,10 @@ class SakuraCalendarEvent {
         return const Color(0xFF059669); // Completed lesson badge text: Green (#059669)
       case SakuraCalendarEventType.practiceTest:
         return const Color(0xFF2563EB);
+      case SakuraCalendarEventType.homeworkDeadline:
+        return AppColors.warningText;
+      case SakuraCalendarEventType.examDate:
+        return AppColors.brandPrimary;
       case SakuraCalendarEventType.consultation:
       case SakuraCalendarEventType.studySession:
         return const Color(0xFFFFFFFF);
@@ -242,6 +262,10 @@ class SakuraCalendarEvent {
         return const Color(0xFFD1FAE5); // Completed lesson badge background: Green (#D1FAE5)
       case SakuraCalendarEventType.practiceTest:
         return const Color(0xFFDBEAFE);
+      case SakuraCalendarEventType.homeworkDeadline:
+        return AppColors.warningBackground;
+      case SakuraCalendarEventType.examDate:
+        return AppColors.brandTint;
       case SakuraCalendarEventType.consultation:
       case SakuraCalendarEventType.studySession:
         return AppColors.primary;
@@ -270,6 +294,10 @@ class SakuraCalendarEvent {
         return const Color(0xFFA7E5C4); // Completed lesson badge border: Green (#A7E5C4)
       case SakuraCalendarEventType.practiceTest:
         return const Color(0xFFBFDBFE);
+      case SakuraCalendarEventType.homeworkDeadline:
+        return AppColors.warningBorder;
+      case SakuraCalendarEventType.examDate:
+        return AppColors.brandBorder;
       case SakuraCalendarEventType.consultation:
       case SakuraCalendarEventType.studySession:
         return AppColors.primary;

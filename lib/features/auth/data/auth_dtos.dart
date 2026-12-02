@@ -133,6 +133,57 @@ class ChangePasswordRequestDto {
   };
 }
 
+class ResetPasswordRequestDto {
+  const ResetPasswordRequestDto({
+    required this.token,
+    required this.newPassword,
+    required this.confirmPassword,
+  });
+
+  final String token;
+  final String newPassword;
+  final String confirmPassword;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'token': token,
+    'newPassword': newPassword,
+    'confirmPassword': confirmPassword,
+  };
+}
+
+class ChangeUnverifiedEmailRequestDto {
+  const ChangeUnverifiedEmailRequestDto({
+    required this.currentEmail,
+    required this.password,
+    required this.newEmail,
+  });
+
+  final String currentEmail;
+  final String password;
+  final String newEmail;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'currentEmail': currentEmail,
+    'password': password,
+    'newEmail': newEmail,
+  };
+}
+
+class SetPasswordRequestDto {
+  const SetPasswordRequestDto({
+    required this.newPassword,
+    required this.confirmPassword,
+  });
+
+  final String newPassword;
+  final String confirmPassword;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'newPassword': newPassword,
+    'confirmPassword': confirmPassword,
+  };
+}
+
 String _requiredString(Map<String, Object?> json, String field) {
   final value = json[field];
   if (value is String) return value;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/core/errors/api_error.dart';
 import 'package:rikipath_mobile/core/network/api_client.dart';
@@ -7,6 +9,7 @@ import 'package:rikipath_mobile/features/mock_test/data/api_mock_test_repository
 import 'package:rikipath_mobile/features/mock_test/domain/mock_test.dart';
 import 'package:rikipath_mobile/features/mock_test/domain/mock_test_attempt_status.dart';
 import 'package:rikipath_mobile/features/mock_test/domain/mock_test_repository.dart';
+import 'package:rikipath_mobile/features/mock_test/domain/mock_test_v2.dart';
 import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
 
 final mockTestRepositoryProvider = Provider<MockTestRepository>((ref) {
@@ -41,11 +44,102 @@ enum MockTestSubmitOutcome { success, recoveredCompleted, failed }
 class MockTestController extends AsyncNotifier<MockTestFlowState> {
   MockTestRepository get _repository => ref.read(mockTestRepositoryProvider);
   Future<void> _pendingSave = Future<void>.value();
+  Timer? _autosaveTimer;
+  Completer<void>? _debouncedSaveCompleter;
 
   @override
   Future<MockTestFlowState> build() {
     ref.watch(authenticatedUserIdProvider);
+    ref.onDispose(() {
+      _autosaveTimer?.cancel();
+      _autosaveTimer = null;
+      _debouncedSaveCompleter?.complete();
+      _debouncedSaveCompleter = null;
+    });
     return _loadCatalog();
+  }
+
+  void _queueAutosave(
+    int attemptId,
+    MockTestAnswerSubmission singleFallback,
+  ) {
+    final repo = _repository;
+    if (repo is MockTestV2Repository) {
+      _autosaveTimer?.cancel();
+      _debouncedSaveCompleter ??= Completer<void>();
+      final completer = _debouncedSaveCompleter!;
+      _autosaveTimer = Timer(const Duration(milliseconds: 400), () {
+        _autosaveTimer = null;
+        final batch = buildSubmission();
+        _pendingSave = _pendingSave
+            .then((_) async {
+              await (repo as MockTestV2Repository).saveAnswersBatch(
+                attemptId,
+                batch,
+              );
+            })
+            .catchError((Object error) {
+              final latest = state.value;
+              if (latest?.attempt?.id == attemptId && latest?.result == null) {
+                state = AsyncData(
+                  latest!.copyWith(actionIssue: _classify(error)),
+                );
+              }
+            })
+            .whenComplete(() {
+              if (!completer.isCompleted) completer.complete();
+              if (identical(_debouncedSaveCompleter, completer)) {
+                _debouncedSaveCompleter = null;
+              }
+            });
+      });
+      return;
+    }
+
+    _pendingSave = _pendingSave
+        .then((_) async {
+          await repo.saveAnswer(attemptId, singleFallback);
+        })
+        .catchError((Object error) {
+          final latest = state.value;
+          if (latest?.attempt?.id == attemptId && latest?.result == null) {
+            state = AsyncData(latest!.copyWith(actionIssue: _classify(error)));
+          }
+        });
+  }
+
+  Future<void> _flushAutosave(int attemptId) async {
+    final repo = _repository;
+    if (_autosaveTimer?.isActive == true && repo is MockTestV2Repository) {
+      _autosaveTimer?.cancel();
+      _autosaveTimer = null;
+      final batch = buildSubmission();
+      final completer = _debouncedSaveCompleter;
+      _debouncedSaveCompleter = null;
+      try {
+        await _pendingSave;
+        await (repo as MockTestV2Repository).saveAnswersBatch(attemptId, batch);
+      } finally {
+        if (completer != null && !completer.isCompleted) {
+          completer.complete();
+        }
+      }
+      return;
+    }
+    await _debouncedSaveCompleter?.future;
+    await _pendingSave;
+  }
+
+  Future<MockQuestionAiExplanation?> explainQuestion(int questionId) async {
+    final repo = _repository;
+    final attemptId = state.value?.attempt?.id ?? state.value?.result?.attemptId;
+    if (repo is! MockTestV2Repository || attemptId == null || attemptId <= 0) {
+      return null;
+    }
+    return (repo as MockTestV2Repository).explainQuestion(
+      attemptId,
+      questionId,
+    );
   }
 
   Future<MockTestFlowState> _loadCatalog() async {
@@ -207,22 +301,13 @@ class MockTestController extends AsyncNotifier<MockTestFlowState> {
       ),
     );
     final attemptId = attempt.id;
-    _pendingSave = _pendingSave
-        .then((_) async {
-          await _repository.saveAnswer(
-            attemptId,
-            MockTestAnswerSubmission(
-              questionId: questionId,
-              selectedOptionId: optionId,
-            ),
-          );
-        })
-        .catchError((Object error) {
-          final latest = state.value;
-          if (latest?.attempt?.id == attemptId && latest?.result == null) {
-            state = AsyncData(latest!.copyWith(actionIssue: _classify(error)));
-          }
-        });
+    _queueAutosave(
+      attemptId,
+      MockTestAnswerSubmission(
+        questionId: questionId,
+        selectedOptionId: optionId,
+      ),
+    );
     return true;
   }
 
@@ -265,22 +350,13 @@ class MockTestController extends AsyncNotifier<MockTestFlowState> {
       ),
     );
     final attemptId = attempt.id;
-    _pendingSave = _pendingSave
-        .then((_) async {
-          await _repository.saveAnswer(
-            attemptId,
-            MockTestAnswerSubmission(
-              questionId: questionId,
-              response: currentSelection,
-            ),
-          );
-        })
-        .catchError((Object error) {
-          final latest = state.value;
-          if (latest?.attempt?.id == attemptId && latest?.result == null) {
-            state = AsyncData(latest!.copyWith(actionIssue: _classify(error)));
-          }
-        });
+    _queueAutosave(
+      attemptId,
+      MockTestAnswerSubmission(
+        questionId: questionId,
+        response: currentSelection,
+      ),
+    );
     return true;
   }
 
@@ -306,22 +382,13 @@ class MockTestController extends AsyncNotifier<MockTestFlowState> {
       ),
     );
     final attemptId = attempt.id;
-    _pendingSave = _pendingSave
-        .then((_) async {
-          await _repository.saveAnswer(
-            attemptId,
-            MockTestAnswerSubmission(
-              questionId: questionId,
-              response: orderedTokens,
-            ),
-          );
-        })
-        .catchError((Object error) {
-          final latest = state.value;
-          if (latest?.attempt?.id == attemptId && latest?.result == null) {
-            state = AsyncData(latest!.copyWith(actionIssue: _classify(error)));
-          }
-        });
+    _queueAutosave(
+      attemptId,
+      MockTestAnswerSubmission(
+        questionId: questionId,
+        response: orderedTokens,
+      ),
+    );
     return true;
   }
 
@@ -347,22 +414,13 @@ class MockTestController extends AsyncNotifier<MockTestFlowState> {
       ),
     );
     final attemptId = attempt.id;
-    _pendingSave = _pendingSave
-        .then((_) async {
-          await _repository.saveAnswer(
-            attemptId,
-            MockTestAnswerSubmission(
-              questionId: questionId,
-              response: text,
-            ),
-          );
-        })
-        .catchError((Object error) {
-          final latest = state.value;
-          if (latest?.attempt?.id == attemptId && latest?.result == null) {
-            state = AsyncData(latest!.copyWith(actionIssue: _classify(error)));
-          }
-        });
+    _queueAutosave(
+      attemptId,
+      MockTestAnswerSubmission(
+        questionId: questionId,
+        response: text,
+      ),
+    );
     return true;
   }
 
@@ -395,7 +453,7 @@ class MockTestController extends AsyncNotifier<MockTestFlowState> {
       current.copyWith(isSubmitting: true, clearActionIssue: true),
     );
     try {
-      await _pendingSave;
+      await _flushAutosave(attempt.id);
       final result = await _repository.submit(attempt.id, answers);
       _publishResult(result);
       return MockTestSubmitOutcome.success;
@@ -426,7 +484,7 @@ class MockTestController extends AsyncNotifier<MockTestFlowState> {
       current.copyWith(isSubmitting: true, clearActionIssue: true),
     );
     try {
-      await _pendingSave;
+      await _flushAutosave(attempt.id);
       final result = await _repository.finalizeExpired(attempt.id);
       _publishResult(result);
       return MockTestSubmitOutcome.success;
@@ -612,7 +670,13 @@ class MockTestFlowState {
 
   bool get hasActiveAttempt => attempt != null && result == null;
 
-  int get answeredQuestionCount => attempt?.answers.length ?? 0;
+  int get answeredQuestionCount {
+    final active = attempt;
+    if (active == null) return 0;
+    return active.questions
+        .where((q) => active.isQuestionAnswered(q.id))
+        .length;
+  }
 
   LiveMockTestQuestion? get currentQuestion {
     final active = attempt;

@@ -14,7 +14,7 @@ void main() {
       BackendUserRole.values
           .where((role) => role.isMobileSupported)
           .map((role) => role.apiValue),
-      const <String>['Learner', 'Mentor'],
+      const <String>['Learner'],
     );
     expect(BackendUserRole.fromApiValue('Consultant'), isNull);
     expect(BackendUserRole.fromApiValue('learner'), isNull);

@@ -343,13 +343,12 @@ class OnboardingController extends Notifier<OnboardingState> {
   }
 
   void selectCustomStudyMinutes(int? minutes) {
+    final isValid = minutes != null && minutes >= 15 && minutes <= 480;
     _applySelection(
       state.copyWith(
         clearSelectedStudyTime: true,
-        clearDailyStudyMinutes: minutes == null || minutes < 1 || minutes > 1440,
-        dailyStudyMinutes: minutes != null && minutes >= 1 && minutes <= 1440
-            ? minutes
-            : null,
+        clearDailyStudyMinutes: !isValid,
+        dailyStudyMinutes: isValid ? minutes : null,
         isCustomTimeSelected: true,
         customMinutesTouched: true,
       ),

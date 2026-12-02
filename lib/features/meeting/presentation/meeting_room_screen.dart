@@ -125,9 +125,7 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen>
     final router = GoRouter.maybeOf(context);
     if (router != null) {
       final role = ref.read(authSessionControllerProvider).currentRole;
-      final fallback = role == BackendUserRole.mentor
-          ? AppRoutes.mentor
-          : role == BackendUserRole.learner
+      final fallback = role == BackendUserRole.learner
           ? AppRoutes.home
           : AppRoutes.meetingJoin;
       router.go(fallback);

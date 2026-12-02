@@ -43,6 +43,8 @@ class PurchasedSubscriptionRecord {
     required this.aiUsesRemaining,
     this.startDate,
     this.endDate,
+    this.status,
+    this.category,
   });
 
   final int id;
@@ -53,6 +55,27 @@ class PurchasedSubscriptionRecord {
   final DateTime? endDate;
   final bool active;
   final int aiUsesRemaining;
+  final String? status;
+  final String? category;
+}
+
+@immutable
+class SubscriptionHistoryPage {
+  const SubscriptionHistoryPage({
+    this.items = const <PurchasedSubscriptionRecord>[],
+    this.total = 0,
+    this.page = 1,
+    this.pageSize = 8,
+    this.hasMore = false,
+    this.availableCategories = const <String>[],
+  });
+
+  final List<PurchasedSubscriptionRecord> items;
+  final int total;
+  final int page;
+  final int pageSize;
+  final bool hasMore;
+  final List<String> availableCategories;
 }
 
 @immutable

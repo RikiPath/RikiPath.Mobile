@@ -14,7 +14,6 @@ import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_sum
 import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/cohort_operations.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/study_cohort.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_shared_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class LearnerCohortsScreen extends ConsumerStatefulWidget {
@@ -405,15 +404,22 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
         top: false,
         child: switch ((data, state)) {
           (null, AsyncError(:final error)) => Center(
-            child: MentorErrorState(
+            child: RikiErrorState(
+              title: context.l10n.toastActionFailedTitle,
               message: appErrorMessage(error, context.l10n),
-              onRetry: ref
+              actionLabel: context.l10n.retry,
+              onAction: ref
                   .read(learnerCohortDiscoveryProvider.notifier)
                   .refresh,
+              compact: true,
             ),
           ),
-          (null, _) => const MentorListSkeleton(
+          (null, _) => const RikiSectionSkeleton(
             key: Key('learner_cohorts_loading'),
+            itemCount: 3,
+            cardHeight: 118,
+            showSearch: false,
+            showFilters: false,
           ),
           (final CohortDiscoveryData value, _) => RefreshIndicator(
             onRefresh: ref
@@ -492,13 +498,13 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
                       return Column(
                         key: const Key('learner_cohorts_empty'),
                         children: [
-                          MentorEmptyState(
+                          RikiEmptyState(
                             icon: Icons.groups_outlined,
                             title: hasFilters
                                 ? 'Không có lớp khớp bộ lọc'
                                 : 'Chưa có lớp ôn phù hợp',
-                            description: hasFilters
-                                ? 'Thử bỏ bớt điều kiện cường độ, ngày học, khung giờ hoặc Mentor. Lớp mới được mở thường xuyên theo lịch khai giảng.'
+                            message: hasFilters
+                                ? 'Thử bỏ bớt điều kiện cường độ, ngày học, khung giờ hoặc Giáo viên. Lớp mới được mở thường xuyên theo lịch khai giảng.'
                                 : 'Hiện chưa có lớp nào mở ghi danh. Hãy quay lại kiểm tra lịch khai giảng mới.',
                           ),
                           if (hasFilters)

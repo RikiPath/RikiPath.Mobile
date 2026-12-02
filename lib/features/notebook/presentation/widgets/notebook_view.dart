@@ -527,12 +527,37 @@ class NotebookItem2DIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glyph = switch (type) {
-      NotebookContentType.vocabulary => '📇',
-      NotebookContentType.kanji => '🈯',
-      NotebookContentType.grammar => '📚',
-      NotebookContentType.manual => '📝',
-      NotebookContentType.unknown => '🔖',
+    final (iconData, fg, bg, border) = switch (type) {
+      NotebookContentType.vocabulary => (
+        Icons.translate_rounded,
+        AppColors.pastelGreenFg,
+        AppColors.pastelGreenBg,
+        AppColors.pastelGreenBorder,
+      ),
+      NotebookContentType.kanji => (
+        Icons.brush_rounded,
+        AppColors.pastelPurpleFg,
+        AppColors.pastelPurpleBg,
+        AppColors.pastelPurpleBorder,
+      ),
+      NotebookContentType.grammar => (
+        Icons.menu_book_rounded,
+        AppColors.pastelOrangeFg,
+        AppColors.pastelOrangeBg,
+        AppColors.pastelOrangeBorder,
+      ),
+      NotebookContentType.manual => (
+        Icons.edit_note_rounded,
+        AppColors.sky,
+        AppColors.skyBackground,
+        AppColors.skyBorder,
+      ),
+      NotebookContentType.unknown => (
+        Icons.bookmark_outline_rounded,
+        AppColors.textSecondary,
+        AppColors.surfaceMuted,
+        AppColors.border,
+      ),
     };
 
     return Container(
@@ -540,18 +565,11 @@ class NotebookItem2DIcon extends StatelessWidget {
       height: 44,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
+        color: bg,
         borderRadius: BorderRadius.circular(AppRadius.input),
-        border: Border.all(
-          color: const Color(0xFFE5E7EB),
-          width: 0.8,
-        ),
+        border: Border.all(color: border, width: 0.9),
       ),
-      child: Text(
-        glyph,
-        textScaler: TextScaler.noScaling,
-        style: const TextStyle(fontSize: 22, height: 1),
-      ),
+      child: Icon(iconData, size: 22, color: fg),
     );
   }
 }

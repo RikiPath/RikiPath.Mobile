@@ -10,10 +10,10 @@ import 'package:rikipath_mobile/core/network/safe_external_http_uri.dart';
 import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/jlpt_badge.dart';
 import 'package:rikipath_mobile/features/calendar/domain/sakura_calendar_models.dart';
+import 'package:rikipath_mobile/features/meeting/application/meeting_link_launcher.dart';
+import 'package:rikipath_mobile/features/meeting/domain/meeting_models.dart';
 import 'package:rikipath_mobile/features/meeting/domain/meeting_native_rollout.dart';
 import 'package:rikipath_mobile/features/meeting/domain/meeting_room.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_meeting_link_launcher.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_dashboard.dart';
 
 class SakuraEventDetailSheet extends ConsumerWidget {
   const SakuraEventDetailSheet({
@@ -410,7 +410,7 @@ class SakuraEventDetailSheet extends ConsumerWidget {
                                     return;
                                   }
                                   await ref
-                                      .read(mentorMeetingLinkLauncherProvider)
+                                      .read(meetingLinkLauncherProvider)
                                       .open(safeUri!);
                                 },
                                 icon: const Icon(

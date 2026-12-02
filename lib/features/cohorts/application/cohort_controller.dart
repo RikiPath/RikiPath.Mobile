@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
 import 'package:rikipath_mobile/features/cohorts/data/cohort_repository.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/cohort_operations.dart';
+import 'package:rikipath_mobile/features/cohorts/domain/cohort_workspace_v2.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/study_cohort.dart';
+import 'package:rikipath_mobile/features/home/application/sidebar_counters_controller.dart';
 
 class CohortDiscoveryData {
   const CohortDiscoveryData({
@@ -27,10 +29,58 @@ final learnerMyCoursesProvider =
       LearnerMyCoursesController.new,
     );
 
+final cohortWorkspaceV2RepositoryProvider =
+    Provider<CohortWorkspaceV2Repository?>((ref) {
+      final repo = ref.watch(cohortRepositoryProvider);
+      return repo is CohortWorkspaceV2Repository
+          ? repo as CohortWorkspaceV2Repository
+          : null;
+    });
+
 final learnerCohortHomeworkProvider = FutureProvider.autoDispose
     .family<List<CohortHomeworkAssignment>, int>((ref, cohortId) async {
       ref.watch(authenticatedUserIdProvider);
       return ref.watch(cohortRepositoryProvider).fetchCohortHomework(cohortId);
+    });
+
+final learnerAllHomeworkProvider =
+    FutureProvider.autoDispose<List<CohortHomeworkAssignment>>((ref) async {
+      ref.watch(authenticatedUserIdProvider);
+      final v2 = ref.watch(cohortWorkspaceV2RepositoryProvider);
+      if (v2 == null) return const <CohortHomeworkAssignment>[];
+      return v2.fetchAllHomework();
+    });
+
+final learnerCohortFeedbackProvider = FutureProvider.autoDispose
+    .family<List<CohortLearningFeedbackItem>, int>((ref, cohortId) async {
+      ref.watch(authenticatedUserIdProvider);
+      final v2 = ref.watch(cohortWorkspaceV2RepositoryProvider);
+      if (v2 == null) return const <CohortLearningFeedbackItem>[];
+      return v2.fetchLearningFeedback(cohortId);
+    });
+
+final learnerCohortQuizzesProvider = FutureProvider.autoDispose
+    .family<List<LearnerQuizCard>, int>((ref, cohortId) async {
+      ref.watch(authenticatedUserIdProvider);
+      final v2 = ref.watch(cohortWorkspaceV2RepositoryProvider);
+      if (v2 == null) return const <LearnerQuizCard>[];
+      return v2.fetchClassQuizzes(cohortId: cohortId);
+    });
+
+final learnerCourseCompetencyProvider = FutureProvider.autoDispose
+    .family<CohortCompetencyProfile?, int>((ref, enrollmentId) async {
+      ref.watch(authenticatedUserIdProvider);
+      final v2 = ref.watch(cohortWorkspaceV2RepositoryProvider);
+      if (v2 == null) return null;
+      return v2.fetchCourseCompetency(enrollmentId);
+    });
+
+final learnerFinalAssessmentProvider = FutureProvider.autoDispose
+    .family<CourseFinalAssessmentStatus?, int>((ref, enrollmentId) async {
+      ref.watch(authenticatedUserIdProvider);
+      final v2 = ref.watch(cohortWorkspaceV2RepositoryProvider);
+      if (v2 == null) return null;
+      return v2.fetchFinalAssessmentStatus(enrollmentId);
     });
 
 final learnerTransferRequestsProvider =
@@ -232,6 +282,8 @@ class LearnerMyCoursesController
           textContent: textContent,
         );
     ref.invalidate(learnerCohortHomeworkProvider(cohortId));
+    ref.invalidate(learnerAllHomeworkProvider);
+    ref.invalidate(sidebarCountersProvider);
   }
 
   Future<void> submitHomeworkScan({
@@ -252,6 +304,80 @@ class LearnerMyCoursesController
           contentType: contentType,
         );
     ref.invalidate(learnerCohortHomeworkProvider(cohortId));
+    ref.invalidate(learnerAllHomeworkProvider);
+    ref.invalidate(sidebarCountersProvider);
+  }
+
+  Future<void> submitHomeworkFiles({
+    int? cohortId,
+    required int assignmentId,
+    String? textContent,
+    required List<({Uint8List bytes, String fileName, String contentType})> files,
+    List<String> keepFileKeys = const <String>[],
+  }) async {
+    final v2 = ref.read(cohortWorkspaceV2RepositoryProvider);
+    if (v2 == null) return;
+    await v2.submitHomeworkFiles(
+      assignmentId: assignmentId,
+      textContent: textContent,
+      files: files,
+      keepFileKeys: keepFileKeys,
+    );
+    if (cohortId != null && cohortId > 0) {
+      ref.invalidate(learnerCohortHomeworkProvider(cohortId));
+    }
+    ref.invalidate(learnerAllHomeworkProvider);
+    ref.invalidate(sidebarCountersProvider);
+  }
+
+  Future<void> submitHomeworkAudio({
+    int? cohortId,
+    required int assignmentId,
+    required Uint8List bytes,
+    required String fileName,
+    required String contentType,
+  }) async {
+    final v2 = ref.read(cohortWorkspaceV2RepositoryProvider);
+    if (v2 == null) return;
+    await v2.submitHomeworkAudio(
+      assignmentId: assignmentId,
+      bytes: bytes,
+      fileName: fileName,
+      contentType: contentType,
+    );
+    if (cohortId != null && cohortId > 0) {
+      ref.invalidate(learnerCohortHomeworkProvider(cohortId));
+    }
+    ref.invalidate(learnerAllHomeworkProvider);
+    ref.invalidate(sidebarCountersProvider);
+  }
+
+  Future<void> submitLearningFeedback({
+    required int courseId,
+    int? cohortId,
+    required String topic,
+    required String message,
+    int? courseSessionId,
+    required String idempotencyKey,
+    Uint8List? evidenceBytes,
+    String? evidenceFileName,
+    String? evidenceContentType,
+  }) async {
+    final v2 = ref.read(cohortWorkspaceV2RepositoryProvider);
+    if (v2 == null) return;
+    await v2.submitLearningFeedback(
+      courseId: courseId,
+      topic: topic,
+      message: message,
+      courseSessionId: courseSessionId,
+      idempotencyKey: idempotencyKey,
+      evidenceBytes: evidenceBytes,
+      evidenceFileName: evidenceFileName,
+      evidenceContentType: evidenceContentType,
+    );
+    if (cohortId != null && cohortId > 0) {
+      ref.invalidate(learnerCohortFeedbackProvider(cohortId));
+    }
   }
 
   Future<void> requestJlptRetake({

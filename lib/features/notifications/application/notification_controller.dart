@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/core/network/api_client.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
+import 'package:rikipath_mobile/features/home/application/sidebar_counters_controller.dart';
 import 'package:rikipath_mobile/features/notifications/data/api_notification_repository.dart';
 import 'package:rikipath_mobile/features/notifications/domain/app_notification.dart';
 import 'package:rikipath_mobile/features/notifications/domain/notification_repository.dart';
@@ -8,6 +9,15 @@ import 'package:rikipath_mobile/features/notifications/domain/push_notification_
 
 final notificationRepositoryProvider = Provider<NotificationRepository>(
   (ref) => ApiNotificationRepository(ref.watch(apiClientProvider)),
+);
+
+final notificationV2RepositoryProvider = Provider<NotificationV2Repository?>(
+  (ref) {
+    final repo = ref.watch(notificationRepositoryProvider);
+    return repo is NotificationV2Repository
+        ? repo as NotificationV2Repository
+        : null;
+  },
 );
 
 final notificationBellClockProvider = Provider<DateTime Function()>(
@@ -32,6 +42,11 @@ class NotificationController extends AsyncNotifier<NotificationState> {
   NotificationRepository get _repository =>
       ref.read(notificationRepositoryProvider);
 
+  NotificationV2Repository? get _v2Repository =>
+      ref.read(notificationV2RepositoryProvider);
+
+  NotificationFilter _activeFilter = NotificationFilter.all;
+
   @override
   Future<NotificationState> build() async {
     final currentUserId = ref.watch(authenticatedUserIdProvider);
@@ -39,22 +54,71 @@ class NotificationController extends AsyncNotifier<NotificationState> {
     _previousUserId = currentUserId;
 
     if (wasAuthenticated && currentUserId == null) {
+      _activeFilter = NotificationFilter.all;
       return const NotificationState(
         items: <AppNotification>[],
         unreadCount: 0,
       );
     }
 
+    return _fetchState(filter: _activeFilter);
+  }
+
+  Future<NotificationState> _fetchState({
+    required NotificationFilter filter,
+    int page = 1,
+  }) async {
+    final v2 = _v2Repository;
+    if (v2 != null) {
+      final (pageResult, unreadResult, actionableResult) = await (
+        _capture(
+          () => v2.loadPagedNotifications(
+            onlyUnread: filter == NotificationFilter.unread,
+            onlyActionable: filter == NotificationFilter.actionable,
+            page: page,
+          ),
+        ),
+        _capture(_repository.loadUnreadCount),
+        _capture(v2.loadActionableCount),
+      ).wait;
+      if (pageResult.error != null && unreadResult.error != null) {
+        throw pageResult.error!;
+      }
+      final loaded = pageResult.data;
+      return NotificationState(
+        items: loaded?.items ?? const <AppNotification>[],
+        unreadCount: unreadResult.data,
+        actionableCount: actionableResult.data ?? 0,
+        filter: filter,
+        page: loaded?.page ?? page,
+        hasMore: loaded?.hasMore ?? false,
+        isListUnavailable: pageResult.error != null,
+        isUnreadCountUnavailable: unreadResult.error != null,
+      );
+    }
+
     final (listResult, countResult) = await (
-      _capture(_repository.loadNotifications),
+      _capture(
+        () => _repository.loadNotifications(
+          unreadOnly: filter == NotificationFilter.unread,
+        ),
+      ),
       _capture(_repository.loadUnreadCount),
     ).wait;
     if (listResult.error != null && countResult.error != null) {
       throw listResult.error!;
     }
+    var items = listResult.data ?? const <AppNotification>[];
+    if (filter == NotificationFilter.actionable) {
+      items = items
+          .where((item) => item.actionRequired)
+          .toList(growable: false);
+    }
     return NotificationState(
-      items: listResult.data ?? const <AppNotification>[],
+      items: items,
       unreadCount: countResult.data,
+      actionableCount: items.where((i) => i.isActionPending).length,
+      filter: filter,
       isListUnavailable: listResult.error != null,
       isUnreadCountUnavailable: countResult.error != null,
     );
@@ -68,9 +132,45 @@ class NotificationController extends AsyncNotifier<NotificationState> {
     }
   }
 
+  Future<void> setFilter(NotificationFilter filter) async {
+    if (_activeFilter == filter && state.hasValue) return;
+    _activeFilter = filter;
+    state = const AsyncLoading<NotificationState>();
+    state = await AsyncValue.guard(() => _fetchState(filter: filter));
+  }
+
+  Future<void> loadMore() async {
+    final v2 = _v2Repository;
+    final current = state.value;
+    if (v2 == null ||
+        current == null ||
+        !current.hasMore ||
+        current.isLoadingMore) {
+      return;
+    }
+    state = AsyncData(current.copyWith(isLoadingMore: true));
+    try {
+      final nextPage = await v2.loadPagedNotifications(
+        onlyUnread: current.filter == NotificationFilter.unread,
+        onlyActionable: current.filter == NotificationFilter.actionable,
+        page: current.page + 1,
+      );
+      state = AsyncData(
+        current.copyWith(
+          items: <AppNotification>[...current.items, ...nextPage.items],
+          page: nextPage.page,
+          hasMore: nextPage.hasMore,
+          isLoadingMore: false,
+        ),
+      );
+    } catch (_) {
+      state = AsyncData(current.copyWith(isLoadingMore: false));
+    }
+  }
+
   Future<void> retry() async {
     state = const AsyncLoading<NotificationState>();
-    state = await AsyncValue.guard(build);
+    state = await AsyncValue.guard(() => _fetchState(filter: _activeFilter));
   }
 
   Future<bool> markRead(AppNotification notification) async {
@@ -82,6 +182,25 @@ class NotificationController extends AsyncNotifier<NotificationState> {
     try {
       await _repository.markRead(notification.id);
       state = AsyncData(optimistic.finishMutation());
+      ref.invalidate(sidebarCountersProvider);
+      return true;
+    } catch (_) {
+      state = AsyncData(current);
+      return false;
+    }
+  }
+
+  Future<bool> markUnread(AppNotification notification) async {
+    if (!notification.isRead) return true;
+    final v2 = _v2Repository;
+    final current = state.value;
+    if (v2 == null || current == null || current.isMutating) return false;
+    final optimistic = current.optimisticUnread(notification.id);
+    state = AsyncData(optimistic);
+    try {
+      await v2.markUnread(notification.id);
+      state = AsyncData(optimistic.finishMutation());
+      ref.invalidate(sidebarCountersProvider);
       return true;
     } catch (_) {
       state = AsyncData(current);
@@ -98,6 +217,7 @@ class NotificationController extends AsyncNotifier<NotificationState> {
     try {
       await _repository.markAllRead();
       state = AsyncData(optimistic.finishMutation());
+      ref.invalidate(sidebarCountersProvider);
       return true;
     } catch (_) {
       state = AsyncData(current);
@@ -266,6 +386,11 @@ class NotificationState {
   const NotificationState({
     required this.items,
     required this.unreadCount,
+    this.actionableCount = 0,
+    this.filter = NotificationFilter.all,
+    this.page = 1,
+    this.hasMore = false,
+    this.isLoadingMore = false,
     this.isListUnavailable = false,
     this.isUnreadCountUnavailable = false,
     this.isMutating = false,
@@ -273,44 +398,75 @@ class NotificationState {
 
   final List<AppNotification> items;
   final int? unreadCount;
+  final int actionableCount;
+  final NotificationFilter filter;
+  final int page;
+  final bool hasMore;
+  final bool isLoadingMore;
   final bool isListUnavailable;
   final bool isUnreadCountUnavailable;
   final bool isMutating;
 
-  NotificationState optimisticRead(int id) {
+  NotificationState copyWith({
+    List<AppNotification>? items,
+    int? unreadCount,
+    int? actionableCount,
+    NotificationFilter? filter,
+    int? page,
+    bool? hasMore,
+    bool? isLoadingMore,
+    bool? isListUnavailable,
+    bool? isUnreadCountUnavailable,
+    bool? isMutating,
+  }) {
     return NotificationState(
+      items: items ?? this.items,
+      unreadCount: unreadCount ?? this.unreadCount,
+      actionableCount: actionableCount ?? this.actionableCount,
+      filter: filter ?? this.filter,
+      page: page ?? this.page,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      isListUnavailable: isListUnavailable ?? this.isListUnavailable,
+      isUnreadCountUnavailable:
+          isUnreadCountUnavailable ?? this.isUnreadCountUnavailable,
+      isMutating: isMutating ?? this.isMutating,
+    );
+  }
+
+  NotificationState optimisticRead(int id) {
+    return copyWith(
       items: items
           .map((item) => item.id == id ? item.copyWith(isRead: true) : item)
           .toList(growable: false),
       unreadCount: unreadCount == null
           ? null
           : (unreadCount! - 1).clamp(0, 1 << 31),
-      isListUnavailable: isListUnavailable,
-      isUnreadCountUnavailable: isUnreadCountUnavailable,
+      isMutating: true,
+    );
+  }
+
+  NotificationState optimisticUnread(int id) {
+    return copyWith(
+      items: items
+          .map((item) => item.id == id ? item.copyWith(isRead: false) : item)
+          .toList(growable: false),
+      unreadCount: unreadCount == null ? null : unreadCount! + 1,
       isMutating: true,
     );
   }
 
   NotificationState allRead() {
-    return NotificationState(
+    return copyWith(
       items: items
           .map((item) => item.copyWith(isRead: true))
           .toList(growable: false),
       unreadCount: unreadCount == null ? null : 0,
-      isListUnavailable: isListUnavailable,
-      isUnreadCountUnavailable: isUnreadCountUnavailable,
       isMutating: true,
     );
   }
 
-  NotificationState finishMutation() {
-    return NotificationState(
-      items: items,
-      unreadCount: unreadCount,
-      isListUnavailable: isListUnavailable,
-      isUnreadCountUnavailable: isUnreadCountUnavailable,
-    );
-  }
+  NotificationState finishMutation() => copyWith(isMutating: false);
 }
 
 class _ReadResult<T> {

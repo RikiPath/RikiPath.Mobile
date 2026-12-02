@@ -27,7 +27,12 @@ class ApiVocabularyRepository implements VocabularyRepository {
     try {
       final dto = VocabularyPageDto.fromEnvelope(response.data);
       final items = dto.items
-          .map(VocabularyMapper.fromRemote)
+          .map(
+            (item) => VocabularyMapper.fromRemote(
+              item,
+              apiBaseUrl: _apiClient.baseUrl,
+            ),
+          )
           .toList(growable: false);
       return VocabularyPage(
         items: items,
@@ -52,7 +57,10 @@ class ApiVocabularyRepository implements VocabularyRepository {
     );
 
     try {
-      return VocabularyMapper.fromRemote(readVocabularyDetail(response.data));
+      return VocabularyMapper.fromRemote(
+        readVocabularyDetail(response.data),
+        apiBaseUrl: _apiClient.baseUrl,
+      );
     } on FormatException {
       throw const UnknownError(
         message: 'The vocabulary detail response did not match the contract.',

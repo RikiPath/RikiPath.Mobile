@@ -9,7 +9,6 @@ import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_colorful_icon.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
 import 'package:rikipath_mobile/features/auth/application/change_password_controller.dart';
-import 'package:rikipath_mobile/features/auth/domain/backend_user_role.dart';
 import 'package:rikipath_mobile/features/profile/presentation/widgets/profile_detail_components.dart';
 
 class ChangePasswordScreen extends ConsumerStatefulWidget {
@@ -76,9 +75,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     final state = ref.watch(changePasswordControllerProvider);
     final session = ref.watch(authSessionControllerProvider);
     final userId = session.currentUserId;
-    final backFallback = session.currentRole == BackendUserRole.mentor
-        ? AppRoutes.mentorProfile
-        : AppRoutes.profileAccount;
+    const backFallback = AppRoutes.profileAccount;
     final hasUnsavedChanges = _hasUnsavedChanges && !state.isLoading;
     final canPopRoute =
         !hasUnsavedChanges &&

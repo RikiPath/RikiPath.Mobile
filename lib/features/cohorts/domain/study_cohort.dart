@@ -310,6 +310,23 @@ class LearnerStudyCourseDetail {
 }
 
 @immutable
+class HomeworkAttachmentFile {
+  const HomeworkAttachmentFile({
+    required this.key,
+    required this.fileName,
+    required this.contentType,
+    required this.sizeBytes,
+    this.kind,
+  });
+
+  final String key;
+  final String fileName;
+  final String contentType;
+  final int sizeBytes;
+  final String? kind;
+}
+
+@immutable
 class CohortHomeworkSubmission {
   const CohortHomeworkSubmission({
     required this.id,
@@ -318,6 +335,8 @@ class CohortHomeworkSubmission {
     required this.revisionCount,
     this.lastRevisedAtUtc,
     this.hasScan = false,
+    this.hasAudio = false,
+    this.files = const <HomeworkAttachmentFile>[],
   });
 
   final int id;
@@ -326,6 +345,8 @@ class CohortHomeworkSubmission {
   final int revisionCount;
   final DateTime? lastRevisedAtUtc;
   final bool hasScan;
+  final bool hasAudio;
+  final List<HomeworkAttachmentFile> files;
 }
 
 @immutable
@@ -354,6 +375,9 @@ class CohortHomeworkAssignment {
     required this.status,
     required this.assignmentScope,
     this.cohortId,
+    this.cohortName,
+    this.classCompleted = false,
+    this.attachments = const <HomeworkAttachmentFile>[],
     this.submission,
     this.publishedGrade,
   });
@@ -366,6 +390,9 @@ class CohortHomeworkAssignment {
   final String status;
   final String assignmentScope;
   final int? cohortId;
+  final String? cohortName;
+  final bool classCompleted;
+  final List<HomeworkAttachmentFile> attachments;
   final CohortHomeworkSubmission? submission;
   final CohortHomeworkPublishedGrade? publishedGrade;
 
@@ -429,7 +456,7 @@ class CohortTransferRequestItem {
   bool get isPending => status == 'Pending';
 
   String get statusLabel => switch (status) {
-    'Pending' => 'Chờ Admin xem xét',
+    'Pending' => 'Chờ Quản trị viên xem xét',
     'Approved' => 'Đã duyệt chuyển lớp',
     'Rejected' => 'Bị từ chối',
     'Withdrawn' => 'Đã rút yêu cầu',

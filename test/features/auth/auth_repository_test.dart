@@ -36,17 +36,24 @@ void main() {
     expect(secureStore.values['authenticated_user_role'], 'Learner');
   });
 
-  test('mentor login is accepted and stores the exact backend role', () async {
+  test('mentor login is rejected before token storage on Learner-only mobile', () async {
     final secureStore = TestSecureKeyValueStore();
     final repository = ApiAuthRepository(
       apiClient: _StubApiClient(_loginEnvelope(role: 'Mentor')),
       tokenStorage: TokenStorage(secureStore),
     );
 
-    final response = await repository.login(request, persistSession: true);
-
-    expect(response.role, BackendUserRole.mentor);
-    expect(secureStore.values['authenticated_user_role'], 'Mentor');
+    await expectLater(
+      repository.login(request, persistSession: true),
+      throwsA(
+        isA<UnsupportedUserRoleException>().having(
+          (error) => error.role,
+          'role',
+          'Mentor',
+        ),
+      ),
+    );
+    expect(secureStore.values, isEmpty);
   });
 
   test('non-learner login is rejected before token storage', () async {

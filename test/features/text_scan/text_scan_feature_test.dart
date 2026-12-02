@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/errors/api_error.dart';
 import 'package:rikipath_mobile/core/errors/api_error_mapper.dart';
 import 'package:rikipath_mobile/core/network/api_client.dart';
@@ -13,6 +15,8 @@ import 'package:rikipath_mobile/features/text_scan/data/gallery_text_scan_image_
 import 'package:rikipath_mobile/features/text_scan/data/text_scan_api_paths.dart';
 import 'package:rikipath_mobile/features/text_scan/data/text_scan_dto.dart';
 import 'package:rikipath_mobile/features/text_scan/domain/text_scan.dart';
+import 'package:rikipath_mobile/features/text_scan/presentation/text_scan_screen.dart';
+import 'package:rikipath_mobile/l10n/generated/app_localizations.dart';
 
 void main() {
   final image = TextScanImage(
@@ -155,6 +159,89 @@ void main() {
       );
     });
   });
+
+  group('TextScan V2 Camera & UI', () {
+    test('pickFromCamera sets selected image when picker implements CameraTextScanImagePicker', () async {
+      final cameraImg = TextScanImage(
+        bytes: Uint8List.fromList(_valid1x1Png),
+        fileName: 'camera.png',
+        contentType: 'image/png',
+      );
+      final picker = _DualTextScanPicker(
+        galleryImage: image,
+        cameraImage: cameraImg,
+      );
+      final container = _container(
+        repository: _TextScanRepository(const TextScanResult(text: 'OK')),
+        picker: picker,
+      );
+
+      await container.read(textScanControllerProvider.notifier).pickFromCamera();
+
+      expect(picker.cameraCalls, 1);
+      final state = container.read(textScanControllerProvider);
+      expect(state.status, TextScanStatus.ready);
+      expect(state.image?.fileName, 'camera.png');
+    });
+
+    testWidgets(
+      'renders both choose-image and camera buttons cleanly without appConfigProvider',
+      (tester) async {
+        final cameraImg = TextScanImage(
+          bytes: Uint8List.fromList(_valid1x1Png),
+          fileName: 'camera.png',
+          contentType: 'image/png',
+        );
+        final picker = _DualTextScanPicker(
+          galleryImage: image,
+          cameraImage: cameraImg,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              textScanRepositoryProvider.overrideWithValue(
+                _TextScanRepository(const TextScanResult(text: '日本語')),
+              ),
+              textScanImagePickerProvider.overrideWithValue(picker),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              locale: const Locale('vi'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const TextScanScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey<String>('text_scan_choose_button')),
+          findsOneWidget,
+        );
+        final cameraBtn = find.byKey(
+          const ValueKey<String>('text_scan_camera_button'),
+        );
+        expect(cameraBtn, findsOneWidget);
+
+        await tester.ensureVisible(cameraBtn);
+        await tester.tap(cameraBtn);
+        await tester.pumpAndSettle();
+
+        expect(picker.cameraCalls, 1);
+        final submitBtn = find.byKey(
+          const ValueKey<String>('text_scan_submit_button'),
+        );
+        await tester.dragUntilVisible(
+          submitBtn,
+          find.byType(ListView),
+          const Offset(0, -250),
+        );
+        expect(submitBtn, findsOneWidget);
+      },
+    );
+  });
 }
 
 ProviderContainer _container({
@@ -254,3 +341,31 @@ class _ThrowingTextScanPicker implements TextScanImagePicker {
     throw StateError('Gallery unavailable');
   }
 }
+
+class _DualTextScanPicker
+    implements TextScanImagePicker, CameraTextScanImagePicker {
+  _DualTextScanPicker({
+    required this.galleryImage,
+    required this.cameraImage,
+  });
+
+  final TextScanImage? galleryImage;
+  final TextScanImage? cameraImage;
+  int cameraCalls = 0;
+
+  @override
+  Future<TextScanImage?> pickFromGallery() async => galleryImage;
+
+  @override
+  Future<TextScanImage?> pickFromCamera() async {
+    cameraCalls += 1;
+    return cameraImage;
+  }
+}
+
+const List<int> _valid1x1Png = <int>[
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
+  0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0,
+  10, 73, 68, 65, 84, 120, 156, 99, 0, 1, 0, 0, 5, 0, 1, 13, 10, 45, 180,
+  0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+];

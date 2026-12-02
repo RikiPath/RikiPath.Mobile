@@ -60,6 +60,16 @@ class PracticeScreen extends ConsumerWidget {
                   onPressed: () => context.push(AppRoutes.mockTestLibrary),
                 ),
                 const SizedBox(height: AppSpacing.space3),
+                _PracticeEntryCard(
+                  key: const ValueKey<String>('practice_sets_card'),
+                  icon: Icons.quiz_outlined,
+                  icon3d: Sakura3DIconType.mockExam,
+                  title: context.l10n.practiceSetsTitle,
+                  description: 'Luyện tập theo từng chuyên đề và kỹ năng JLPT.',
+                  tone: AppFeatureTones.practice,
+                  onPressed: () => context.push(AppRoutes.practiceSets),
+                ),
+                const SizedBox(height: AppSpacing.space3),
                 _LiveDailyReviewCard(state: dailyReviews),
                 const SizedBox(height: AppSpacing.space3),
                 _PracticeEntryCard(

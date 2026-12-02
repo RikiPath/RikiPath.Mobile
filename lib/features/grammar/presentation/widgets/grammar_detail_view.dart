@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rikipath_mobile/core/widgets/srs_enroll_button.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
@@ -95,6 +96,22 @@ class GrammarDetailView extends StatelessWidget {
         if (enrichment?.related.isNotEmpty ?? false) ...[
           const SizedBox(height: AppSpacing.space4),
           _RelatedSection(items: enrichment!.related, onOpen: onOpenRelated),
+        ],
+        if (state.entry.remoteId != null && state.entry.remoteId! > 0) ...[
+          const SizedBox(height: AppSpacing.space4),
+          SrsEnrollButton(
+            buttonKey: const ValueKey<String>('grammar_srs_enroll_button'),
+            grammarPatternId: state.entry.remoteId,
+            frontText: state.entry.title,
+            backText: state.entry.explanation ?? state.entry.structure,
+            meaning: state.entry.explanation,
+            exampleSentence: state.entry.exampleSentence,
+            jlptLevel: state.entry.level.label,
+            sourceType: 'grammar_bank',
+            sourceId: state.entry.remoteId,
+            sourceLabel: state.entry.title,
+            cardType: 'grammar',
+          ),
         ],
         if (state.canBookmark) ...[
           const SizedBox(height: AppSpacing.space5),

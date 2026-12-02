@@ -27,7 +27,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      // Preserves existing golden bell emoji icon
+      // Uses vector bell icon (Zero Emojis in UI chrome)
       final bellIcon = tester.widget<SakuraColorfulIcon>(
         find.descendant(
           of: find.byType(AnimatedNotificationBell),
@@ -35,7 +35,7 @@ void main() {
         ),
       );
       expect(bellIcon.type, SakuraColorfulIconType.notifications);
-      expect(bellIcon.useEmoji, isTrue);
+      expect(bellIcon.useEmoji, isFalse);
 
       // Initial startup load must NOT swing the bell
       expect(_currentBellAngle(tester), closeTo(0.0, 0.0001));

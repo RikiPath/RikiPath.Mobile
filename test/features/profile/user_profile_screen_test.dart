@@ -157,8 +157,6 @@ void main() {
         'profile_jlpt_goal_action': SakuraColorfulIconType.learningGoal,
         'profile_placement_test_action': SakuraColorfulIconType.placementTest,
         'profile_progress_action': SakuraColorfulIconType.learningProgress,
-        'profile_mentor_application_action':
-            SakuraColorfulIconType.mentorApplication,
         'profile_edit_action': SakuraColorfulIconType.editProfile,
         'profile_settings_action': SakuraColorfulIconType.settings,
         'profile_logout_action': SakuraColorfulIconType.logout,
@@ -180,7 +178,7 @@ void main() {
           ),
         );
         expect(icon.type, entry.value);
-        expect(icon.useEmoji, entry.value != SakuraColorfulIconType.logout);
+        expect(icon.useEmoji, isFalse);
       }
 
       await tester.scrollUntilVisible(
@@ -202,7 +200,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('🧑‍🏫'), findsOneWidget);
       expect(consultationTile.emphasized, isTrue);
 
       expect(find.textContaining('XP'), findsNothing);
@@ -846,7 +843,7 @@ void main() {
     ]) {
       expect(source, isNot(contains(unsupported)));
     }
-    expect(AppColors.profileBackground, const Color(0xFFF7F6F7));
+    expect(AppColors.profileBackground, const Color(0xFFFAF8F6));
   });
 }
 

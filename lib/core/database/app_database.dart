@@ -155,4 +155,16 @@ class AppDatabase extends _$AppDatabase {
   Future<int> enqueueSync(PendingSyncOperationsCompanion operation) {
     return into(pendingSyncOperations).insert(operation);
   }
+
+  /// Clears all cached learner records on sign-out or account switch so data
+  /// from one account can never bleed into a subsequent session.
+  Future<void> clearAllUserData() async {
+    await transaction(() async {
+      await delete(reviewLogs).go();
+      await delete(reviewQueueItems).go();
+      await delete(personalVocabularyEntries).go();
+      await delete(vocabularyLists).go();
+      await delete(pendingSyncOperations).go();
+    });
+  }
 }

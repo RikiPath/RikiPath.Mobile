@@ -17,6 +17,7 @@ export 'riki_loading.dart';
 export 'riki_promotional_pill.dart';
 export 'riki_selection_card.dart';
 export 'riki_state_view.dart';
+export 'riki_status_badge.dart';
 export 'riki_text_field.dart';
 export 'riki_toast_host.dart';
 export 'sakura_3d_icon.dart';

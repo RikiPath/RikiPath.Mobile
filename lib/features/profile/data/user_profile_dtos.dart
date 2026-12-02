@@ -1,3 +1,6 @@
+import 'package:rikipath_mobile/core/network/json_read_helpers.dart';
+import 'package:rikipath_mobile/features/profile/domain/learner_setup_state.dart';
+
 class UserProfileDto {
   const UserProfileDto({
     required this.userId,
@@ -113,18 +116,37 @@ class SetJlptGoalRequestDto {
     required this.dailyStudyMinutes,
     this.targetExamDate,
     this.clearTargetExamDate = false,
+    this.certificateTypeId,
+    this.declaredJlptCertificateCode,
+    this.dailyStudyMinutesMin,
+    this.dailyStudyMinutesMax,
+    this.confirmedFromOnboarding,
   });
 
   final int targetJlptLevelId;
   final int dailyStudyMinutes;
   final DateTime? targetExamDate;
   final bool clearTargetExamDate;
+  final int? certificateTypeId;
+  final String? declaredJlptCertificateCode;
+  final int? dailyStudyMinutesMin;
+  final int? dailyStudyMinutesMax;
+  final bool? confirmedFromOnboarding;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'targetJlptLevelId': targetJlptLevelId,
     'dailyStudyMinutes': dailyStudyMinutes,
+    if (dailyStudyMinutesMin != null)
+      'dailyStudyMinutesMin': dailyStudyMinutesMin,
+    if (dailyStudyMinutesMax != null)
+      'dailyStudyMinutesMax': dailyStudyMinutesMax,
+    if (certificateTypeId != null) 'certificateTypeId': certificateTypeId,
+    if (declaredJlptCertificateCode != null)
+      'declaredJlptCertificateCode': declaredJlptCertificateCode,
     if (targetExamDate != null) 'targetExamDate': _dateOnlyIso(targetExamDate!),
     if (clearTargetExamDate) 'clearTargetExamDate': true,
+    if (confirmedFromOnboarding != null)
+      'confirmedFromOnboarding': confirmedFromOnboarding,
   };
 }
 
@@ -240,4 +262,116 @@ String _dateOnlyIso(DateTime value) {
   final month = value.month.toString().padLeft(2, '0');
   final day = value.day.toString().padLeft(2, '0');
   return '$year-$month-${day}T00:00:00';
+}
+
+LearnerSetupState readLearnerSetupStateEnvelope(Object? body) {
+  final json = readEnvelopeObject(body);
+  final rawScore = json['latestPlacementScorePercent'];
+  return LearnerSetupState(
+    onboardingCompleted: readBoolOrFalse(json, 'onboardingCompleted'),
+    hasConfirmedGoal: readBoolOrFalse(json, 'hasConfirmedGoal'),
+    certificateTypeId: readOptionalInt(json, 'certificateTypeId'),
+    certificateTypeCode: readOptionalString(json, 'certificateTypeCode'),
+    targetJlptLevelId: readOptionalInt(json, 'targetJlptLevelId'),
+    targetJlptLevelName: readOptionalString(json, 'targetJlptLevelName'),
+    startingJlptLevelId: readOptionalInt(json, 'startingJlptLevelId'),
+    startingJlptLevelName: readOptionalString(json, 'startingJlptLevelName'),
+    dailyStudyMinutes: readIntOrZero(json, 'dailyStudyMinutes'),
+    dailyStudyMinutesMin: readOptionalInt(json, 'dailyStudyMinutesMin'),
+    dailyStudyMinutesMax: readOptionalInt(json, 'dailyStudyMinutesMax'),
+    targetExamDate: _optionalDateTime(json, 'targetExamDate'),
+    hasValidExamDate: readBoolOrFalse(json, 'hasValidExamDate'),
+    learningGoalVersion: readIntOrZero(json, 'learningGoalVersion'),
+    placementStatus:
+        readOptionalString(json, 'placementStatus') ?? 'NOT_STARTED',
+    placementDecision:
+        readOptionalString(json, 'placementDecision') ?? 'NOT_TAKEN',
+    hasActivePlacementAttempt: readBoolOrFalse(
+      json,
+      'hasActivePlacementAttempt',
+    ),
+    activePlacementAttemptId: readOptionalInt(json, 'activePlacementAttemptId'),
+    hasPendingPlacementSubmission: readBoolOrFalse(
+      json,
+      'hasPendingPlacementSubmission',
+    ),
+    pendingSubmissionAttemptId: readOptionalInt(
+      json,
+      'pendingSubmissionAttemptId',
+    ),
+    hasValidCompletedPlacement: readBoolOrFalse(
+      json,
+      'hasValidCompletedPlacement',
+    ),
+    latestValidPlacementAttemptId: readOptionalInt(
+      json,
+      'latestValidPlacementAttemptId',
+    ),
+    latestPlacementScorePercent: rawScore is num ? rawScore.toDouble() : null,
+    assessedJlptLevelId: readOptionalInt(json, 'assessedJlptLevelId'),
+    assessedJlptLevelName: readOptionalString(json, 'assessedJlptLevelName'),
+    latestPlacementAssessmentLevelId: readOptionalInt(
+      json,
+      'latestPlacementAssessmentLevelId',
+    ),
+    latestPlacementAssessmentLevelName: readOptionalString(
+      json,
+      'latestPlacementAssessmentLevelName',
+    ),
+    latestPlacementIsComprehensive: readBoolOrFalse(
+      json,
+      'latestPlacementIsComprehensive',
+    ),
+    placementCompatibilityStatus:
+        readOptionalString(json, 'placementCompatibilityStatus') ?? 'NONE',
+    placementCompatibilityReason: readOptionalString(
+      json,
+      'placementCompatibilityReason',
+    ),
+    isPlacementExplicitlySkipped: readBoolOrFalse(
+      json,
+      'isPlacementExplicitlySkipped',
+    ),
+    placementQuotaInitialized: readBoolOrFalse(
+      json,
+      'placementQuotaInitialized',
+    ),
+    placementAttemptLimit: readOptionalInt(json, 'placementAttemptLimit') ?? 2,
+    placementAttemptsStarted: readIntOrZero(json, 'placementAttemptsStarted'),
+    placementAttemptsRemaining:
+        readOptionalInt(json, 'placementAttemptsRemaining') ?? 2,
+    placementCanStart: readOptionalBool(json, 'placementCanStart') ?? true,
+    placementCannotStartReason: readOptionalString(
+      json,
+      'placementCannotStartReason',
+    ),
+    standardRoadmapEligible: readBoolOrFalse(json, 'standardRoadmapEligible'),
+    aiRoadmapEligible: readBoolOrFalse(json, 'aiRoadmapEligible'),
+    hasInitializedRoadmap: readBoolOrFalse(json, 'hasInitializedRoadmap'),
+    aiRoadmapState: readOptionalString(json, 'aiRoadmapState') ?? 'NONE',
+    hasActiveAiRoadmap: readBoolOrFalse(json, 'hasActiveAiRoadmap'),
+    activeAiRoadmapMatchesGoal: readBoolOrFalse(
+      json,
+      'activeAiRoadmapMatchesGoal',
+    ),
+    activeAiRoadmapId: readOptionalInt(json, 'activeAiRoadmapId'),
+    activeAiRoadmapTargetLevelId: readOptionalInt(
+      json,
+      'activeAiRoadmapTargetLevelId',
+    ),
+    hasDraftAiRoadmapPreview: readBoolOrFalse(json, 'hasDraftAiRoadmapPreview'),
+    draftAiRoadmapPreviewId: readOptionalInt(json, 'draftAiRoadmapPreviewId'),
+    activeRoadmapType: readOptionalString(json, 'activeRoadmapType') ?? 'NONE',
+    hasAnyValidRoadmap: readBoolOrFalse(json, 'hasAnyValidRoadmap'),
+    setupStage: readOptionalString(json, 'setupStage') ?? 'NEEDS_GOAL',
+    nextAction: readOptionalString(json, 'nextAction') ?? 'CONFIGURE_GOAL',
+    blockingErrorCode: readOptionalString(json, 'blockingErrorCode'),
+    hasValidRoadmapProgress: readBoolOrFalse(json, 'hasValidRoadmapProgress'),
+    roadmapCompletedLessons: readIntOrZero(json, 'roadmapCompletedLessons'),
+    roadmapTotalLessons: readIntOrZero(json, 'roadmapTotalLessons'),
+    roadmapCompletionPercent: readDoubleOrZero(
+      json,
+      'roadmapCompletionPercent',
+    ),
+  );
 }

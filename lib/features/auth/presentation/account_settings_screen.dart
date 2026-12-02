@@ -4,23 +4,21 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
-import 'package:rikipath_mobile/core/errors/app_error_message.dart';
 import 'package:rikipath_mobile/core/localization/locale_controller.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
+import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_colorful_icon.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_language_bottom_sheet.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_controller.dart';
+import 'package:rikipath_mobile/features/auth/application/auth_error_message.dart';
+import 'package:rikipath_mobile/features/auth/data/auth_dtos.dart';
+import 'package:rikipath_mobile/features/auth/data/auth_repository.dart';
 import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
 import 'package:rikipath_mobile/features/profile/application/user_profile_error_message.dart';
 import 'package:rikipath_mobile/features/profile/presentation/widgets/profile_detail_components.dart';
 
 class AccountSettingsScreen extends ConsumerWidget {
-  const AccountSettingsScreen({this.forMentor = false, super.key});
-
-  const AccountSettingsScreen.mentor({super.key}) : forMentor = true;
-
-  final bool forMentor;
+  const AccountSettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,69 +26,34 @@ class AccountSettingsScreen extends ConsumerWidget {
     final locale = ref.watch(localeControllerProvider);
     final isJa = locale.languageCode == 'ja';
 
-    final String? currentEmail;
-    final Widget bodyContent;
-
-    if (forMentor) {
-      final mentorState = ref.watch(mentorProfileControllerProvider);
-      currentEmail = mentorState.value?.email;
-      bodyContent = mentorState.when(
-        loading: () => const ProfileDetailSkeleton(
-          key: ValueKey<String>('account_settings_loading_view'),
-          groupCount: 2,
-          rowsPerGroup: 2,
-        ),
-        error: (error, _) => _SettingsErrorBody(
-          title: l10n.profileLoadFailedTitle,
-          message: appErrorMessage(
-            error,
-            l10n,
-            fallback: l10n.mentorProfileErrorLoad,
-          ),
-          retryLabel: l10n.retry,
-          onRetry: () =>
-              ref.read(mentorProfileControllerProvider.notifier).retry(),
-        ),
-        data: (_) => _AccountSettingsContent(
-          isJa: isJa,
-          currentEmail: currentEmail,
-          changePasswordRoute: AppRoutes.mentorChangePassword,
-          changeEmailRoute: AppRoutes.mentorChangeEmail,
-          notificationsRoute: AppRoutes.mentorNotifications,
-        ),
-      );
-    } else {
-      final profileValue = ref.watch(userProfileControllerProvider);
-      currentEmail = profileValue.value?.profile.email;
-      bodyContent = profileValue.when(
-        loading: () => const ProfileDetailSkeleton(
-          key: ValueKey<String>('account_settings_loading_view'),
-          groupCount: 2,
-          rowsPerGroup: 2,
-        ),
-        error: (error, _) => _SettingsErrorBody(
-          title: l10n.profileLoadFailedTitle,
-          message: userProfileErrorMessage(error, l10n),
-          retryLabel: l10n.retry,
-          onRetry: () =>
-              ref.read(userProfileControllerProvider.notifier).retry(),
-        ),
-        data: (_) => _AccountSettingsContent(
-          isJa: isJa,
-          currentEmail: currentEmail,
-          changePasswordRoute: AppRoutes.profileChangePassword,
-          changeEmailRoute: AppRoutes.profileChangeEmail,
-          notificationsRoute: AppRoutes.profileNotifications,
-        ),
-      );
-    }
+    final profileValue = ref.watch(userProfileControllerProvider);
+    final currentEmail = profileValue.value?.profile.email;
+    final bodyContent = profileValue.when(
+      loading: () => const ProfileDetailSkeleton(
+        key: ValueKey<String>('account_settings_loading_view'),
+        groupCount: 2,
+        rowsPerGroup: 2,
+      ),
+      error: (error, _) => _SettingsErrorBody(
+        title: l10n.profileLoadFailedTitle,
+        message: userProfileErrorMessage(error, l10n),
+        retryLabel: l10n.retry,
+        onRetry: () => ref.read(userProfileControllerProvider.notifier).retry(),
+      ),
+      data: (_) => _AccountSettingsContent(
+        isJa: isJa,
+        currentEmail: currentEmail,
+        changePasswordRoute: AppRoutes.profileChangePassword,
+        changeEmailRoute: AppRoutes.profileChangeEmail,
+        notificationsRoute: AppRoutes.profileNotifications,
+      ),
+    );
 
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: ProfileDetailHeader(
-        title: forMentor ? l10n.settings : l10n.account,
-        fallbackRoute:
-            forMentor ? AppRoutes.mentorProfile : AppRoutes.profile,
+        title: l10n.account,
+        fallbackRoute: AppRoutes.profile,
       ),
       body: bodyContent,
     );
@@ -173,6 +136,14 @@ class _AccountSettingsContent extends StatelessWidget {
                 subtitle: l10n.changePasswordSubtitle,
                 onTap: () => context.push(changePasswordRoute),
               ),
+              ProfileSettingsTile(
+                key: const ValueKey<String>('account_set_password_action'),
+                icon: Icons.password_rounded,
+                colorfulIcon: SakuraColorfulIconType.security,
+                title: 'Thiết lập mật khẩu mới',
+                subtitle: 'Dành cho tài khoản chưa có mật khẩu đăng nhập',
+                onTap: () => _showSetPasswordSheet(context),
+              ),
               if (changeEmailRoute != null)
                 ProfileSettingsTile(
                   key: const ValueKey<String>('account_change_email_action'),
@@ -242,4 +213,116 @@ class _AccountSettingsContent extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _showSetPasswordSheet(BuildContext context) async {
+  final newCtrl = TextEditingController();
+  final confirmCtrl = TextEditingController();
+  String? error;
+  bool busy = false;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.surfacePrimary,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (sheetContext) => Consumer(
+      builder: (consumerContext, ref, _) => StatefulBuilder(
+        builder: (modalContext, setState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.space5,
+            AppSpacing.space5,
+            AppSpacing.space5,
+            MediaQuery.viewInsetsOf(modalContext).bottom + AppSpacing.space5,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Thiết lập mật khẩu mới', style: AppTypography.sectionTitle),
+              const SizedBox(height: AppSpacing.space2),
+              Text(
+                'Đặt mật khẩu đăng nhập mới cho tài khoản của bạn (tối thiểu 6 ký tự).',
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.space4),
+              RikiPasswordField(
+                key: const Key('set_password_new_field'),
+                label: 'Mật khẩu mới',
+                controller: newCtrl,
+                enabled: !busy,
+              ),
+              const SizedBox(height: AppSpacing.space3),
+              RikiPasswordField(
+                key: const Key('set_password_confirm_field'),
+                label: 'Xác nhận mật khẩu mới',
+                controller: confirmCtrl,
+                enabled: !busy,
+              ),
+              if (error != null) ...[
+                const SizedBox(height: AppSpacing.space3),
+                RikiErrorBanner(
+                  title: modalContext.l10n.toastActionFailedTitle,
+                  message: error!,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.space4),
+              RikiPrimaryButton(
+                key: const Key('set_password_submit_button'),
+                label: 'Lưu mật khẩu',
+                isLoading: busy,
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final p1 = newCtrl.text;
+                        final p2 = confirmCtrl.text;
+                        if (p1.length < 6) {
+                          setState(() => error = 'Mật khẩu phải có ít nhất 6 ký tự.');
+                          return;
+                        }
+                        if (p1 != p2) {
+                          setState(() => error = 'Mật khẩu xác nhận không khớp.');
+                          return;
+                        }
+                        setState(() {
+                          busy = true;
+                          error = null;
+                        });
+                        try {
+                          await ref.read(authRepositoryProvider).setPassword(
+                                SetPasswordRequestDto(
+                                  newPassword: p1,
+                                  confirmPassword: p2,
+                                ),
+                              );
+                          if (!modalContext.mounted) return;
+                          Navigator.of(modalContext).pop();
+                          ref.read(rikiToastServiceProvider.notifier).success(
+                                title: 'Đã thiết lập mật khẩu',
+                              );
+                        } catch (e) {
+                          if (!modalContext.mounted) return;
+                          setState(() {
+                            busy = false;
+                            error = authErrorMessage(
+                              e,
+                              AuthOperation.changePassword,
+                              modalContext.l10n,
+                            );
+                          });
+                        }
+                      },
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  newCtrl.dispose();
+  confirmCtrl.dispose();
 }

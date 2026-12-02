@@ -402,3 +402,75 @@ class LessonMasteryItem {
   final String title;
   final String description;
 }
+
+@immutable
+class LessonSrsSuggestion {
+  const LessonSrsSuggestion({
+    required this.suggestedKey,
+    required this.cardType,
+    required this.sourceType,
+    this.sourceId,
+    this.lessonId,
+    this.vocabularyId,
+    this.kanjiId,
+    this.grammarPatternId,
+    this.srsCardTemplateId,
+    this.jlptLevel,
+    required this.frontText,
+    required this.backText,
+    this.reading,
+    this.meaning,
+    this.exampleSentence,
+    this.exampleMeaning,
+    this.audioUrl,
+    this.sourceLabel,
+    this.alreadyEnrolled = false,
+    this.existingReviewCardId,
+  });
+
+  final String suggestedKey;
+  final String cardType;
+  final String sourceType;
+  final int? sourceId;
+  final int? lessonId;
+  final int? vocabularyId;
+  final int? kanjiId;
+  final int? grammarPatternId;
+  final int? srsCardTemplateId;
+  final String? jlptLevel;
+  final String frontText;
+  final String backText;
+  final String? reading;
+  final String? meaning;
+  final String? exampleSentence;
+  final String? exampleMeaning;
+  final String? audioUrl;
+  final String? sourceLabel;
+  final bool alreadyEnrolled;
+  final int? existingReviewCardId;
+
+  LessonSrsSuggestion copyWith({bool? alreadyEnrolled}) {
+    return LessonSrsSuggestion(
+      suggestedKey: suggestedKey,
+      cardType: cardType,
+      sourceType: sourceType,
+      sourceId: sourceId,
+      lessonId: lessonId,
+      vocabularyId: vocabularyId,
+      kanjiId: kanjiId,
+      grammarPatternId: grammarPatternId,
+      srsCardTemplateId: srsCardTemplateId,
+      jlptLevel: jlptLevel,
+      frontText: frontText,
+      backText: backText,
+      reading: reading,
+      meaning: meaning,
+      exampleSentence: exampleSentence,
+      exampleMeaning: exampleMeaning,
+      audioUrl: audioUrl,
+      sourceLabel: sourceLabel,
+      alreadyEnrolled: alreadyEnrolled ?? this.alreadyEnrolled,
+      existingReviewCardId: existingReviewCardId,
+    );
+  }
+}

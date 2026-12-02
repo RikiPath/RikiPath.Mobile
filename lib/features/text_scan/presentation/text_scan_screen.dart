@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
+import 'package:rikipath_mobile/core/network/api_client.dart';
 import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
+import 'package:rikipath_mobile/features/subscriptions/application/subscription_controller.dart';
 import 'package:rikipath_mobile/features/text_scan/application/text_scan_controller.dart';
 import 'package:rikipath_mobile/features/text_scan/domain/text_scan.dart';
 import 'package:rikipath_mobile/features/writing_practice/application/essay_writing_controller.dart';
@@ -102,6 +104,14 @@ class _TextScanScreenState extends ConsumerState<TextScanScreen> {
               style: AppTypography.body.copyWith(
                 color: AppColors.textSecondary,
               ),
+            ),
+            _AiQuotaAndHistoryBar(
+              onSelectDraft: (draftText) {
+                if (draftText.trim().isEmpty) return;
+                setState(() {
+                  _textController.text = draftText;
+                });
+              },
             ),
             const SizedBox(height: AppSpacing.space5),
             _ImagePickerCard(state: state, onPick: controller.pickImage),
@@ -201,13 +211,30 @@ class _TextScanScreenState extends ConsumerState<TextScanScreen> {
             SizedBox(
               width: double.infinity,
               child: state.image == null
-                  ? RikiPrimaryButton(
-                      key: const ValueKey<String>('text_scan_choose_button'),
-                      label: context.l10n.textScanChooseImage,
-                      leadingIcon: Icons.photo_library_outlined,
-                      isLoading: state.status == TextScanStatus.selecting,
-                      loadingLabel: context.l10n.textScanSelecting,
-                      onPressed: state.isBusy ? null : controller.pickImage,
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        RikiPrimaryButton(
+                          key: const ValueKey<String>(
+                            'text_scan_choose_button',
+                          ),
+                          label: context.l10n.textScanChooseImage,
+                          leadingIcon: Icons.photo_library_outlined,
+                          isLoading: state.status == TextScanStatus.selecting,
+                          loadingLabel: context.l10n.textScanSelecting,
+                          onPressed: state.isBusy ? null : controller.pickImage,
+                        ),
+                        const SizedBox(height: AppSpacing.space2),
+                        RikiSecondaryButton(
+                          key: const ValueKey<String>(
+                            'text_scan_camera_button',
+                          ),
+                          label: context.l10n.textScanTakePhoto,
+                          leadingIcon: Icons.photo_camera_outlined,
+                          onPressed:
+                              state.isBusy ? null : controller.pickFromCamera,
+                        ),
+                      ],
                     )
                   : RikiPrimaryButton(
                       key: const ValueKey<String>('text_scan_submit_button'),
@@ -225,6 +252,12 @@ class _TextScanScreenState extends ConsumerState<TextScanScreen> {
                 label: context.l10n.textScanChooseAnother,
                 leadingIcon: Icons.image_outlined,
                 onPressed: controller.pickImage,
+              ),
+              RikiTextButton(
+                key: const ValueKey<String>('text_scan_camera_retake_button'),
+                label: context.l10n.textScanTakePhoto,
+                leadingIcon: Icons.photo_camera_outlined,
+                onPressed: controller.pickFromCamera,
               ),
               RikiTextButton(
                 key: const ValueKey<String>('text_scan_clear_button'),
@@ -374,5 +407,101 @@ class _TextScanFeedback extends StatelessWidget {
         icon: Icons.auto_awesome_outlined,
       ),
     };
+  }
+}
+
+bool _hasTextScanApiClient(WidgetRef ref) {
+  try {
+    ref.read(apiClientProvider);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+class _AiQuotaAndHistoryBar extends ConsumerWidget {
+  const _AiQuotaAndHistoryBar({required this.onSelectDraft});
+
+  final ValueChanged<String> onSelectDraft;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!_hasTextScanApiClient(ref)) {
+      return const SizedBox.shrink();
+    }
+    final accessAsync = ref.watch(studyAccessProvider);
+    final draftsAsync = ref.watch(learnerEssayDraftsProvider);
+
+    final badge = accessAsync.maybeWhen(
+      data: (access) => RikiStatusBadge(
+        key: const ValueKey<String>('text_scan_quota_badge'),
+        label:
+            '${context.l10n.aiCreditRemaining}: ${access.writingUsesRemaining}',
+        icon: Icons.bolt_rounded,
+        tone: access.writingUsesRemaining > 0
+            ? RikiStatusTone.info
+            : RikiStatusTone.warning,
+      ),
+      orElse: () => null,
+    );
+
+    final drafts = draftsAsync.maybeWhen(
+      data: (items) => items.take(5).toList(growable: false),
+      orElse: () => const <LearnerEssayListItem>[],
+    );
+
+    if (badge == null && drafts.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.space3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ?badge,
+          if (drafts.isNotEmpty) ...[
+            if (badge != null) const SizedBox(height: AppSpacing.space2),
+            Text(
+              'Bản nháp OCR gần đây',
+              style: AppTypography.caption.copyWith(
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.space1),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: drafts
+                    .map(
+                      (draft) => Padding(
+                        padding: const EdgeInsets.only(
+                          right: AppSpacing.space2,
+                        ),
+                        child: ActionChip(
+                          key: ValueKey<String>('text_scan_draft_${draft.id}'),
+                          avatar: const Icon(
+                            Icons.history_edu_outlined,
+                            size: 16,
+                          ),
+                          label: Text(
+                            draft.title.trim().isNotEmpty
+                                ? draft.title
+                                : 'Bản nháp #${draft.id}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onPressed: () => onSelectDraft(draft.previewText),
+                        ),
+                      ),
+                    )
+                    .toList(growable: false),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

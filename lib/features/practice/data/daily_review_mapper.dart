@@ -3,7 +3,7 @@ import 'package:rikipath_mobile/features/practice/domain/daily_review.dart';
 
 abstract final class DailyReviewMapper {
   static DailyReviewQueue queue(DailyReviewQueueDto dto) {
-    if (dto.totalDue < 0 || dto.totalDue != dto.items.length) {
+    if (dto.totalDue < 0) {
       throw const FormatException('Invalid daily review queue totals.');
     }
     return DailyReviewQueue(
@@ -17,10 +17,9 @@ abstract final class DailyReviewMapper {
       'vocabulary' => DailyReviewContentType.vocabulary,
       'kanji' => DailyReviewContentType.kanji,
       'grammar' => DailyReviewContentType.grammar,
-      _ => null,
+      _ => DailyReviewContentType.custom,
     };
     if (dto.reviewCardId <= 0 ||
-        type == null ||
         dto.term.trim().isEmpty ||
         dto.meaning.trim().isEmpty ||
         dto.repetitions < 0) {
@@ -43,7 +42,7 @@ abstract final class DailyReviewMapper {
         dto.qualitySubmitted < 1 ||
         dto.qualitySubmitted > 5 ||
         dto.newEaseFactor < 1.3 ||
-        dto.newIntervalDays < 1 ||
+        dto.newIntervalDays < 0 ||
         dto.repetitions < 0) {
       throw const FormatException('Invalid daily review submit result.');
     }

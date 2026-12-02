@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
+import 'package:rikipath_mobile/core/errors/api_error.dart';
 import 'package:rikipath_mobile/core/errors/app_error_message.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
@@ -14,13 +15,15 @@ import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/cohort_operations.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/study_cohort.dart';
+import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_competency_tab.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_complaint_section.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_completion_summary_card.dart';
+import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_homework_card.dart';
+import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_learning_feedback_section.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_mentor_review_section.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_payment_status_card.dart';
+import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_quizzes_section.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_transfer_section.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_parity_components.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_shared_widgets.dart';
 
 class LearnerCohortDetailScreen extends ConsumerStatefulWidget {
   const LearnerCohortDetailScreen({required this.courseId, super.key});
@@ -35,6 +38,16 @@ class LearnerCohortDetailScreen extends ConsumerStatefulWidget {
 class _LearnerCohortDetailScreenState
     extends ConsumerState<LearnerCohortDetailScreen>
     with WidgetsBindingObserver {
+  static const List<String> _tabLabels = <String>[
+    'Tổng quan',
+    'Lịch học',
+    'Bài tập',
+    'Điểm danh',
+    'Năng lực',
+    'Đánh giá',
+    'Hỗ trợ',
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -51,34 +64,31 @@ class _LearnerCohortDetailScreenState
     if (awaiting) ref.invalidate(learnerMyCoursesProvider);
   }
 
-  final Map<int, TextEditingController> _hwTextControllers = {};
-  final Map<int, ({Uint8List bytes, String name, String mime})?> _hwScans = {};
-
   final TextEditingController _retakeReasonController = TextEditingController();
   DateTime _examDate = DateTime.now().subtract(const Duration(days: 14));
   DateTime _resultPublishedDate =
       DateTime.now().subtract(const Duration(days: 3));
   ({Uint8List bytes, String name, String mime})? _retakeEvidence;
 
+  static const int _maxUploadBytes = 10 * 1024 * 1024;
+  bool _cancellingEnrollment = false;
+  bool _conflictLocked = false;
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    for (final c in _hwTextControllers.values) {
-      c.dispose();
-    }
     _retakeReasonController.dispose();
     super.dispose();
   }
 
-  TextEditingController _hwControllerFor(CohortHomeworkAssignment hw) {
-    return _hwTextControllers.putIfAbsent(
-      hw.id,
-      () => TextEditingController(text: hw.submission?.textContent ?? ''),
+  void _triggerConflictLock() {
+    if (!mounted) return;
+    setState(() => _conflictLocked = true);
+    ref.read(rikiToastServiceProvider.notifier).warning(
+      title: 'Hồ sơ lớp đã khóa chỉnh sửa',
+      description: 'Lớp học đã hoàn thành nên chuyển sang chế độ chỉ đọc.',
     );
   }
-
-  static const int _maxUploadBytes = 10 * 1024 * 1024;
-  bool _cancellingEnrollment = false;
 
   static String _courseStatusLabel(String status) => switch (status) {
     'Active' || 'Ready' => 'Đang học',
@@ -101,14 +111,6 @@ class _LearnerCohortDetailScreenState
     'Late' => 'Đi muộn',
     'Excused' || 'ExcusedAbsent' => 'Vắng có phép',
     'Cancelled' || 'CancelledByMentor' => 'Đã hủy',
-    _ => status,
-  };
-
-  static String _homeworkStatusLabel(String status) => switch (status) {
-    'Assigned' => 'Đã giao',
-    'Submitted' => 'Đã nộp',
-    'Graded' => 'Đã chấm điểm',
-    'Overdue' => 'Quá hạn',
     _ => status,
   };
 
@@ -191,64 +193,6 @@ class _LearnerCohortDetailScreenState
     }
   }
 
-  Future<void> _submitHomework(
-    LearnerStudyCourseDetail course,
-    CohortHomeworkAssignment hw,
-  ) async {
-    final cohortId = course.cohortId;
-    if (cohortId == null) return;
-    final text = _hwControllerFor(hw).text.trim();
-    final scan = _hwScans[hw.id];
-    if (text.isEmpty && scan == null) {
-      ref.read(rikiToastServiceProvider.notifier).error(
-        title: 'Thiếu nội dung bài nộp',
-        description: 'Vui lòng nhập nội dung hoặc đính kèm ảnh/PDF bài làm.',
-      );
-      return;
-    }
-
-    try {
-      await runWithAppLoadingOverlay<void>(
-        context,
-        title: 'Đang nộp bài tập...',
-        action: () {
-          if (scan != null) {
-            return ref
-                .read(learnerMyCoursesProvider.notifier)
-                .submitHomeworkScan(
-                  cohortId: cohortId,
-                  assignmentId: hw.id,
-                  textContent: text,
-                  bytes: scan.bytes,
-                  fileName: scan.name,
-                  contentType: scan.mime,
-                );
-          }
-          return ref
-              .read(learnerMyCoursesProvider.notifier)
-              .submitHomeworkText(
-                cohortId: cohortId,
-                assignmentId: hw.id,
-                textContent: text,
-              );
-        },
-      );
-      if (!mounted) return;
-      setState(() => _hwScans.remove(hw.id));
-      ref
-          .read(rikiToastServiceProvider.notifier)
-          .success(title: 'Đã lưu bài nộp thành công.');
-    } catch (error) {
-      if (!mounted) return;
-      ref
-          .read(rikiToastServiceProvider.notifier)
-          .error(
-            title: 'Nộp bài chưa thành công',
-            description: appErrorMessage(error, context.l10n),
-          );
-    }
-  }
-
   Future<void> _submitRetake(LearnerStudyCourseDetail course) async {
     final reason = _retakeReasonController.text.trim();
     if (reason.isEmpty) {
@@ -281,14 +225,14 @@ class _LearnerCohortDetailScreenState
       ref
           .read(rikiToastServiceProvider.notifier)
           .success(title: 'Đã gửi yêu cầu hỗ trợ JLPT lên Admin.');
+    } on ConflictError {
+      _triggerConflictLock();
     } catch (error) {
       if (!mounted) return;
-      ref
-          .read(rikiToastServiceProvider.notifier)
-          .error(
-            title: 'Không thể gửi yêu cầu',
-            description: appErrorMessage(error, context.l10n),
-          );
+      ref.read(rikiToastServiceProvider.notifier).error(
+        title: 'Không thể gửi yêu cầu',
+        description: appErrorMessage(error, context.l10n),
+      );
     }
   }
 
@@ -332,14 +276,14 @@ class _LearnerCohortDetailScreenState
       ref
           .read(rikiToastServiceProvider.notifier)
           .success(title: 'Đã hủy ghi danh cá nhân.');
+    } on ConflictError {
+      _triggerConflictLock();
     } catch (error) {
       if (!mounted) return;
-      ref
-          .read(rikiToastServiceProvider.notifier)
-          .error(
-            title: 'Chưa thể hủy ghi danh',
-            description: appErrorMessage(error, context.l10n),
-          );
+      ref.read(rikiToastServiceProvider.notifier).error(
+        title: 'Chưa thể hủy ghi danh',
+        description: appErrorMessage(error, context.l10n),
+      );
     } finally {
       _cancellingEnrollment = false;
     }
@@ -377,9 +321,401 @@ class _LearnerCohortDetailScreenState
     return [for (final e in byId.entries) (id: e.key, name: e.value)];
   }
 
-  List<Widget> _buildCourseRecordSections(LearnerStudyCourseDetail course) {
+  bool _isLocked(LearnerStudyCourseDetail course) =>
+      _conflictLocked ||
+      course.status == 'Completed' ||
+      course.status == 'Cancelled';
+
+  Widget _buildHeaderCard(LearnerStudyCourseDetail course) {
+    return RikiCard(
+      backgroundColor: AppColors.cardWarmWhite,
+      borderColor: AppColors.cardBorderMuted,
+      padding: const EdgeInsets.all(AppSpacing.space4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            children: [
+              RikiStatusBadge(
+                label: '${course.level} · ${course.sessionType}',
+                color: AppColors.brandPrimary,
+              ),
+              RikiStatusBadge(
+                label: _courseStatusLabel(course.status),
+                color: course.status == 'Active'
+                    ? AppColors.success
+                    : (course.status == 'Cancelled' ||
+                              course.status == 'PaymentFailed' ||
+                              course.status == 'PaymentExpired'
+                          ? AppColors.error
+                          : AppColors.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(course.name, style: AppTypography.sectionTitle),
+          Text(
+            'Mentor: ${course.mentorName}',
+            style: AppTypography.bodySmall,
+          ),
+          Text(
+            'BTVN đạt đúng hạn: ${course.eligibility.passedOnTimeHomework}/${course.eligibility.requiredHomework} · Vắng: ${course.eligibility.absentSessions}/${course.eligibility.countedSessions}',
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (course.cohortId != null &&
+              course.status == 'Active' &&
+              !_courseHasStarted(course)) ...[
+            const SizedBox(height: 12),
+            RikiSecondaryButton(
+              label: 'Hủy ghi danh cá nhân',
+              onPressed: () => _cancelEnrollment(course),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildSessionsSection(LearnerStudyCourseDetail course) {
+    return [
+      Text('Lịch buổi học & Phòng học chung', style: AppTypography.sectionTitle),
+      const SizedBox(height: AppSpacing.space2),
+      if (course.sessions.isEmpty)
+        const Text('Chưa có lịch buổi học được tạo.')
+      else
+        for (final s in course.sessions) ...[
+          RikiCard(
+            backgroundColor: Colors.white,
+            borderColor: AppColors.cardBorderMuted,
+            padding: const EdgeInsets.all(AppSpacing.space3),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Buổi ${s.number} · ${DateFormat('dd/MM/yyyy HH:mm').format(s.scheduledAt)}',
+                        style: AppTypography.bodyMedium.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        _sessionStatusLabel(s.status),
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (s.roomId != null)
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                    onPressed: () => context.push(
+                      AppRoutes.meetingRoom(s.roomId!),
+                    ),
+                    child: const Text('Vào phòng'),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space2),
+        ],
+    ];
+  }
+
+  List<Widget> _buildHomeworkSection(
+    LearnerStudyCourseDetail course, {
+    required bool includeQuizzes,
+  }) {
+    final cohortId = course.cohortId;
+    if (cohortId == null) return const <Widget>[];
+    final cohortHwState = ref.watch(learnerCohortHomeworkProvider(cohortId));
+    final locked = _isLocked(course);
+
+    return [
+      Text('Bài tập nhóm (chung & cá nhân)', style: AppTypography.sectionTitle),
+      const SizedBox(height: AppSpacing.space2),
+      switch (cohortHwState) {
+        AsyncLoading() => const LinearProgressIndicator(),
+        AsyncError(:final error) => Row(
+          children: [
+            Expanded(
+              child: Text(
+                appErrorMessage(error, context.l10n),
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.error,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () =>
+                  ref.invalidate(learnerCohortHomeworkProvider(cohortId)),
+              child: const Text('Thử lại'),
+            ),
+          ],
+        ),
+        AsyncData(value: final hwList) => hwList.isEmpty
+            ? const Text('Chưa có bài tập nhóm nào được giao.')
+            : Column(
+                children: [
+                  for (final hw in hwList) ...[
+                    CohortHomeworkCard(
+                      assignment: hw,
+                      cohortIdFallback: cohortId,
+                      isLocked: locked,
+                      pickDocument: _pickDocument,
+                      onPreviewBinary: _previewBinaryAttachment,
+                      onLockTriggered: _triggerConflictLock,
+                    ),
+                    const SizedBox(height: AppSpacing.space3),
+                  ],
+                ],
+              ),
+      },
+      if (includeQuizzes)
+        CohortQuizzesSection(
+          cohortId: cohortId,
+          enrollmentId: course.id,
+          isLocked: locked,
+          onLockTriggered: _triggerConflictLock,
+        ),
+    ];
+  }
+
+  List<Widget> _buildAttendanceTab(LearnerStudyCourseDetail course) {
+    final present = course.sessions
+        .where((s) => s.status == 'Present' || s.status == 'Completed')
+        .length;
+    final absent = course.sessions
+        .where(
+          (s) =>
+              s.status == 'Absent' ||
+              s.status == 'Excused' ||
+              s.status == 'ExcusedAbsent',
+        )
+        .length;
+    final lateCount = course.sessions.where((s) => s.status == 'Late').length;
+
+    return [
+      RikiCard(
+        key: const ValueKey<String>('cohort_attendance_summary_card'),
+        backgroundColor: AppColors.cardWarmWhite,
+        borderColor: AppColors.cardBorderMuted,
+        padding: const EdgeInsets.all(AppSpacing.space4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Tổng quan điểm danh', style: AppTypography.sectionTitle),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                RikiStatusBadge(
+                  label: 'Có mặt: $present',
+                  color: AppColors.success,
+                ),
+                RikiStatusBadge(
+                  label: 'Đi muộn: $lateCount',
+                  color: AppColors.warningText,
+                ),
+                RikiStatusBadge(
+                  label: 'Vắng: $absent/${course.eligibility.countedSessions}',
+                  color: AppColors.error,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpacing.space3),
+      for (final s in course.sessions) ...[
+        RikiCard(
+          backgroundColor: Colors.white,
+          borderColor: AppColors.cardBorderMuted,
+          padding: const EdgeInsets.all(AppSpacing.space3),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Buổi ${s.number}',
+                      style: AppTypography.cardTitle,
+                    ),
+                    Text(
+                      DateFormat('dd/MM/yyyy HH:mm').format(s.scheduledAt),
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              RikiStatusBadge(
+                label: _sessionStatusLabel(s.status),
+                color: s.status == 'Present' || s.status == 'Completed'
+                    ? AppColors.success
+                    : (s.status == 'Absent'
+                          ? AppColors.error
+                          : AppColors.info),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space2),
+      ],
+    ];
+  }
+
+  List<Widget> _buildRetakeSection(LearnerStudyCourseDetail course) {
+    return [
+      Text('Hỗ trợ ôn lại JLPT chính thức', style: AppTypography.sectionTitle),
+      const SizedBox(height: AppSpacing.space2),
+      RikiCard(
+        backgroundColor: Colors.white,
+        borderColor: AppColors.cardBorderMuted,
+        padding: const EdgeInsets.all(AppSpacing.space4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (course.eligibility.reasons.isNotEmpty)
+              Text(
+                course.eligibility.reasons.join(' '),
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            if (course.status == 'Completed' &&
+                !course.requests.any((r) => r.status == 'Pending')) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _examDate,
+                        firstDate: DateTime(2024),
+                        lastDate: DateTime.now(),
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _examDate = picked);
+                      }
+                    },
+                    icon: const Icon(Icons.event, size: 18),
+                    label: Text(
+                      'Thi: ${DateFormat('dd/MM/yyyy').format(_examDate)}',
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _resultPublishedDate,
+                        firstDate: _examDate,
+                        lastDate: DateTime.now(),
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _resultPublishedDate = picked);
+                      }
+                    },
+                    icon: const Icon(Icons.campaign_outlined, size: 18),
+                    label: Text(
+                      'Công bố: ${DateFormat('dd/MM/yyyy').format(_resultPublishedDate)}',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _retakeReasonController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Lý do / Tường trình kết quả thi JLPT (bắt buộc)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                    onPressed: () async {
+                      final picked = await _pickDocument();
+                      if (picked != null && mounted) {
+                        setState(() => _retakeEvidence = picked);
+                      }
+                    },
+                    icon: const Icon(Icons.upload_file),
+                    label: Text(
+                      _retakeEvidence?.name ??
+                          'Chọn minh chứng JLPT (PDF/PNG/JPG)',
+                    ),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => _submitRetake(course),
+                    child: const Text('Gửi Admin xét duyệt'),
+                  ),
+                ],
+              ),
+            ],
+            for (final r in course.requests) ...[
+              const Divider(height: 20),
+              Text(
+                'Yêu cầu #${r.id} · ${_retakeStatusLabel(r.status)}',
+                style: AppTypography.cardTitle,
+              ),
+              if (r.reason.isNotEmpty) Text('Tường trình: ${r.reason}'),
+              if (r.response != null) Text('Quyết định Admin: ${r.response!}'),
+              if (r.mentorSupportPlan != null)
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.brandTint,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Lộ trình hỗ trợ từ Mentor: ${r.mentorSupportPlan!}',
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildCourseRecordSections(
+    LearnerStudyCourseDetail course, {
+    required bool includeFeedback,
+    required bool includeComplaints,
+  }) {
     final summaryState = ref.watch(learnerCompletionSummaryProvider(course.id));
     final summary = summaryState.value;
+    final locked = _isLocked(course);
+
     return [
       const SizedBox(height: AppSpacing.space4),
       Text('Tổng kết & phản hồi', style: AppTypography.sectionTitle),
@@ -414,495 +750,201 @@ class _LearnerCohortDetailScreenState
           mentors: summary.reviewableMentors,
         ),
       ],
-      const SizedBox(height: AppSpacing.space3),
-      CohortComplaintSection(
-        course: course,
-        mentors: _complaintMentors(course, summary),
-        pickEvidence: _pickDocument,
-      ),
+      if (includeFeedback)
+        CohortLearningFeedbackSection(
+          course: course,
+          isLocked: locked,
+          pickEvidence: _pickDocument,
+          onLockTriggered: _triggerConflictLock,
+        ),
+      if (includeComplaints) ...[
+        const SizedBox(height: AppSpacing.space3),
+        CohortComplaintSection(
+          course: course,
+          mentors: _complaintMentors(course, summary),
+          pickEvidence: _pickDocument,
+        ),
+      ],
     ];
+  }
+
+  List<Widget> _buildTabChildren(
+    LearnerStudyCourseDetail course,
+    int tabIndex,
+  ) {
+    final locked = _isLocked(course);
+    final lockBanner = <Widget>[
+      if (locked) ...[
+        const RikiWarningBanner(
+          key: ValueKey<String>('cohort_readonly_lock_banner'),
+          message:
+              'Lớp học đã kết thúc hoặc bị khóa chỉnh sửa. Dữ liệu được giữ ở chế độ chỉ đọc.',
+        ),
+        const SizedBox(height: AppSpacing.space3),
+      ],
+    ];
+
+    return switch (tabIndex) {
+      1 => [
+        ...lockBanner,
+        ..._buildSessionsSection(course),
+      ],
+      2 => [
+        ...lockBanner,
+        ..._buildHomeworkSection(course, includeQuizzes: true),
+      ],
+      3 => [
+        ...lockBanner,
+        ..._buildAttendanceTab(course),
+      ],
+      4 => [
+        ...lockBanner,
+        CohortCompetencyTab(
+          courseId: course.id,
+          isLocked: locked,
+          onLockTriggered: _triggerConflictLock,
+        ),
+      ],
+      5 => [
+        ...lockBanner,
+        if (course.cohortId != null)
+          ..._buildCourseRecordSections(
+            course,
+            includeFeedback: true,
+            includeComplaints: false,
+          ),
+      ],
+      6 => [
+        ...lockBanner,
+        if (course.cohortId != null) ...[
+          CohortTransferSection(course: course, pickEvidence: _pickDocument),
+          const SizedBox(height: AppSpacing.space4),
+        ],
+        ..._buildRetakeSection(course),
+        if (course.cohortId != null) ...[
+          const SizedBox(height: AppSpacing.space3),
+          CohortComplaintSection(
+            course: course,
+            mentors: _complaintMentors(
+              course,
+              ref.watch(learnerCompletionSummaryProvider(course.id)).value,
+            ),
+            pickEvidence: _pickDocument,
+          ),
+        ],
+      ],
+      // Tab 0 ('Tổng quan') keeps all primary overview + legacy workflow sections
+      // accessible cleanly without hiding sessions, homework, transfer, or retake.
+      _ => [
+        ...lockBanner,
+        _buildHeaderCard(course),
+        if (course.paymentState.isNotEmpty &&
+            course.paymentState != 'Confirmed') ...[
+          const SizedBox(height: AppSpacing.space4),
+          CohortPaymentStatusCard(course: course),
+        ],
+        if (course.cohortId != null) ...[
+          const SizedBox(height: AppSpacing.space4),
+          CohortTransferSection(course: course, pickEvidence: _pickDocument),
+        ],
+        const SizedBox(height: AppSpacing.space4),
+        ..._buildSessionsSection(course),
+        if (course.cohortId != null) ...[
+          const SizedBox(height: AppSpacing.space3),
+          ..._buildHomeworkSection(course, includeQuizzes: false),
+        ],
+        const SizedBox(height: AppSpacing.space4),
+        ..._buildRetakeSection(course),
+        if (course.cohortId != null)
+          ..._buildCourseRecordSections(
+            course,
+            includeFeedback: false,
+            includeComplaints: true,
+          ),
+      ],
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final coursesState = ref.watch(learnerMyCoursesProvider);
 
-    return Scaffold(
-      key: const Key('learner_cohort_detail_screen'),
-      backgroundColor: AppColors.learnerBackground,
-      appBar: AppBar(title: const Text('Chi tiết lớp học')),
-      body: SafeArea(
-        top: false,
-        child: switch (coursesState) {
-          AsyncLoading() => const MentorListSkeleton(),
-          AsyncError(:final error) => Center(
-            child: MentorErrorState(
-              message: appErrorMessage(error, context.l10n),
-              onRetry: ref.read(learnerMyCoursesProvider.notifier).refresh,
-            ),
-          ),
-          AsyncData(:final value) => Builder(
-            builder: (context) {
-              final course = value
-                  .where((c) => c.id == widget.courseId)
-                  .firstOrNull;
-              if (course == null) {
-                return const MentorEmptyState(
-                  icon: Icons.school_outlined,
-                  title: 'Không tìm thấy lớp học',
-                  description: 'Lớp học này không còn khả dụng.',
-                );
-              }
-
-              final cohortHwState = course.cohortId != null
-                  ? ref.watch(learnerCohortHomeworkProvider(course.cohortId!))
-                  : const AsyncData(<CohortHomeworkAssignment>[]);
-
-              return ListView(
-                padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
-                children: [
-                  RikiCard(
-                    backgroundColor: AppColors.cardWarmWhite,
-                    borderColor: AppColors.cardBorderMuted,
-                    padding: const EdgeInsets.all(AppSpacing.space4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            MentorStatusBadge(
-                              label: '${course.level} · ${course.sessionType}',
-                              color: AppColors.brandPrimary,
-                            ),
-                            MentorStatusBadge(
-                              label: _courseStatusLabel(course.status),
-                              color: course.status == 'Active'
-                                  ? AppColors.success
-                                  : (course.status == 'Cancelled' ||
-                                            course.status == 'PaymentFailed' ||
-                                            course.status == 'PaymentExpired'
-                                        ? AppColors.error
-                                        : AppColors.textSecondary),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(course.name, style: AppTypography.sectionTitle),
-                        Text(
-                          'Mentor: ${course.mentorName}',
-                          style: AppTypography.bodySmall,
-                        ),
-                        Text(
-                          'BTVN đạt đúng hạn: ${course.eligibility.passedOnTimeHomework}/${course.eligibility.requiredHomework} · Vắng: ${course.eligibility.absentSessions}/${course.eligibility.countedSessions}',
-                          style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        // Official rule: no self-cancel once the first
-                        // session has started (server: 409
-                        // COHORT_CANCELLATION_NOT_ALLOWED).
-                        if (course.cohortId != null &&
-                            course.status == 'Active' &&
-                            !_courseHasStarted(course)) ...[
-                          const SizedBox(height: 12),
-                          RikiSecondaryButton(
-                            label: 'Hủy ghi danh cá nhân',
-                            onPressed: () => _cancelEnrollment(course),
-                          ),
-                        ],
-                      ],
+    return DefaultTabController(
+      length: _tabLabels.length,
+      child: Builder(
+        builder: (context) {
+          final tabController = DefaultTabController.of(context);
+          return Scaffold(
+            key: const Key('learner_cohort_detail_screen'),
+            backgroundColor: AppColors.learnerBackground,
+            appBar: AppBar(
+              title: const Text('Chi tiết lớp học'),
+              bottom: TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [
+                  for (int i = 0; i < _tabLabels.length; i++)
+                    Tab(
+                      key: ValueKey<String>('cohort_tab_$i'),
+                      text: _tabLabels[i],
                     ),
-                  ),
-                  if (course.paymentState.isNotEmpty &&
-                      course.paymentState != 'Confirmed') ...[
-                    const SizedBox(height: AppSpacing.space4),
-                    CohortPaymentStatusCard(course: course),
-                  ],
-                  if (course.cohortId != null) ...[
-                    const SizedBox(height: AppSpacing.space4),
-                    CohortTransferSection(course: course, pickEvidence: _pickDocument),
-                  ],
-                  const SizedBox(height: AppSpacing.space4),
-                  Text('Lịch buổi học & Phòng học chung', style: AppTypography.sectionTitle),
-                  const SizedBox(height: AppSpacing.space2),
-                  for (final s in course.sessions) ...[
-                    RikiCard(
-                      backgroundColor: Colors.white,
-                      borderColor: AppColors.cardBorderMuted,
-                      padding: const EdgeInsets.all(AppSpacing.space3),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Buổi ${s.number} · ${DateFormat('dd/MM/yyyy HH:mm').format(s.scheduledAt)}',
-                                  style: AppTypography.bodyMedium.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  _sessionStatusLabel(s.status),
-                                  style: AppTypography.bodySmall.copyWith(
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (s.roomId != null)
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                minimumSize: const Size(0, 44),
-                              ),
-                              onPressed: () => context.push(
-                                AppRoutes.meetingRoom(s.roomId!),
-                              ),
-                              child: const Text('Vào phòng'),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.space2),
-                  ],
-                  if (course.cohortId != null) ...[
-                    const SizedBox(height: AppSpacing.space3),
-                    Text('Bài tập nhóm (chung & cá nhân)', style: AppTypography.sectionTitle),
-                    const SizedBox(height: AppSpacing.space2),
-                    switch (cohortHwState) {
-                      AsyncLoading() => const LinearProgressIndicator(),
-                      AsyncError(:final error) => Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              appErrorMessage(error, context.l10n),
-                              style: AppTypography.bodySmall.copyWith(
-                                color: AppColors.error,
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => ref.invalidate(
-                              learnerCohortHomeworkProvider(course.cohortId!),
-                            ),
-                            child: const Text('Thử lại'),
-                          ),
-                        ],
-                      ),
-                      AsyncData(value: final hwList) => hwList.isEmpty
-                          ? const Text('Chưa có bài tập nhóm nào được giao.')
-                          : Column(
-                              children: [
-                                for (final hw in hwList) ...[
-                                  RikiCard(
-                                    backgroundColor: Colors.white,
-                                    borderColor: AppColors.cardBorderMuted,
-                                    padding:
-                                        const EdgeInsets.all(AppSpacing.space4),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Wrap(
-                                          spacing: 8,
-                                          children: [
-                                            MentorStatusBadge(
-                                              label: hw.isCommon
-                                                  ? 'Giao chung cả lớp'
-                                                  : 'Bài riêng cá nhân',
-                                              color: AppColors.brandPrimary,
-                                            ),
-                                            MentorStatusBadge(
-                                              label: _homeworkStatusLabel(hw.status),
-                                              color: hw.status == 'Graded'
-                                                  ? AppColors.success
-                                                  : AppColors.info,
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          hw.title,
-                                          style: AppTypography.cardTitle,
-                                        ),
-                                        if (hw.instructions != null)
-                                          Text(
-                                            hw.instructions!,
-                                            style: AppTypography.bodySmall,
-                                          ),
-                                        if (hw.submission != null)
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  'Đã nộp lần ${hw.submission!.revisionCount}${hw.submission!.hasScan ? " · Có tệp scan" : ""}',
-                                                  style: AppTypography.metadata
-                                                      .copyWith(
-                                                        color: AppColors
-                                                            .brandPrimary,
-                                                      ),
-                                                ),
-                                              ),
-                                              if (hw.submission!.hasScan)
-                                                TextButton.icon(
-                                                  onPressed: () =>
-                                                      _previewBinaryAttachment(
-                                                        title: hw.title,
-                                                        loader: () => ref
-                                                            .read(
-                                                              learnerMyCoursesProvider
-                                                                  .notifier,
-                                                            )
-                                                            .downloadHomeworkScan(
-                                                              hw.id,
-                                                            ),
-                                                      ),
-                                                  icon: const Icon(
-                                                    Icons.visibility_outlined,
-                                                    size: 16,
-                                                  ),
-                                                  label: const Text(
-                                                    'Xem tệp đã nộp',
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        if (hw.publishedGrade != null)
-                                          Container(
-                                            margin:
-                                                const EdgeInsets.only(top: 8),
-                                            padding: const EdgeInsets.all(10),
-                                            decoration: BoxDecoration(
-                                              color:
-                                                  AppColors.successBackground,
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            child: Text(
-                                              'Nhận xét Mentor (${hw.publishedGrade!.passed == true ? "Đạt" : "Chưa đạt"}${hw.publishedGrade!.score != null ? " · ${hw.publishedGrade!.score}/100" : ""}): ${hw.publishedGrade!.feedback}',
-                                              style: AppTypography.bodySmall,
-                                            ),
-                                          ),
-                                        if (hw.status != 'Graded') ...[
-                                          const SizedBox(height: 10),
-                                          TextField(
-                                            controller: _hwControllerFor(hw),
-                                            maxLines: 3,
-                                            decoration: const InputDecoration(
-                                              labelText: 'Nội dung bài làm',
-                                              border: OutlineInputBorder(),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Row(
-                                            children: [
-                                              Flexible(
-                                                child: OutlinedButton.icon(
-                                                  style: OutlinedButton.styleFrom(
-                                                    minimumSize: const Size(
-                                                      0,
-                                                      48,
-                                                    ),
-                                                  ),
-                                                  onPressed: () async {
-                                                    final picked =
-                                                        await _pickDocument();
-                                                    if (picked != null &&
-                                                        mounted) {
-                                                      setState(
-                                                        () => _hwScans[hw.id] =
-                                                            picked,
-                                                      );
-                                                    }
-                                                  },
-                                                  icon: const Icon(
-                                                    Icons.attach_file,
-                                                  ),
-                                                  label: Text(
-                                                    _hwScans[hw.id]?.name ??
-                                                        'Đính kèm ảnh/PDF',
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Expanded(
-                                                child: ElevatedButton(
-                                                  style: ElevatedButton.styleFrom(
-                                                    minimumSize: const Size(
-                                                      0,
-                                                      48,
-                                                    ),
-                                                  ),
-                                                  onPressed: () =>
-                                                      _submitHomework(
-                                                        course,
-                                                        hw,
-                                                      ),
-                                                  child: Text(
-                                                    hw.submission == null
-                                                        ? 'Nộp bài'
-                                                        : 'Cập nhật bài',
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSpacing.space3),
-                                ],
-                              ],
-                            ),
-                    },
-                  ],
-                  const SizedBox(height: AppSpacing.space4),
-                  Text('Hỗ trợ ôn lại JLPT chính thức', style: AppTypography.sectionTitle),
-                  const SizedBox(height: AppSpacing.space2),
-                  RikiCard(
-                    backgroundColor: Colors.white,
-                    borderColor: AppColors.cardBorderMuted,
-                    padding: const EdgeInsets.all(AppSpacing.space4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (course.eligibility.reasons.isNotEmpty)
-                          Text(
-                            course.eligibility.reasons.join(' '),
-                            style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        if (course.status == 'Completed' &&
-                            !course.requests.any((r) => r.status == 'Pending')) ...[
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 44),
-                                ),
-                                onPressed: () async {
-                                  final picked = await showDatePicker(
-                                    context: context,
-                                    initialDate: _examDate,
-                                    firstDate: DateTime(2024),
-                                    lastDate: DateTime.now(),
-                                  );
-                                  if (picked != null && mounted) {
-                                    setState(() => _examDate = picked);
-                                  }
-                                },
-                                icon: const Icon(Icons.event, size: 18),
-                                label: Text(
-                                  'Thi: ${DateFormat('dd/MM/yyyy').format(_examDate)}',
-                                ),
-                              ),
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 44),
-                                ),
-                                onPressed: () async {
-                                  final picked = await showDatePicker(
-                                    context: context,
-                                    initialDate: _resultPublishedDate,
-                                    firstDate: _examDate,
-                                    lastDate: DateTime.now(),
-                                  );
-                                  if (picked != null && mounted) {
-                                    setState(
-                                      () => _resultPublishedDate = picked,
-                                    );
-                                  }
-                                },
-                                icon: const Icon(
-                                  Icons.campaign_outlined,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  'Công bố: ${DateFormat('dd/MM/yyyy').format(_resultPublishedDate)}',
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: _retakeReasonController,
-                            maxLines: 3,
-                            decoration: const InputDecoration(
-                              labelText:
-                                  'Lý do / Tường trình kết quả thi JLPT (bắt buộc)',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 44),
-                                ),
-                                onPressed: () async {
-                                  final picked = await _pickDocument();
-                                  if (picked != null && mounted) {
-                                    setState(() => _retakeEvidence = picked);
-                                  }
-                                },
-                                icon: const Icon(Icons.upload_file),
-                                label: Text(
-                                  _retakeEvidence?.name ??
-                                      'Chọn minh chứng JLPT (PDF/PNG/JPG)',
-                                ),
-                              ),
-                              ElevatedButton(
-                                onPressed: () => _submitRetake(course),
-                                child: const Text('Gửi Admin xét duyệt'),
-                              ),
-                            ],
-                          ),
-                        ],
-                        for (final r in course.requests) ...[
-                          const Divider(height: 20),
-                          Text(
-                            'Yêu cầu #${r.id} · ${_retakeStatusLabel(r.status)}',
-                            style: AppTypography.cardTitle,
-                          ),
-                          if (r.reason.isNotEmpty)
-                            Text('Tường trình: ${r.reason}'),
-                          if (r.response != null)
-                            Text('Quyết định Admin: ${r.response!}'),
-                          if (r.mentorSupportPlan != null)
-                            Container(
-                              margin: const EdgeInsets.only(top: 6),
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: AppColors.brandTint,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                'Lộ trình hỗ trợ từ Mentor: ${r.mentorSupportPlan!}',
-                              ),
-                            ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (course.cohortId != null)
-                    ..._buildCourseRecordSections(course),
                 ],
-              );
-            },
-          ),
+              ),
+            ),
+            body: SafeArea(
+              top: false,
+              child: switch (coursesState) {
+                AsyncLoading() => const RikiSectionSkeleton(
+                  itemCount: 3,
+                  cardHeight: 118,
+                  showSearch: false,
+                  showFilters: false,
+                ),
+                AsyncError(:final error) => Center(
+                  child: RikiErrorState(
+                    title: context.l10n.toastActionFailedTitle,
+                    message: appErrorMessage(error, context.l10n),
+                    actionLabel: context.l10n.retry,
+                    onAction:
+                        ref.read(learnerMyCoursesProvider.notifier).refresh,
+                    compact: true,
+                  ),
+                ),
+                AsyncData(:final value) => Builder(
+                  builder: (context) {
+                    final course = value
+                        .where((c) => c.id == widget.courseId)
+                        .firstOrNull;
+                    if (course == null) {
+                      return const RikiEmptyState(
+                        icon: Icons.school_outlined,
+                        title: 'Không tìm thấy lớp học',
+                        message: 'Lớp học này không còn khả dụng.',
+                      );
+                    }
+
+                    return AnimatedBuilder(
+                      animation: tabController,
+                      builder: (context, _) {
+                        return ListView(
+                          key: ValueKey<String>(
+                            'cohort_tab_body_${tabController.index}',
+                          ),
+                          padding: const EdgeInsets.all(
+                            AppSpacing.screenHorizontal,
+                          ),
+                          children: _buildTabChildren(
+                            course,
+                            tabController.index,
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              },
+            ),
+          );
         },
       ),
     );

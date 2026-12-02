@@ -9,6 +9,7 @@ import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/errors/app_error_message.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
+import 'package:rikipath_mobile/core/network/api_client.dart';
 import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/analytics/application/analytics_controller.dart';
@@ -17,6 +18,7 @@ import 'package:rikipath_mobile/features/profile/application/user_profile_contro
 import 'package:rikipath_mobile/features/speech/application/speech_controller.dart';
 import 'package:rikipath_mobile/features/speech/data/speech_audio_repository.dart';
 import 'package:rikipath_mobile/features/speech/domain/speech_session.dart';
+import 'package:rikipath_mobile/features/subscriptions/application/subscription_controller.dart';
 import 'package:rikipath_mobile/features/subscriptions/domain/subscription_models.dart';
 import 'package:rikipath_mobile/features/writing_practice/domain/essay_writing.dart';
 
@@ -247,6 +249,7 @@ class _SpeechToTextScreenState extends ConsumerState<SpeechToTextScreen>
               ),
             ),
             const SizedBox(height: AppSpacing.space4),
+            const _SpeakingQuotaBadge(),
             _SpeechStatusBanner(status: state.status),
             const SizedBox(height: AppSpacing.space4),
             RikiCard(
@@ -580,5 +583,46 @@ class _SpeechStatusBanner extends StatelessWidget {
         icon: Icons.record_voice_over_outlined,
       ),
     };
+  }
+}
+
+bool _hasSpeechApiClient(WidgetRef ref) {
+  try {
+    ref.read(apiClientProvider);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+class _SpeakingQuotaBadge extends ConsumerWidget {
+  const _SpeakingQuotaBadge();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!_hasSpeechApiClient(ref)) {
+      return const SizedBox.shrink();
+    }
+    final accessAsync = ref.watch(studyAccessProvider);
+    return accessAsync.maybeWhen(
+      data: (access) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.space3),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: RikiStatusBadge(
+              key: const ValueKey<String>('speech_quota_badge'),
+              label:
+                  '${context.l10n.aiCreditRemaining}: ${access.speakingUsesRemaining}',
+              icon: Icons.bolt_rounded,
+              tone: access.speakingUsesRemaining > 0
+                  ? RikiStatusTone.info
+                  : RikiStatusTone.warning,
+            ),
+          ),
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
+    );
   }
 }

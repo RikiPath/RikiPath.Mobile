@@ -26,6 +26,11 @@ final notebookRepositoryProvider = Provider<NotebookRepository>((ref) {
 final savedVocabularyKeysProvider = StreamProvider.autoDispose<Set<String>>((
   ref,
 ) async* {
+  final repository = ref.watch(notebookRepositoryProvider);
+  if (repository is PersistentNotebookRepository) {
+    yield* repository.watchSavedVocabularyKeys();
+    return;
+  }
   final localState = ref.watch(demoNotebookControllerProvider).value;
   final localKeys = (localState?.entries ?? const <NotebookEntry>[])
       .where((entry) => entry.contentType == NotebookContentType.vocabulary)
@@ -34,8 +39,7 @@ final savedVocabularyKeysProvider = StreamProvider.autoDispose<Set<String>>((
       .toSet();
   yield localKeys;
   try {
-    await for (final liveKeys
-        in ref.watch(notebookRepositoryProvider).watchSavedVocabularyKeys()) {
+    await for (final liveKeys in repository.watchSavedVocabularyKeys()) {
       yield <String>{...localKeys, ...liveKeys};
     }
   } catch (_) {
@@ -57,6 +61,37 @@ class NotebookController extends AsyncNotifier<NotebookLibraryState> {
 
   @override
   Future<NotebookLibraryState> build() async {
+    final repository = ref.watch(notebookRepositoryProvider);
+    final isProduction = repository is PersistentNotebookRepository;
+    if (isProduction) {
+      final remoteCollections = await repository.loadCollections();
+      if (remoteCollections.isEmpty) {
+        return const NotebookLibraryState(
+          collections: <NotebookCollection>[],
+          localEntries: <NotebookEntry>[],
+          liveEntries: <NotebookEntry>[],
+        );
+      }
+      final selected = remoteCollections.first;
+      var liveEntries = const <NotebookEntry>[];
+      String? entriesError;
+      try {
+        liveEntries = await repository.loadEntries(selected);
+      } catch (error) {
+        entriesError = _message(
+          error,
+          ref.read(appLocalizationsProvider).notebookEntriesLoadFailed,
+        );
+      }
+      return NotebookLibraryState(
+        collections: remoteCollections,
+        selectedCollectionKey: selected.routeKey,
+        localEntries: const <NotebookEntry>[],
+        liveEntries: liveEntries,
+        entriesError: entriesError,
+      );
+    }
+
     final demoState = await ref.watch(demoNotebookControllerProvider.future);
     final localEntries = demoState.entries;
     var remoteCollections = const <NotebookCollection>[];

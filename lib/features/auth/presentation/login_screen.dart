@@ -7,7 +7,6 @@ import 'package:rikipath_mobile/core/localization/locale_controller.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/auth/application/login_controller.dart';
-import 'package:rikipath_mobile/features/auth/application/mentor_registration_intent.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
 import 'package:rikipath_mobile/features/auth/domain/backend_user_role.dart';
 import 'package:rikipath_mobile/features/auth/presentation/widgets/auth_page.dart';
@@ -26,18 +25,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailFocusNode = FocusNode();
   final _passwordFocusNode = FocusNode();
   bool _rememberSession = true;
-  bool _openingMentorRegistration = false;
-
-  Future<void> _openMentorRegistration() async {
-    if (_openingMentorRegistration) return;
-    setState(() => _openingMentorRegistration = true);
-    try {
-      await ref.read(mentorRegistrationIntentProvider).mark();
-      if (mounted) context.push(AppRoutes.mentorRegister);
-    } finally {
-      if (mounted) setState(() => _openingMentorRegistration = false);
-    }
-  }
 
   @override
   void dispose() {
@@ -61,9 +48,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
     if (!mounted) return;
     if (succeeded) {
-      final applyAsMentor = await ref
-          .read(mentorRegistrationIntentProvider)
-          .consume();
       final hasPendingMeeting = ref
           .read(meetingJoinIntentControllerProvider)
           .hasPendingTarget;
@@ -71,11 +55,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       router.go(
         hasPendingMeeting
             ? AppRoutes.meetingJoin
-            : applyAsMentor && role == BackendUserRole.learner
-            ? AppRoutes.mentorApplication
             : role == BackendUserRole.learner
             ? AppRoutes.learnerStartup
-            : AppRoutes.home,
+            : AppRoutes.unsupportedRole,
       );
     }
   }
@@ -104,21 +86,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const RikiAuthHeader(),
-                  const SizedBox(height: AppSpacing.space6),
+                  const SizedBox(height: AppSpacing.space8),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: RikiPromotionalPill(message: l10n.authPromotion),
                   ),
                   const SizedBox(height: AppSpacing.space4),
                   Text(l10n.loginWelcome, style: AppTypography.pageTitle),
-                  const SizedBox(height: AppSpacing.space2),
+                  const SizedBox(height: AppSpacing.space1),
                   Text(
                     l10n.loginSubtitle,
                     style: AppTypography.body.copyWith(
                       color: AppColors.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.space6),
+                  const SizedBox(height: AppSpacing.space8),
                   RikiTextField(
                     key: const Key('login_email_field'),
                     label: l10n.studentEmail,
@@ -130,12 +112,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     enabled: !state.isLoading,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    onSubmitted: (_) => _passwordFocusNode.requestFocus(),
                     autofillHints: const [AutofillHints.email],
                     autocorrect: false,
                     onChanged: (_) => ref
                         .read(loginControllerProvider.notifier)
                         .clearFeedback(),
+                    onSubmitted: (_) => _passwordFocusNode.requestFocus(),
                   ),
                   const SizedBox(height: AppSpacing.fieldGap),
                   RikiPasswordField(
@@ -199,36 +181,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 padding: const EdgeInsets.only(top: AppSpacing.space4),
                 child: Column(
                   children: [
-                    SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: RikiPrimaryButton(
-                        key: const Key('public_mentor_registration_entry'),
-                        label: l10n.registerAsMentor,
-                        loadingLabel: l10n.registerAsMentor,
-                        leadingIcon: Icons.volunteer_activism_outlined,
-                        backgroundColor: AppColors.mentorAction,
-                        pressedColor: AppColors.mentorActionPressed,
-                        isLoading: _openingMentorRegistration,
-                        onPressed: state.isLoading
-                            ? null
-                            : _openMentorRegistration,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.space3),
                     AuthNavigationPrompt(
                       message: l10n.noAccount,
                       actionLabel: l10n.register,
                       onPressed: state.isLoading
                           ? null
-                          : () async {
-                              await ref
-                                  .read(mentorRegistrationIntentProvider)
-                                  .clear();
-                              if (context.mounted) {
-                                context.push(AppRoutes.register);
-                              }
-                            },
+                          : () => context.push(AppRoutes.register),
                     ),
                     const SizedBox(height: AppSpacing.space2),
                     const AuthSecurityFooter(),

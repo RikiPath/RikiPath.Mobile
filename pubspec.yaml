@@ -28,6 +28,7 @@ dependencies:
   azure_speech_services: ^1.0.7
   record: ^7.1.1
   stroke_order_animator: ^3.3.1
+  svg_path_parser: ^1.1.2
   flutter_webrtc: ^1.6.2+hotfix.4
   signalr_hub: ^2.2.1
   permission_handler: ^12.0.3
@@ -56,4 +57,5 @@ flutter:
     - assets/images/time_banners/
     - assets/images/practice/
     - assets/images/notebook/
+    - assets/data/kana_strokes.json
     - assets/images/learning/

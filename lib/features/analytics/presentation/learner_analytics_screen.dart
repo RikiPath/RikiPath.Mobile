@@ -13,6 +13,7 @@ import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/analytics/application/analytics_controller.dart';
 import 'package:rikipath_mobile/features/analytics/domain/learner_analytics.dart';
+import 'package:rikipath_mobile/features/home/application/learning_moments_controller.dart';
 import 'package:rikipath_mobile/features/subscriptions/domain/subscription_models.dart';
 
 final DateFormat _historyDateFmt = DateFormat('dd/MM/yyyy HH:mm');
@@ -388,7 +389,97 @@ class _AnalyticsContent extends ConsumerWidget {
             ),
           ],
         ],
+        const _LearningMomentsAchievementsSection(),
       ],
+    );
+  }
+}
+
+bool _hasAnalyticsApiClient(WidgetRef ref) {
+  try {
+    ref.read(apiClientProvider);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+class _LearningMomentsAchievementsSection extends ConsumerWidget {
+  const _LearningMomentsAchievementsSection();
+
+  static String _achievementLabel(String code, int? value) => switch (code) {
+    'streak_7' => 'Chuỗi 7 ngày học liên tục',
+    'streak_30' => 'Chuỗi 30 ngày kiên trì',
+    'first_mock_exam' => 'Hoàn thành bài thi thử JLPT đầu tiên',
+    'first_srs_session' => 'Hoàn thành phiên ôn tập SRS',
+    _ => value != null ? '$code ($value)' : code,
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!_hasAnalyticsApiClient(ref)) {
+      return const SizedBox.shrink();
+    }
+    final achievementsAsync = ref.watch(learnerAchievementsProvider);
+    return achievementsAsync.maybeWhen(
+      data: (snapshot) {
+        if (snapshot.achieved.isEmpty && snapshot.next.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: AppSpacing.space4),
+            RikiCard(
+              key: const ValueKey<String>('analytics_achievements_card'),
+              backgroundColor: AppColors.cardWarmWhite,
+              borderColor: AppColors.borderSubtlePink,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Thành tựu & Mục tiêu tiếp theo',
+                    style: AppTypography.cardTitle,
+                  ),
+                  if (snapshot.achieved.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: snapshot.achieved
+                          .map(
+                            (a) => RikiStatusBadge(
+                              label: _achievementLabel(a.code, a.value),
+                              tone: RikiStatusTone.success,
+                              icon: Icons.emoji_events_outlined,
+                            ),
+                          )
+                          .toList(growable: false),
+                    ),
+                  ],
+                  if (snapshot.next.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Cột mốc tiếp theo',
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    for (final next in snapshot.next.take(3))
+                      Text(
+                        '• ${_achievementLabel(next.code, next.value)}',
+                        style: AppTypography.bodySmall,
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
     );
   }
 }

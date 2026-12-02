@@ -15,7 +15,6 @@ import 'package:rikipath_mobile/core/localization/locale_controller.dart';
 import 'package:rikipath_mobile/core/widgets/riki_toast_host.dart';
 import 'package:rikipath_mobile/core/widgets/riki_buttons.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
-import 'package:rikipath_mobile/features/auth/application/mentor_registration_intent.dart';
 import 'package:rikipath_mobile/features/auth/application/verify_email_controller.dart';
 import 'package:rikipath_mobile/features/auth/data/auth_dtos.dart';
 import 'package:rikipath_mobile/features/auth/data/auth_repository.dart';
@@ -31,7 +30,6 @@ import 'package:rikipath_mobile/features/placement_test/domain/placement_test.da
 import 'package:rikipath_mobile/features/placement_test/domain/placement_test_repository.dart';
 import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
 import 'package:rikipath_mobile/features/profile/domain/user_profile.dart';
-import 'package:rikipath_mobile/core/storage/json_preference_store.dart';
 import 'package:rikipath_mobile/features/profile/domain/user_profile_repository.dart';
 import 'package:rikipath_mobile/l10n/generated/app_localizations.dart';
 
@@ -55,11 +53,7 @@ void main() {
       expect(find.text('hoặc'), findsNothing);
       expect(find.text('Chưa có tài khoản?'), findsOneWidget);
       expect(find.text('Đăng ký'), findsOneWidget);
-      expect(find.text('Đăng ký làm Cố vấn'), findsOneWidget);
-      expect(
-        find.byKey(const Key('public_mentor_registration_entry')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('public_mentor_registration_entry')), findsNothing);
       expect(find.text('Bảo mật chuẩn mã hóa Riki Learning'), findsOneWidget);
       expect(
         tester
@@ -103,27 +97,17 @@ void main() {
       );
       final registerPrompt = tester.getRect(promptFinder);
       final registerAction = tester.getRect(actionFinder);
-      final mentorRegisterAction = tester.getRect(
-        find.byKey(const Key('public_mentor_registration_entry')),
-      );
       final securityFooter = tester.getRect(
         find.text('Bảo mật chuẩn mã hóa Riki Learning'),
       );
       expect(submitButton.height, 54);
       expect(
-        mentorRegisterAction.top - submitButton.bottom,
-        lessThanOrEqualTo(AppSpacing.space8),
-      );
-      expect(
-        registerPrompt.top - mentorRegisterAction.bottom,
+        registerPrompt.top - submitButton.bottom,
         lessThanOrEqualTo(AppSpacing.space8),
       );
       expect(
         securityFooter.top -
-            math.max(
-              math.max(registerPrompt.bottom, registerAction.bottom),
-              mentorRegisterAction.bottom,
-            ),
+            math.max(registerPrompt.bottom, registerAction.bottom),
         lessThanOrEqualTo(AppSpacing.space6),
       );
       expect(
@@ -487,77 +471,6 @@ void main() {
       expect(find.byType(LoginScreen), findsOneWidget);
     });
 
-    testWidgets('Mentor CTA is filled and opens Mentor registration context', (
-      tester,
-    ) async {
-      final store = _TestPreferenceStore();
-      await _pumpAuthRoute(
-        tester,
-        AppRoutes.login,
-        _FakeAuthRepository(),
-        preferenceStore: store,
-      );
-
-      final entry = find.byKey(const Key('public_mentor_registration_entry'));
-      final button = tester.widget<RikiPrimaryButton>(entry);
-      expect(button.backgroundColor, AppColors.mentorAction);
-      expect(tester.getSize(entry).height, 54);
-      expect(
-        tester.getSize(entry).width,
-        tester.getSize(find.byKey(const Key('login_submit_button'))).width,
-      );
-      await _tapVisible(tester, entry);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(RegisterScreen), findsOneWidget);
-      expect(find.text('Đăng ký trở thành Cố vấn'), findsOneWidget);
-      expect(find.text('Email liên hệ'), findsOneWidget);
-      expect(find.text('Email học viên'), findsNothing);
-      expect(find.text('Tạo tài khoản và tiếp tục'), findsOneWidget);
-      expect(await store.read('auth.mentor_application_intent'), '1');
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('normal registration clears abandoned Mentor intent', (
-      tester,
-    ) async {
-      final store = _TestPreferenceStore();
-      await store.write('auth.mentor_application_intent', '1');
-      await _pumpAuthRoute(
-        tester,
-        AppRoutes.login,
-        _FakeAuthRepository(),
-        preferenceStore: store,
-      );
-      await _tapVisible(tester, find.text('Đăng ký'));
-      await tester.pumpAndSettle();
-      expect(find.text('Tạo tài khoản RikiPath'), findsOneWidget);
-      expect(find.text('Email học viên'), findsOneWidget);
-      expect(await store.read('auth.mentor_application_intent'), isNull);
-    });
-
-    testWidgets('Android Back abandons Mentor registration context', (
-      tester,
-    ) async {
-      final store = _TestPreferenceStore();
-      await _pumpAuthRoute(
-        tester,
-        AppRoutes.login,
-        _FakeAuthRepository(),
-        preferenceStore: store,
-      );
-      await _tapVisible(
-        tester,
-        find.byKey(const Key('public_mentor_registration_entry')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Đăng ký trở thành Cố vấn'), findsOneWidget);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(LoginScreen), findsOneWidget);
-      expect(await store.read('auth.mentor_application_intent'), isNull);
-    });
-
     testWidgets('invalid credentials render mapped server feedback', (
       tester,
     ) async {
@@ -587,52 +500,6 @@ void main() {
   });
 
   group('RegisterScreen', () {
-    testWidgets('Mentor registration reuses account API and retains intent', (
-      tester,
-    ) async {
-      final repository = _FakeAuthRepository();
-      await _pumpAuthRoute(tester, AppRoutes.mentorRegister, repository);
-      expect(find.text('Đăng ký trở thành Cố vấn'), findsOneWidget);
-      expect(find.text('Email liên hệ'), findsOneWidget);
-      expect(find.text('Email học viên'), findsNothing);
-      await _registerSuccessfully(tester);
-      expect(repository.registerCalls, 1);
-      expect(
-        find.textContaining('hoàn thiện hồ sơ ứng tuyển Cố vấn'),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('register_open_verify_email_button')),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('existing account can return to Login without registration', (
-      tester,
-    ) async {
-      final repository = _FakeAuthRepository();
-      await _pumpAuthRoute(tester, AppRoutes.mentorRegister, repository);
-      await _tapVisible(
-        tester,
-        find.byKey(const Key('mentor_registration_login_prompt')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(LoginScreen), findsOneWidget);
-      expect(repository.registerCalls, 0);
-    });
-
-    testWidgets('Mentor context localizes to Japanese', (tester) async {
-      await _pumpAuthRoute(
-        tester,
-        AppRoutes.mentorRegister,
-        _FakeAuthRepository(),
-        locale: const Locale('ja'),
-      );
-      expect(find.text('メンターに応募する'), findsOneWidget);
-      expect(find.text('連絡先メールアドレス'), findsOneWidget);
-      expect(find.text('アカウントを作成して続ける'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
     testWidgets('required transport fields validate before submission', (
       tester,
     ) async {
@@ -1242,6 +1109,17 @@ class _FakeAuthRepository implements AuthRepository {
     if (passwordResetError != null) return Future.error(passwordResetError!);
     return Future.value();
   }
+
+  @override
+  Future<void> resetPassword(ResetPasswordRequestDto request) async {}
+
+  @override
+  Future<void> changeUnverifiedEmail(
+    ChangeUnverifiedEmailRequestDto request,
+  ) async {}
+
+  @override
+  Future<void> setPassword(SetPasswordRequestDto request) async {}
 }
 
 Finder _textField(String key) {
@@ -1258,7 +1136,6 @@ Future<GoRouter> _pumpAuthRoute(
   Locale locale = const Locale('vi'),
   DateTime Function()? now,
   Size physicalSize = const Size(390, 844),
-  _TestPreferenceStore? preferenceStore,
 }) async {
   tester.view.physicalSize = physicalSize;
   tester.view.devicePixelRatio = 1;
@@ -1278,9 +1155,6 @@ Future<GoRouter> _pumpAuthRoute(
     ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(repository),
-        mentorRegistrationIntentProvider.overrideWithValue(
-          MentorRegistrationIntent(preferenceStore ?? _TestPreferenceStore()),
-        ),
         authSessionControllerProvider.overrideWithValue(session),
         userProfileRepositoryProvider.overrideWithValue(
           const _ReturningLearnerProfileRepository(),
@@ -1311,19 +1185,6 @@ Future<GoRouter> _pumpAuthRoute(
   );
   await tester.pump();
   return router;
-}
-
-class _TestPreferenceStore implements JsonPreferenceStore {
-  final Map<String, String> _values = {};
-
-  @override
-  Future<String?> read(String key) async => _values[key];
-
-  @override
-  Future<void> write(String key, String value) async => _values[key] = value;
-
-  @override
-  Future<void> remove(String key) async => _values.remove(key);
 }
 
 class _NoPlacementRepository implements PlacementTestRepository {

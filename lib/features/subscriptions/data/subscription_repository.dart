@@ -11,7 +11,19 @@ abstract interface class SubscriptionRepository {
   Future<String> checkPurchaseStatus(int purchaseId);
 }
 
-class ApiSubscriptionRepository implements SubscriptionRepository {
+/// Sibling V2 capability interface for paged `/api/subscriptions/history`.
+abstract interface class SubscriptionV2Repository {
+  Future<SubscriptionHistoryPage> fetchHistory({
+    String? status,
+    String? category,
+    int? days,
+    int page = 1,
+    int pageSize = 8,
+  });
+}
+
+class ApiSubscriptionRepository
+    implements SubscriptionRepository, SubscriptionV2Repository {
   const ApiSubscriptionRepository(this._apiClient);
 
   final ApiClient _apiClient;
@@ -71,19 +83,10 @@ class ApiSubscriptionRepository implements SubscriptionRepository {
     final m = _asMap(res.data);
     final rawPurchases = m['purchases'];
     final purchases = rawPurchases is Iterable
-        ? rawPurchases.whereType<Map>().map((raw) {
-            final p = raw.map((k, v) => MapEntry(k.toString(), v));
-            return PurchasedSubscriptionRecord(
-              id: _int(p['id']),
-              planId: _int(p['planId']),
-              planName: p['planName']?.toString() ?? '',
-              amountPaid: _double(p['amountPaid']),
-              startDate: _date(p['startDate']),
-              endDate: _date(p['endDate']),
-              active: p['active'] == true,
-              aiUsesRemaining: _int(p['aiUsesRemaining']),
-            );
-          }).toList()
+        ? rawPurchases
+              .whereType<Map>()
+              .map(_purchaseFromMap)
+              .toList(growable: false)
         : const <PurchasedSubscriptionRecord>[];
 
     return StudyAccessStatus(
@@ -100,6 +103,62 @@ class ApiSubscriptionRepository implements SubscriptionRepository {
           ? (m['selfStudyDaysRemaining'] as num).toInt()
           : null,
       purchases: purchases,
+    );
+  }
+
+  static PurchasedSubscriptionRecord _purchaseFromMap(Map raw) {
+    final p = raw.map((k, v) => MapEntry(k.toString(), v));
+    return PurchasedSubscriptionRecord(
+      id: _int(p['id']),
+      planId: _int(p['planId']),
+      planName: p['planName']?.toString() ?? '',
+      amountPaid: _double(p['amountPaid']),
+      startDate: _date(p['startDate']),
+      endDate: _date(p['endDate']),
+      active: p['active'] == true,
+      aiUsesRemaining: _int(p['aiUsesRemaining']),
+      status: p['status']?.toString(),
+      category: p['category']?.toString(),
+    );
+  }
+
+  @override
+  Future<SubscriptionHistoryPage> fetchHistory({
+    String? status,
+    String? category,
+    int? days,
+    int page = 1,
+    int pageSize = 8,
+  }) async {
+    final res = await _apiClient.get<Object?>(
+      '/api/subscriptions/history',
+      queryParameters: <String, Object?>{
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (category != null && category.isNotEmpty) 'category': category,
+        'days': ?days,
+        'page': page,
+        'pageSize': pageSize,
+      },
+    );
+    final m = _asMap(res.data);
+    final rawItems = m['items'];
+    final items = rawItems is Iterable
+        ? rawItems
+              .whereType<Map>()
+              .map(_purchaseFromMap)
+              .toList(growable: false)
+        : const <PurchasedSubscriptionRecord>[];
+    final rawCategories = m['availableCategories'];
+    final categories = rawCategories is Iterable
+        ? rawCategories.map((e) => e.toString()).toList(growable: false)
+        : const <String>[];
+    return SubscriptionHistoryPage(
+      items: items,
+      total: _int(m['total'], items.length),
+      page: _int(m['page'], page),
+      pageSize: _int(m['pageSize'], pageSize),
+      hasMore: m['hasMore'] == true,
+      availableCategories: categories,
     );
   }
 

@@ -143,7 +143,7 @@ abstract final class CohortComplaintCategory {
 
   static String label(String category) => switch (category) {
     teachingQuality => 'Chất lượng giảng dạy',
-    mentorConduct => 'Thái độ Mentor',
+    mentorConduct => 'Thái độ Giáo viên',
     schedule => 'Lịch học',
     paymentEnrollment => 'Thanh toán / ghi danh',
     other => 'Khác',
@@ -483,7 +483,7 @@ class CohortScheduleRequest {
       : CohortScheduleRequestKind.label(kind);
 
   String get statusLabel => switch (status) {
-    'Pending' => 'Chờ Admin duyệt',
+    'Pending' => 'Chờ Quản trị viên duyệt',
     'Approved' => 'Đã duyệt',
     'Rejected' => 'Bị từ chối',
     'Withdrawn' => 'Đã rút yêu cầu',

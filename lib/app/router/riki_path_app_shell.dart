@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/navigation_configuration.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_bottom_navigation_bar.dart';
+import 'package:rikipath_mobile/features/home/application/sidebar_counters_controller.dart';
 
 /// Shared application tab shell parameterized by [RikiPathNavigationConfiguration].
-///
-/// Used by both Learner (`MainShell`) and Mentor (`MentorShell`) so bottom
-/// navigation geometry, spring motion, reduced-motion handling, and system
-/// back-to-home tab behavior behave identically across roles.
-class RikiPathAppShell extends StatelessWidget {
+class RikiPathAppShell extends ConsumerWidget {
   const RikiPathAppShell({
     required this.navigationShell,
     required this.configuration,
@@ -27,8 +25,15 @@ class RikiPathAppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final destinations = configuration.destinations(context.l10n);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final counters = ref.watch(sidebarCountersProvider).value;
+    final destinations = configuration is LearnerNavigationConfiguration
+        ? LearnerNavigationConfiguration.buildDestinations(
+            context.l10n,
+            learnBadgeCount: counters?.homeworkPendingCount ?? 0,
+            practiceBadgeCount: counters?.srsDueCount ?? 0,
+          )
+        : configuration.destinations(context.l10n);
     final currentIndex = navigationShell.currentIndex.clamp(
       0,
       destinations.length - 1,

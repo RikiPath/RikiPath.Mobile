@@ -9,9 +9,12 @@ import 'package:rikipath_mobile/core/localization/locale_controller.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
+import 'package:rikipath_mobile/features/auth/application/auth_error_message.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
+import 'package:rikipath_mobile/features/auth/application/auth_validators.dart';
 import 'package:rikipath_mobile/features/auth/application/verify_email_controller.dart';
-import 'package:rikipath_mobile/features/auth/domain/backend_user_role.dart';
+import 'package:rikipath_mobile/features/auth/data/auth_dtos.dart';
+import 'package:rikipath_mobile/features/auth/data/auth_repository.dart';
 import 'package:rikipath_mobile/features/auth/presentation/widgets/auth_page.dart';
 import 'package:rikipath_mobile/features/auth/presentation/widgets/auth_success_illustration.dart';
 
@@ -28,6 +31,7 @@ class VerifyEmailScreen extends ConsumerStatefulWidget {
 class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen>
     with WidgetsBindingObserver {
   final _codeController = TextEditingController();
+  late String? _activeEmail = widget.email;
 
   @override
   void initState() {
@@ -40,6 +44,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen>
   void didUpdateWidget(covariant VerifyEmailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.email != widget.email || oldWidget.userId != widget.userId) {
+      _activeEmail = widget.email;
       _startInitialCooldown();
     }
   }
@@ -56,8 +61,129 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen>
       if (!mounted) return;
       ref
           .read(verifyEmailControllerProvider.notifier)
-          .startInitialCooldown(email: widget.email);
+          .startInitialCooldown(email: _activeEmail);
     });
+  }
+
+  Future<void> _changeUnverifiedEmail() async {
+    final currentEmailCtrl = TextEditingController(text: _activeEmail ?? '');
+    final passwordCtrl = TextEditingController();
+    final newEmailCtrl = TextEditingController();
+    String? error;
+    var busy = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfacePrimary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (modalContext) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.space5,
+            AppSpacing.space5,
+            AppSpacing.space5,
+            MediaQuery.viewInsetsOf(sheetCtx).bottom + AppSpacing.space5,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Đổi email chưa xác thực', style: AppTypography.sectionTitle),
+              const SizedBox(height: AppSpacing.space3),
+              RikiTextField(
+                key: const Key('change_unverified_current_email_field'),
+                label: 'Email hiện tại',
+                controller: currentEmailCtrl,
+                enabled: !busy,
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: AppSpacing.space3),
+              RikiPasswordField(
+                key: const Key('change_unverified_password_field'),
+                label: context.l10n.password,
+                controller: passwordCtrl,
+                enabled: !busy,
+              ),
+              const SizedBox(height: AppSpacing.space3),
+              RikiTextField(
+                key: const Key('change_unverified_new_email_field'),
+                label: 'Email mới',
+                controller: newEmailCtrl,
+                enabled: !busy,
+                keyboardType: TextInputType.emailAddress,
+              ),
+              if (error != null) ...[
+                const SizedBox(height: AppSpacing.space3),
+                RikiErrorBanner(
+                  title: context.l10n.toastActionFailedTitle,
+                  message: error!,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.space4),
+              RikiPrimaryButton(
+                key: const Key('change_unverified_submit_button'),
+                label: 'Gửi mã tới email mới',
+                isLoading: busy,
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final cur = currentEmailCtrl.text.trim();
+                        final pw = passwordCtrl.text;
+                        final next = newEmailCtrl.text.trim();
+                        final emailErr = AuthValidators.email(next, context.l10n);
+                        if (cur.isEmpty || pw.isEmpty || emailErr != null) {
+                          setSheetState(
+                            () => error =
+                                emailErr ?? 'Vui lòng nhập đầy đủ thông tin.',
+                          );
+                          return;
+                        }
+                        setSheetState(() {
+                          busy = true;
+                          error = null;
+                        });
+                        try {
+                          await ref
+                              .read(authRepositoryProvider)
+                              .changeUnverifiedEmail(
+                                ChangeUnverifiedEmailRequestDto(
+                                  currentEmail: cur,
+                                  password: pw,
+                                  newEmail: next,
+                                ),
+                              );
+                          if (!mounted) return;
+                          setState(() => _activeEmail = next);
+                          _startInitialCooldown();
+                          if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                          ref.read(rikiToastServiceProvider.notifier).success(
+                                title: 'Đã đổi email xác thực',
+                                description: 'Mã xác thực mới đã được gửi tới $next.',
+                              );
+                        } catch (e) {
+                          if (!sheetCtx.mounted) return;
+                          setSheetState(() {
+                            busy = false;
+                            error = authErrorMessage(
+                              e,
+                              AuthOperation.updateEmail,
+                              context.l10n,
+                            );
+                          });
+                        }
+                      },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    currentEmailCtrl.dispose();
+    passwordCtrl.dispose();
+    newEmailCtrl.dispose();
   }
 
   @override
@@ -78,7 +204,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen>
     FocusScope.of(context).unfocus();
     await ref
         .read(verifyEmailControllerProvider.notifier)
-        .resend(email: widget.email);
+        .resend(email: _activeEmail);
   }
 
   void _finish() {
@@ -94,11 +220,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen>
         );
     ref.read(verifyEmailControllerProvider.notifier).reset();
     if (session.value == AuthSessionState.authenticated) {
-      context.go(
-        session.currentRole == BackendUserRole.mentor
-            ? AppRoutes.mentorProfile
-            : AppRoutes.profileAccount,
-      );
+      context.go(AppRoutes.profileAccount);
       return;
     }
     popOrGo(context, AppRoutes.login);
@@ -114,7 +236,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen>
     final l10n = context.l10n;
     final state = ref.watch(verifyEmailControllerProvider);
     final session = ref.watch(authSessionControllerProvider);
-    final maskedEmail = _maskEmail(widget.email);
+    final maskedEmail = _maskEmail(_activeEmail);
     if (state.succeeded) {
       return PopScope(
         canPop: false,
@@ -165,11 +287,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen>
 
     final isBlocked = widget.userId == null || widget.userId! <= 0;
     final isAuthenticated = session.value == AuthSessionState.authenticated;
-    final backFallback = isAuthenticated
-        ? (session.currentRole == BackendUserRole.mentor
-              ? AppRoutes.mentorProfile
-              : AppRoutes.profileAccount)
-        : AppRoutes.login;
+    final backFallback =
+        isAuthenticated ? AppRoutes.profileAccount : AppRoutes.login;
     final canPopRoute =
         GoRouter.maybeOf(context)?.canPop() ??
         (ModalRoute.of(context)?.canPop ?? true);
@@ -360,12 +479,21 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen>
           if (!isAuthenticated)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.space8),
-              child: AuthNavigationPrompt(
-                message: l10n.verifiedPrompt,
-                actionLabel: l10n.login,
-                onPressed: state.isBusy
-                    ? null
-                    : () => popOrGo(context, AppRoutes.login),
+              child: Column(
+                children: [
+                  RikiTextButton(
+                    key: const Key('verify_email_change_address_button'),
+                    label: 'Nhập sai email? Đổi email khác',
+                    onPressed: state.isBusy ? null : _changeUnverifiedEmail,
+                  ),
+                  AuthNavigationPrompt(
+                    message: l10n.verifiedPrompt,
+                    actionLabel: l10n.login,
+                    onPressed: state.isBusy
+                        ? null
+                        : () => popOrGo(context, AppRoutes.login),
+                  ),
+                ],
               ),
             ),
         ],

@@ -111,10 +111,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.space4),
-              RikiWarningBanner(
-                icon: Icons.support_agent_outlined,
+              const RikiInfoBanner(
                 message:
-                    'Nếu máy chủ chưa bật đặt lại mật khẩu tự động qua email, vui lòng liên hệ quản trị viên RikiPath để được hỗ trợ cấp lại quyền truy cập.',
+                    'Chúng tôi sẽ gửi liên kết và mã đặt lại mật khẩu tới email đã xác thực của bạn.',
               ),
               const SizedBox(height: AppSpacing.space6),
               RikiTextField(
@@ -159,6 +158,16 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 onPressed: state.isLoading
                     ? null
                     : () => popOrGo(context, AppRoutes.login),
+              ),
+              const SizedBox(height: AppSpacing.space2),
+              Center(
+                child: RikiTextButton(
+                  key: const Key('forgot_open_reset_password_button'),
+                  label: 'Đã có mã đặt lại mật khẩu?',
+                  onPressed: state.isLoading
+                      ? null
+                      : () => context.push(AppRoutes.resetPassword),
+                ),
               ),
             ],
           ),

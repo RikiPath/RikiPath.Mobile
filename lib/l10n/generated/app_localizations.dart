@@ -515,7 +515,7 @@ abstract class AppLocalizations {
   /// No description provided for @registerAsMentor.
   ///
   /// In vi, this message translates to:
-  /// **'Đăng ký làm Cố vấn'**
+  /// **'Đăng ký làm Giáo viên'**
   String get registerAsMentor;
 
   /// No description provided for @mentorRegistrationPromotion.
@@ -527,13 +527,13 @@ abstract class AppLocalizations {
   /// No description provided for @mentorRegistrationTitle.
   ///
   /// In vi, this message translates to:
-  /// **'Đăng ký trở thành Cố vấn'**
+  /// **'Đăng ký trở thành Giáo viên'**
   String get mentorRegistrationTitle;
 
   /// No description provided for @mentorRegistrationSubtitle.
   ///
   /// In vi, this message translates to:
-  /// **'Tạo tài khoản để hoàn thiện hồ sơ và tham gia xét duyệt Cố vấn tại RikiPath.'**
+  /// **'Tạo tài khoản để hoàn thiện hồ sơ và tham gia xét duyệt Giáo viên tại RikiPath.'**
   String get mentorRegistrationSubtitle;
 
   /// No description provided for @mentorRegistrationEmail.
@@ -575,13 +575,13 @@ abstract class AppLocalizations {
   /// No description provided for @mentorApplicationTitle.
   ///
   /// In vi, this message translates to:
-  /// **'Hồ sơ ứng tuyển Cố vấn'**
+  /// **'Hồ sơ ứng tuyển Giáo viên'**
   String get mentorApplicationTitle;
 
   /// No description provided for @mentorApplicationIntro.
   ///
   /// In vi, this message translates to:
-  /// **'Hoàn thiện hồ sơ và tải chứng chỉ để Quản trị viên xét duyệt. Bạn chỉ có quyền Cố vấn sau khi được phê duyệt.'**
+  /// **'Hoàn thiện hồ sơ và tải chứng chỉ để Quản trị viên xét duyệt. Bạn chỉ có quyền Giáo viên sau khi được phê duyệt.'**
   String get mentorApplicationIntro;
 
   /// No description provided for @mentorApplicationPersonal.
@@ -745,6 +745,24 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **' của RikiPath.'**
   String get termsSuffix;
+
+  /// No description provided for @legalPolicyOk.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hiểu'**
+  String get legalPolicyOk;
+
+  /// No description provided for @legalPrivacyBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'RikiPath bảo mật thông tin tài khoản, dữ liệu luyện tập JLPT và lịch học nhóm của bạn theo chính sách bảo mật nền tảng.'**
+  String get legalPrivacyBody;
+
+  /// No description provided for @legalTermsBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khi đăng ký tài khoản RikiPath, bạn đồng ý tuân thủ quy định học tập, ghi danh lớp nhóm và tiêu chuẩn cộng đồng của hệ thống.'**
+  String get legalTermsBody;
 
   /// No description provided for @registerFailedTitle.
   ///
@@ -1181,7 +1199,7 @@ abstract class AppLocalizations {
   /// No description provided for @authErrorUnsupportedRole.
   ///
   /// In vi, this message translates to:
-  /// **'Ứng dụng di động hiện chỉ hỗ trợ tài khoản học viên và cố vấn.'**
+  /// **'Ứng dụng di động hiện chỉ hỗ trợ tài khoản Học viên.'**
   String get authErrorUnsupportedRole;
 
   /// No description provided for @mentorLandingTitle.
@@ -1433,7 +1451,7 @@ abstract class AppLocalizations {
   /// No description provided for @unsupportedRoleDescription.
   ///
   /// In vi, this message translates to:
-  /// **'Tài khoản này chưa được hỗ trợ trên ứng dụng di động. Vui lòng đăng xuất và dùng tài khoản học viên hoặc cố vấn.'**
+  /// **'Tài khoản này chưa được hỗ trợ trên ứng dụng di động. Vui lòng đăng xuất và đăng nhập bằng tài khoản Học viên hoặc sử dụng RikiPath Web.'**
   String get unsupportedRoleDescription;
 
   /// No description provided for @authErrorNetwork.
@@ -1583,7 +1601,7 @@ abstract class AppLocalizations {
   /// No description provided for @consultation.
   ///
   /// In vi, this message translates to:
-  /// **'Tư vấn 1-1'**
+  /// **'Học cùng Giáo viên'**
   String get consultation;
 
   /// No description provided for @settings.
@@ -2237,13 +2255,13 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingCustomMinutesHelper.
   ///
   /// In vi, this message translates to:
-  /// **'Từ 1 đến 1.440 phút mỗi ngày.'**
+  /// **'Từ 15 đến 480 phút mỗi ngày.'**
   String get onboardingCustomMinutesHelper;
 
   /// No description provided for @onboardingCustomMinutesError.
   ///
   /// In vi, this message translates to:
-  /// **'Vui lòng nhập từ 1 đến 1.440 phút.'**
+  /// **'Vui lòng nhập từ 15 đến 480 phút.'**
   String get onboardingCustomMinutesError;
 
   /// No description provided for @studyMinutesPerDay.
@@ -6845,7 +6863,7 @@ abstract class AppLocalizations {
   /// No description provided for @meetingNativeMentor.
   ///
   /// In vi, this message translates to:
-  /// **'Cố vấn'**
+  /// **'Giáo viên'**
   String get meetingNativeMentor;
 
   /// No description provided for @meetingNativeLearner.
@@ -7745,7 +7763,7 @@ abstract class AppLocalizations {
   /// No description provided for @profileMentorApplicationTitle.
   ///
   /// In vi, this message translates to:
-  /// **'Đăng ký trở thành Cố vấn'**
+  /// **'Đăng ký trở thành Giáo viên'**
   String get profileMentorApplicationTitle;
 
   /// No description provided for @profileMentorApplicationSubtitle.
@@ -8477,7 +8495,7 @@ abstract class AppLocalizations {
   /// No description provided for @mentorReviewsReplyLabel.
   ///
   /// In vi, this message translates to:
-  /// **'Phản hồi của Mentor'**
+  /// **'Phản hồi của Giáo viên'**
   String get mentorReviewsReplyLabel;
 
   /// No description provided for @mentorReviewsEditReplyAction.
@@ -8741,7 +8759,7 @@ abstract class AppLocalizations {
   /// No description provided for @mentorRoleBadge.
   ///
   /// In vi, this message translates to:
-  /// **'Cố vấn'**
+  /// **'Giáo viên'**
   String get mentorRoleBadge;
 
   /// No description provided for @mentorProfileSectionProfile.
@@ -9187,6 +9205,192 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Xem lịch hẹn mới, duyệt lịch, khiếu nại và tin nhắn từ học viên.'**
   String get mentorOpenNotificationCenterSubtitle;
+
+  /// No description provided for @placementIssueAttemptLimitReached.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã dùng hết 2 lượt đánh giá cho phạm vi đang chọn. Hãy xem lại kết quả hoặc đổi phạm vi đánh giá.'**
+  String get placementIssueAttemptLimitReached;
+
+  /// No description provided for @learnTabRoadmap.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lộ trình'**
+  String get learnTabRoadmap;
+
+  /// No description provided for @learnTabLibrary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thư viện'**
+  String get learnTabLibrary;
+
+  /// No description provided for @kanaKanjiDictionaryTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ điển Kana → Kanji'**
+  String get kanaKanjiDictionaryTooltip;
+
+  /// No description provided for @sharedBankTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngân hàng kiến thức'**
+  String get sharedBankTitle;
+
+  /// No description provided for @sharedBankSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn tài nguyên bạn muốn khám phá'**
+  String get sharedBankSubtitle;
+
+  /// No description provided for @sharedBankVocabularyDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khám phá và ghi nhớ từ mới.'**
+  String get sharedBankVocabularyDesc;
+
+  /// No description provided for @sharedBankKanjiDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khám phá chữ Hán và cách viết.'**
+  String get sharedBankKanjiDesc;
+
+  /// No description provided for @sharedBankGrammarDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nắm vững các cấu trúc tiếng Nhật.'**
+  String get sharedBankGrammarDesc;
+
+  /// No description provided for @srsAddToReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm vào SRS'**
+  String get srsAddToReview;
+
+  /// No description provided for @srsAddedToReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã có trong SRS'**
+  String get srsAddedToReview;
+
+  /// No description provided for @srsEnrollFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể thêm thẻ vào SRS.'**
+  String get srsEnrollFailed;
+
+  /// No description provided for @notebookV3WorkspaceTab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không gian V3'**
+  String get notebookV3WorkspaceTab;
+
+  /// No description provided for @notebookV3FavoritesTab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu thích'**
+  String get notebookV3FavoritesTab;
+
+  /// No description provided for @notebookV3SavedTab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu'**
+  String get notebookV3SavedTab;
+
+  /// No description provided for @notebookV3CollectionsTab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sổ từ'**
+  String get notebookV3CollectionsTab;
+
+  /// No description provided for @notebookV3QuickSave.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu nhanh'**
+  String get notebookV3QuickSave;
+
+  /// No description provided for @notebookV3SearchHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm thư mục, trang hoặc mục đã lưu'**
+  String get notebookV3SearchHint;
+
+  /// No description provided for @notebookV3NewFolder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thư mục mới'**
+  String get notebookV3NewFolder;
+
+  /// No description provided for @notebookV3NewFile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tệp mới'**
+  String get notebookV3NewFile;
+
+  /// No description provided for @notebookV3NewPage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trang mới'**
+  String get notebookV3NewPage;
+
+  /// No description provided for @srsV2OverviewTab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng quan'**
+  String get srsV2OverviewTab;
+
+  /// No description provided for @srsV2StudyTab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên học'**
+  String get srsV2StudyTab;
+
+  /// No description provided for @srsV2CardsTab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kho thẻ'**
+  String get srsV2CardsTab;
+
+  /// No description provided for @srsV2ModeFlip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lật thẻ'**
+  String get srsV2ModeFlip;
+
+  /// No description provided for @srsV2ModeTyping.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gõ đáp án'**
+  String get srsV2ModeTyping;
+
+  /// No description provided for @srsV2ModeMcq.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trắc nghiệm'**
+  String get srsV2ModeMcq;
+
+  /// No description provided for @srsV2ModeMixed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết hợp'**
+  String get srsV2ModeMixed;
+
+  /// No description provided for @practiceSetsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bộ bài luyện tập'**
+  String get practiceSetsTitle;
+
+  /// No description provided for @textScanTakePhoto.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chụp ảnh'**
+  String get textScanTakePhoto;
+
+  /// No description provided for @aiCreditRemaining.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lượt AI còn lại'**
+  String get aiCreditRemaining;
 }
 
 class _AppLocalizationsDelegate

@@ -8,9 +8,7 @@ import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
 import 'package:rikipath_mobile/features/auth/application/update_email_controller.dart';
-import 'package:rikipath_mobile/features/auth/domain/backend_user_role.dart';
 import 'package:rikipath_mobile/features/auth/domain/verify_email_arguments.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_controller.dart';
 import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
 import 'package:rikipath_mobile/features/profile/presentation/widgets/profile_detail_components.dart';
 
@@ -58,12 +56,9 @@ class _UpdateEmailScreenState extends ConsumerState<UpdateEmailScreen> {
     final state = ref.watch(updateEmailControllerProvider);
     final session = ref.watch(authSessionControllerProvider);
     final userId = session.currentUserId;
-    final currentEmail = session.currentRole == BackendUserRole.mentor
-        ? ref.watch(mentorProfileControllerProvider).value?.email
-        : ref.watch(userProfileControllerProvider).value?.profile.email;
-    final backFallback = session.currentRole == BackendUserRole.mentor
-        ? AppRoutes.mentorProfile
-        : AppRoutes.profileAccount;
+    final currentEmail =
+        ref.watch(userProfileControllerProvider).value?.profile.email;
+    const backFallback = AppRoutes.profileAccount;
     final hasUnsavedChanges = _hasDraft && !state.succeeded && !state.isLoading;
 
     return PopScope(
@@ -182,9 +177,7 @@ class _UpdateEmailScreenState extends ConsumerState<UpdateEmailScreen> {
                 label: l10n.enterVerificationCode,
                 trailingIcon: Icons.arrow_forward,
                 onPressed: () => context.push(
-                  session.currentRole == BackendUserRole.mentor
-                      ? AppRoutes.mentorVerifyEmail
-                      : AppRoutes.profileVerifyEmail,
+                  AppRoutes.profileVerifyEmail,
                   extra: VerifyEmailArguments(
                     userId: userId,
                     email: _emailController.text.trim(),

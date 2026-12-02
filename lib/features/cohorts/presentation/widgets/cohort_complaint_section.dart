@@ -12,7 +12,6 @@ import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.d
 import 'package:rikipath_mobile/features/cohorts/domain/cohort_operations.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/study_cohort.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_transfer_section.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_parity_components.dart';
 
 /// Learner complaint form + own complaint list for one course.
 ///
@@ -302,16 +301,16 @@ class _CohortComplaintSectionState
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        MentorStatusBadge(
+                        RikiStatusBadge(
                           label: c.categoryLabel,
                           color: AppColors.brandPrimary,
                         ),
-                        MentorStatusBadge(
+                        RikiStatusBadge(
                           label: c.statusLabel,
                           color: _statusColor(c.status),
                         ),
                         if (c.refundReviewRequested)
-                          const MentorStatusBadge(
+                          const RikiStatusBadge(
                             label: 'Đề nghị xét hoàn tiền',
                             color: AppColors.warning,
                           ),

@@ -4,7 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/core/network/api_client.dart';
 import 'package:rikipath_mobile/features/cohorts/data/cohort_json.dart';
+import 'package:rikipath_mobile/features/cohorts/data/cohort_workspace_v2_json.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/cohort_operations.dart';
+import 'package:rikipath_mobile/features/cohorts/domain/cohort_workspace_v2.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/study_cohort.dart';
 
 abstract interface class CohortRepository {
@@ -113,7 +115,8 @@ final cohortRepositoryProvider = Provider<CohortRepository>((ref) {
   return ApiCohortRepository(ref.watch(apiClientProvider));
 });
 
-class ApiCohortRepository implements CohortRepository {
+class ApiCohortRepository
+    implements CohortRepository, CohortWorkspaceV2Repository {
   const ApiCohortRepository(this._apiClient);
 
   final ApiClient _apiClient;
@@ -511,39 +514,17 @@ class ApiCohortRepository implements CohortRepository {
       '/api/homework',
       queryParameters: {'cohortId': cohortId},
     );
-    return _asList(res.data).map((j) {
-      final subMap = j['submission'] is Map ? _asMap(j['submission']) : null;
-      final gradeMap =
-          j['publishedGrade'] is Map ? _asMap(j['publishedGrade']) : null;
-      return CohortHomeworkAssignment(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        title: j['title']?.toString() ?? '',
-        instructions: j['instructions']?.toString(),
-        assignedAt: _optDate(j['assignedAt']),
-        dueAt: _optDate(j['dueAt']),
-        status: j['status']?.toString() ?? 'Assigned',
-        assignmentScope: j['assignmentScope']?.toString() ?? 'CohortCommon',
-        cohortId: (j['cohortId'] as num?)?.toInt(),
-        submission: subMap == null
-            ? null
-            : CohortHomeworkSubmission(
-                id: (subMap['id'] as num?)?.toInt() ?? 0,
-                textContent: subMap['textContent']?.toString(),
-                submittedAt: _parseDate(subMap['submittedAt']),
-                revisionCount: (subMap['revisionCount'] as num?)?.toInt() ?? 1,
-                lastRevisedAtUtc: _optDate(subMap['lastRevisedAtUtc']),
-                hasScan: subMap['hasScan'] as bool? ?? false,
-              ),
-        publishedGrade: gradeMap == null
-            ? null
-            : CohortHomeworkPublishedGrade(
-                passed: gradeMap['passed'] as bool?,
-                score: (gradeMap['score'] as num?)?.toDouble(),
-                feedback: gradeMap['feedback']?.toString() ?? '',
-                publishedAtUtc: _parseDate(gradeMap['publishedAtUtc']),
-              ),
-      );
-    }).toList();
+    return _asList(res.data)
+        .map(CohortWorkspaceV2Json.homeworkItem)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<CohortHomeworkAssignment>> fetchAllHomework() async {
+    final res = await _apiClient.get<Object?>('/api/homework');
+    return _asList(res.data)
+        .map(CohortWorkspaceV2Json.homeworkItem)
+        .toList(growable: false);
   }
 
   @override
@@ -687,6 +668,223 @@ class ApiCohortRepository implements CohortRepository {
   Future<void> withdrawCohortTransfer(int requestId) async {
     await _apiClient.post<Object?>(
       '/api/study-courses/transfer-requests/$requestId/withdraw',
+    );
+  }
+
+  @override
+  Future<void> submitHomeworkFiles({
+    required int assignmentId,
+    String? textContent,
+    required List<({Uint8List bytes, String fileName, String contentType})> files,
+    List<String> keepFileKeys = const <String>[],
+  }) async {
+    final form = FormData();
+    final trimmed = textContent?.trim() ?? '';
+    if (trimmed.isNotEmpty) {
+      form.fields.add(MapEntry<String, String>('textContent', trimmed));
+    }
+    for (final key in keepFileKeys) {
+      form.fields.add(MapEntry<String, String>('keepFileKeys', key));
+    }
+    for (final file in files) {
+      form.files.add(
+        MapEntry<String, MultipartFile>(
+          'files',
+          MultipartFile.fromBytes(
+            file.bytes,
+            filename: file.fileName,
+            contentType: DioMediaType.parse(file.contentType),
+          ),
+        ),
+      );
+    }
+    await _apiClient.post<Object?>(
+      '/api/homework/$assignmentId/submit-files',
+      data: form,
+      options: Options(contentType: Headers.multipartFormDataContentType),
+    );
+  }
+
+  @override
+  Future<void> submitHomeworkAudio({
+    required int assignmentId,
+    required Uint8List bytes,
+    required String fileName,
+    required String contentType,
+  }) async {
+    final form = FormData.fromMap(<String, Object?>{
+      'file': MultipartFile.fromBytes(
+        bytes,
+        filename: fileName,
+        contentType: DioMediaType.parse(contentType),
+      ),
+    });
+    await _apiClient.post<Object?>(
+      '/api/homework/$assignmentId/audio',
+      data: form,
+      options: Options(contentType: Headers.multipartFormDataContentType),
+    );
+  }
+
+  @override
+  Future<({Uint8List bytes, String contentType})> downloadHomeworkAudio(
+    int assignmentId,
+  ) => _downloadBinary('/api/homework/$assignmentId/audio');
+
+  @override
+  Future<({Uint8List bytes, String contentType})>
+  downloadHomeworkSubmissionFile({
+    required int assignmentId,
+    required String fileKey,
+  }) => _downloadBinary('/api/homework/$assignmentId/submission-files/$fileKey');
+
+  @override
+  Future<List<CohortLearningFeedbackItem>> fetchLearningFeedback(
+    int cohortId,
+  ) async {
+    final res = await _apiClient.get<Object?>(
+      '/api/study-courses/cohorts/$cohortId/learning-feedback',
+    );
+    return _asList(res.data)
+        .map(CohortWorkspaceV2Json.learningFeedback)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<CohortLearningFeedbackItem> submitLearningFeedback({
+    required int courseId,
+    required String topic,
+    required String message,
+    int? courseSessionId,
+    required String idempotencyKey,
+    Uint8List? evidenceBytes,
+    String? evidenceFileName,
+    String? evidenceContentType,
+  }) async {
+    final form = FormData.fromMap(<String, Object?>{
+      'Topic': topic,
+      'Message': message.trim(),
+      'IdempotencyKey': idempotencyKey,
+      if (courseSessionId != null && courseSessionId > 0)
+        'CourseSessionId': courseSessionId.toString(),
+      if (evidenceBytes != null &&
+          evidenceFileName != null &&
+          evidenceContentType != null)
+        'Evidence': MultipartFile.fromBytes(
+          evidenceBytes,
+          filename: evidenceFileName,
+          contentType: DioMediaType.parse(evidenceContentType),
+        ),
+    });
+    final res = await _apiClient.post<Object?>(
+      '/api/study-courses/$courseId/learning-feedback',
+      data: form,
+      options: Options(contentType: Headers.multipartFormDataContentType),
+    );
+    return CohortWorkspaceV2Json.learningFeedback(_asMap(res.data));
+  }
+
+  @override
+  Future<({Uint8List bytes, String contentType})>
+  downloadLearningFeedbackEvidence(int feedbackId) =>
+      _downloadBinary('/api/study-courses/learning-feedback/$feedbackId/evidence');
+
+  @override
+  Future<List<LearnerQuizCard>> fetchClassQuizzes({int? cohortId}) async {
+    final res = await _apiClient.get<Object?>(
+      '/api/class-quizzes',
+      queryParameters: <String, Object?>{'cohortId': ?cohortId},
+    );
+    return _asList(res.data)
+        .map(CohortWorkspaceV2Json.quizCard)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<CohortAssessmentAttemptSnapshot> startClassQuiz(
+    int assignmentId,
+  ) async {
+    final res = await _apiClient.post<Object?>(
+      '/api/class-quizzes/assignments/$assignmentId/start',
+    );
+    return CohortWorkspaceV2Json.attemptSnapshot(_asMap(res.data));
+  }
+
+  @override
+  Future<LearnerQuizResult> fetchClassQuizResult(int assignmentId) async {
+    final res = await _apiClient.get<Object?>(
+      '/api/class-quizzes/assignments/$assignmentId/result',
+    );
+    return CohortWorkspaceV2Json.quizResult(_asMap(res.data));
+  }
+
+  @override
+  Future<CohortCompetencyProfile> fetchCourseCompetency(
+    int enrollmentId,
+  ) async {
+    final res = await _apiClient.get<Object?>(
+      '/api/my-courses/$enrollmentId/competency',
+    );
+    return CohortWorkspaceV2Json.competency(_asMap(res.data));
+  }
+
+  @override
+  Future<CourseFinalAssessmentStatus> fetchFinalAssessmentStatus(
+    int enrollmentId,
+  ) async {
+    final res = await _apiClient.get<Object?>(
+      '/api/my-courses/$enrollmentId/final-assessment',
+    );
+    return CohortWorkspaceV2Json.finalAssessmentStatus(_asMap(res.data));
+  }
+
+  @override
+  Future<CohortAssessmentAttemptSnapshot> startFinalAssessment(
+    int enrollmentId,
+  ) async {
+    final res = await _apiClient.post<Object?>(
+      '/api/my-courses/$enrollmentId/final-assessment/start',
+    );
+    return CohortWorkspaceV2Json.attemptSnapshot(_asMap(res.data));
+  }
+
+  @override
+  Future<void> saveAssessmentAnswers(
+    int attemptId,
+    List<({int questionId, int selectedOptionId})> answers,
+  ) async {
+    await _apiClient.put<Object?>(
+      '/api/PlacementTest/attempts/$attemptId/answers',
+      data: <String, Object?>{
+        'answers': answers
+            .map(
+              (a) => <String, Object?>{
+                'questionId': a.questionId,
+                'selectedOptionId': a.selectedOptionId,
+              },
+            )
+            .toList(growable: false),
+      },
+    );
+  }
+
+  @override
+  Future<void> submitAssessmentAttempt(
+    int attemptId,
+    List<({int questionId, int selectedOptionId})> answers,
+  ) async {
+    await _apiClient.post<Object?>(
+      '/api/PlacementTest/attempts/$attemptId/submit',
+      data: <String, Object?>{
+        'answers': answers
+            .map(
+              (a) => <String, Object?>{
+                'questionId': a.questionId,
+                'selectedOptionId': a.selectedOptionId,
+              },
+            )
+            .toList(growable: false),
+      },
     );
   }
 }

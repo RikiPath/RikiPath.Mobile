@@ -72,20 +72,40 @@ void main() {
       expect(result.nextReviewDate.isUtc, isTrue);
     });
 
-    test('rejects a queue whose total does not match its items', () {
-      final dto = DailyReviewQueueDto(
-        totalDue: 2,
+    test('maps capped queues where totalDue exceeds returned items length', () {
+      final capped = DailyReviewQueueDto(
+        totalDue: 10,
         items: <DailyReviewCardDto>[_cardDto()],
       );
+      final mapped = DailyReviewMapper.queue(capped);
+      expect(mapped.totalDue, 10);
+      expect(mapped.items.length, 1);
 
-      expect(() => DailyReviewMapper.queue(dto), throwsFormatException);
+      final invalid = DailyReviewQueueDto(
+        totalDue: -1,
+        items: <DailyReviewCardDto>[_cardDto()],
+      );
+      expect(() => DailyReviewMapper.queue(invalid), throwsFormatException);
     });
 
-    test('rejects unknown content types and invalid schedule values', () {
-      expect(
-        () => DailyReviewMapper.card(_cardDto(contentType: 'Listening')),
-        throwsFormatException,
+    test('maps custom contentType safely and accepts 0-day same-day interval', () {
+      final customCard = DailyReviewMapper.card(_cardDto(contentType: 'Custom'));
+      final unknownCard = DailyReviewMapper.card(_cardDto(contentType: 'Listening'));
+      expect(customCard.contentType, DailyReviewContentType.custom);
+      expect(unknownCard.contentType, DailyReviewContentType.custom);
+
+      final sameDay = DailyReviewMapper.submit(
+        DailyReviewSubmitResultDto(
+          reviewCardId: 481,
+          qualitySubmitted: 1,
+          shouldRepeatInSession: true,
+          newEaseFactor: 2.36,
+          newIntervalDays: 0,
+          repetitions: 0,
+          nextReviewDate: DateTime.utc(2026, 10, 22),
+        ),
       );
+      expect(sameDay.newIntervalDays, 0);
       expect(
         () => DailyReviewMapper.submit(
           DailyReviewSubmitResultDto(

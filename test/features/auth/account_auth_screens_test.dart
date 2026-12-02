@@ -702,6 +702,17 @@ class _AccountAuthRepository implements AuthRepository {
   Future<void> requestPasswordReset(String email) {
     throw UnimplementedError();
   }
+
+  @override
+  Future<void> resetPassword(ResetPasswordRequestDto request) async {}
+
+  @override
+  Future<void> changeUnverifiedEmail(
+    ChangeUnverifiedEmailRequestDto request,
+  ) async {}
+
+  @override
+  Future<void> setPassword(SetPasswordRequestDto request) async {}
 }
 
 Future<void> _pumpScreen(

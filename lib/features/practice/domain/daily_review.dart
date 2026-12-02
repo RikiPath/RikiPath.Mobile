@@ -1,6 +1,6 @@
 import 'package:rikipath_mobile/features/practice/domain/review_quality.dart';
 
-enum DailyReviewContentType { vocabulary, kanji, grammar }
+enum DailyReviewContentType { vocabulary, kanji, grammar, custom }
 
 class DailyReviewCard {
   const DailyReviewCard({

@@ -10,8 +10,7 @@ import 'package:rikipath_mobile/features/calendar/domain/sakura_calendar_models.
 import 'package:rikipath_mobile/features/calendar/presentation/widgets/sakura_event_detail_sheet.dart';
 import 'package:rikipath_mobile/features/calendar/presentation/widgets/sakura_calendar_shell.dart';
 import 'package:rikipath_mobile/features/calendar/presentation/learner_calendar_screen.dart';
-import 'package:rikipath_mobile/features/calendar/presentation/mentor_calendar_screen.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_dashboard.dart';
+import 'package:rikipath_mobile/features/meeting/domain/meeting_models.dart';
 
 void main() {
   final targetDirs = [
@@ -243,14 +242,6 @@ void main() {
       tester,
       fileName: 'mobile_phase1_6_learner_calendar',
       child: const LearnerCalendarScreen(),
-    );
-  });
-
-  testWidgets('Capture 8: Mentor Calendar Screen', (tester) async {
-    await captureWidget(
-      tester,
-      fileName: 'mobile_phase1_6_mentor_calendar',
-      child: const MentorCalendarScreen(),
     );
   });
 

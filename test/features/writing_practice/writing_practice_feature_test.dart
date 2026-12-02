@@ -294,7 +294,7 @@ void main() {
     test('uses cached stroke data without a network dependency', () async {
       final store = TestJsonPreferenceStore(
         initialValues: const <String, String>{
-          'writing.stroke.v1.kanji.6728': _singleStrokeJson,
+          'writing.stroke.v2.kanji.6728': _singleStrokeJson,
         },
       );
       final repository = CachedNetworkWritingStrokeDataRepository(Dio(), store);

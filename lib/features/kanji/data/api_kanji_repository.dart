@@ -29,7 +29,12 @@ class ApiKanjiRepository implements KanjiRepository {
     try {
       final dto = KanjiPageDto.fromEnvelope(response.data);
       return KanjiPage(
-        items: dto.items.map(KanjiMapper.fromRemote).toList(growable: false),
+        items: dto.items
+            .map(
+              (item) =>
+                  KanjiMapper.fromRemote(item, apiBaseUrl: _apiClient.baseUrl),
+            )
+            .toList(growable: false),
         page: dto.page,
         pageSize: dto.pageSize,
         totalCount: dto.totalCount,
@@ -48,7 +53,10 @@ class ApiKanjiRepository implements KanjiRepository {
     final id = _remoteId(routeKey);
     final response = await _apiClient.get<Object?>(KanjiApiPaths.detail(id));
     try {
-      return KanjiMapper.fromRemote(readKanjiDetail(response.data));
+      return KanjiMapper.fromRemote(
+        readKanjiDetail(response.data),
+        apiBaseUrl: _apiClient.baseUrl,
+      );
     } on FormatException {
       throw const UnknownError(
         message: 'The kanji detail response did not match the contract.',

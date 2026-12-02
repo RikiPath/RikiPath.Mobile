@@ -2,6 +2,105 @@ import 'package:flutter/foundation.dart';
 import 'package:rikipath_mobile/features/profile/domain/user_profile.dart';
 
 @immutable
+class AdaptiveSkillProfileItem {
+  const AdaptiveSkillProfileItem({
+    required this.skillCode,
+    required this.skillLabel,
+    required this.proficiencyStatus,
+    this.proficiencyPercent,
+    this.confidence = 'low',
+    this.priority = 'needs_assessment',
+    this.evidenceCount = 0,
+    this.weightedQuestionCount = 0,
+    this.summary = '',
+  });
+
+  final String skillCode;
+  final String skillLabel;
+  final String proficiencyStatus;
+  final double? proficiencyPercent;
+  final String confidence;
+  final String priority;
+  final int evidenceCount;
+  final double weightedQuestionCount;
+  final String summary;
+
+  bool get isNotYetAssessed =>
+      proficiencyStatus.toUpperCase() == 'NOT_YET_ASSESSED' ||
+      proficiencyPercent == null;
+}
+
+@immutable
+class RoadmapCheckpoint {
+  const RoadmapCheckpoint({
+    required this.exerciseId,
+    required this.title,
+    this.description,
+    required this.scope,
+    required this.skillCode,
+    required this.questionCount,
+    this.passingScorePercent = 70,
+    required this.isUnlocked,
+    required this.isPassed,
+    this.bestScorePercent,
+    this.attemptCount = 0,
+    required this.status,
+    this.lockReason,
+  });
+
+  final int exerciseId;
+  final String title;
+  final String? description;
+  final String scope;
+  final String skillCode;
+  final int questionCount;
+  final double passingScorePercent;
+  final bool isUnlocked;
+  final bool isPassed;
+  final double? bestScorePercent;
+  final int attemptCount;
+  final String status;
+  final String? lockReason;
+}
+
+@immutable
+class StandardRoadmapStage {
+  const StandardRoadmapStage({
+    required this.stageId,
+    this.stageCode,
+    required this.title,
+    this.description,
+    this.learningObjectives,
+    required this.levelCode,
+    this.isBridgeStage = false,
+    required this.sortOrder,
+    required this.status,
+    required this.totalLessons,
+    required this.completedLessons,
+    this.estimatedMinutesTotal = 0,
+    required this.lessons,
+    this.groupQuiz,
+    this.stageAssessment,
+  });
+
+  final int stageId;
+  final String? stageCode;
+  final String title;
+  final String? description;
+  final String? learningObjectives;
+  final String levelCode;
+  final bool isBridgeStage;
+  final int sortOrder;
+  final String status;
+  final int totalLessons;
+  final int completedLessons;
+  final int estimatedMinutesTotal;
+  final List<StandardRoadmapLesson> lessons;
+  final RoadmapCheckpoint? groupQuiz;
+  final RoadmapCheckpoint? stageAssessment;
+}
+
+@immutable
 class StandardRoadmap {
   const StandardRoadmap({
     required this.currentStudyLevelId,
@@ -13,6 +112,18 @@ class StandardRoadmap {
     required this.completedLessons,
     required this.nextLessonId,
     required this.lessons,
+    this.hasPlacementEvidence = false,
+    this.placementDecision = 'NOT_TAKEN',
+    this.dailyStudyMinutes = 30,
+    this.srsDueTodayCount = 0,
+    this.daysSinceLastStudy = 0,
+    this.workloadAdvice,
+    this.adaptiveNotice,
+    this.nextRecommendationReason,
+    this.nextActionType,
+    this.nextCheckpointExerciseId,
+    this.skillProfile = const <AdaptiveSkillProfileItem>[],
+    this.stages = const <StandardRoadmapStage>[],
   });
 
   final int currentStudyLevelId;
@@ -24,6 +135,18 @@ class StandardRoadmap {
   final int completedLessons;
   final int? nextLessonId;
   final List<StandardRoadmapLesson> lessons;
+  final bool hasPlacementEvidence;
+  final String placementDecision;
+  final int dailyStudyMinutes;
+  final int srsDueTodayCount;
+  final int daysSinceLastStudy;
+  final String? workloadAdvice;
+  final String? adaptiveNotice;
+  final String? nextRecommendationReason;
+  final String? nextActionType;
+  final int? nextCheckpointExerciseId;
+  final List<AdaptiveSkillProfileItem> skillProfile;
+  final List<StandardRoadmapStage> stages;
 }
 
 @immutable
@@ -34,6 +157,21 @@ class StandardRoadmapLesson {
     required this.sortOrder,
     required this.progressPercent,
     required this.isCompleted,
+    this.isStudied = false,
+    this.skillCode,
+    this.languageSkillName,
+    this.levelCode,
+    this.hasPracticeExercise = false,
+    this.practicePassed = false,
+    this.isLocked = false,
+    this.estimatedMinutes = 15,
+    this.completionState = 'NotStarted',
+    this.isRecommendedNext = false,
+    this.isRemediation = false,
+    this.recommendationReason,
+    this.quickCheckExerciseId,
+    this.quickCheckQuestionCount = 0,
+    this.quickCheckPassingScorePercent,
   });
 
   final int lessonId;
@@ -41,4 +179,19 @@ class StandardRoadmapLesson {
   final int sortOrder;
   final int progressPercent;
   final bool isCompleted;
+  final bool isStudied;
+  final String? skillCode;
+  final String? languageSkillName;
+  final String? levelCode;
+  final bool hasPracticeExercise;
+  final bool practicePassed;
+  final bool isLocked;
+  final int estimatedMinutes;
+  final String completionState;
+  final bool isRecommendedNext;
+  final bool isRemediation;
+  final String? recommendationReason;
+  final int? quickCheckExerciseId;
+  final int quickCheckQuestionCount;
+  final double? quickCheckPassingScorePercent;
 }

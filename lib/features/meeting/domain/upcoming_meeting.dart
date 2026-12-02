@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_dashboard.dart';
+import 'package:rikipath_mobile/features/meeting/domain/meeting_models.dart';
 
 @immutable
 class UpcomingMeeting {

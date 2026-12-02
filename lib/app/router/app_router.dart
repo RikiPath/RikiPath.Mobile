@@ -1,10 +1,8 @@
 import 'package:rikipath_mobile/features/calendar/presentation/learner_calendar_screen.dart';
-import 'package:rikipath_mobile/features/calendar/presentation/mentor_calendar_screen.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/learner_cohort_detail_screen.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/learner_cohorts_screen.dart';
+import 'package:rikipath_mobile/features/cohorts/presentation/learner_homework_hub_screen.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/learner_my_courses_screen.dart';
-import 'package:rikipath_mobile/features/cohorts/presentation/mentor_cohort_detail_screen.dart';
-import 'package:rikipath_mobile/features/cohorts/presentation/mentor_cohorts_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +17,7 @@ import 'package:rikipath_mobile/features/auth/presentation/forgot_password_scree
 import 'package:rikipath_mobile/features/auth/presentation/login_screen.dart';
 import 'package:rikipath_mobile/features/auth/presentation/mobile_role_landing_screen.dart';
 import 'package:rikipath_mobile/features/auth/presentation/register_screen.dart';
+import 'package:rikipath_mobile/features/auth/presentation/reset_password_screen.dart';
 import 'package:rikipath_mobile/features/auth/presentation/splash_screen.dart';
 import 'package:rikipath_mobile/features/auth/presentation/update_email_screen.dart';
 import 'package:rikipath_mobile/features/auth/presentation/verify_email_screen.dart';
@@ -35,16 +34,11 @@ import 'package:rikipath_mobile/features/learning/presentation/learning_roadmap_
 import 'package:rikipath_mobile/features/learning/presentation/lesson_screen.dart';
 import 'package:rikipath_mobile/features/mock_test/presentation/practice_screen.dart';
 import 'package:rikipath_mobile/features/mock_test/presentation/mock_test_library_screen.dart';
+import 'package:rikipath_mobile/features/mock_test/presentation/practice_sets_screen.dart';
 import 'package:rikipath_mobile/features/meeting/presentation/meeting_join_screen.dart';
 import 'package:rikipath_mobile/features/meeting/presentation/meeting_landing_screen.dart';
 import 'package:rikipath_mobile/features/meeting/presentation/meeting_room_screen.dart';
 import 'package:rikipath_mobile/features/meeting/domain/meeting_room.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/mentor_attendance_kpi_screen.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/mentor_availability_screen.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/mentor_edit_profile_screen.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/mentor_profile_screen.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/mentor_home_screen.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_shell.dart';
 import 'package:rikipath_mobile/features/mentor/presentation/learner_mentor_discovery_screen.dart';
 import 'package:rikipath_mobile/features/mentor/presentation/learner_mentor_profile_screen.dart';
 import 'package:rikipath_mobile/features/practice/presentation/daily_review_screen.dart';
@@ -164,13 +158,17 @@ GoRouter createAppRouter({
       ),
       GoRoute(
         path: AppRoutes.register,
-        builder: (context, state) => RegisterScreen(
-          mentorRegistration: state.uri.queryParameters['intent'] == 'mentor',
-        ),
+        builder: (context, state) => const RegisterScreen(),
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,
         builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.resetPassword,
+        builder: (context, state) => ResetPasswordScreen(
+          initialToken: state.uri.queryParameters['token'],
+        ),
       ),
       GoRoute(
         path: AppRoutes.verifyEmail,
@@ -204,115 +202,6 @@ GoRouter createAppRouter({
           ),
         ],
       ),
-      StatefulShellRoute(
-        navigatorContainerBuilder: sakuraShellBranchContainerBuilder,
-        builder: (context, state, navigationShell) {
-          return MentorShell(navigationShell: navigationShell);
-        },
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.mentor,
-                builder: (context, state) => const MentorHomeScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.mentorCalendar,
-                builder: (context, state) => const MentorCalendarScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.mentorCohorts,
-                builder: (context, state) => const MentorCohortsScreen(),
-                routes: [
-                  GoRoute(
-                    path: AppRoutes.mentorCohortDetailSegment,
-                    parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => MentorCohortDetailScreen(
-                      cohortId:
-                          int.tryParse(state.pathParameters['cohortId'] ?? '') ??
-                          0,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.mentorAvailability,
-                builder: (context, state) => const MentorAvailabilityScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.mentorProfile,
-                builder: (context, state) => const MentorProfileScreen(),
-                routes: [
-                  GoRoute(
-                    path: AppRoutes.mentorProfileEditSegment,
-                    pageBuilder: (context, state) => _profileDetailPage(
-                      state: state,
-                      child: const MentorEditProfileScreen(),
-                    ),
-                  ),
-                  GoRoute(
-                    path: AppRoutes.mentorSettingsSegment,
-                    pageBuilder: (context, state) => _profileDetailPage(
-                      state: state,
-                      child: const AccountSettingsScreen.mentor(),
-                    ),
-                  ),
-                  GoRoute(
-                    path: AppRoutes.mentorNotificationsSegment,
-                    pageBuilder: (context, state) => _profileDetailPage(
-                      state: state,
-                      child: const NotificationSettingsScreen(forMentor: true),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
-      GoRoute(
-        path: AppRoutes.mentorAttendanceKpi,
-        builder: (context, state) => const MentorAttendanceKpiScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.mentorChangePassword,
-        pageBuilder: (context, state) => _profileDetailPage(
-          state: state,
-          child: const ChangePasswordScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.mentorChangeEmail,
-        pageBuilder: (context, state) => _profileDetailPage(
-          state: state,
-          child: const UpdateEmailScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.mentorVerifyEmail,
-        builder: (context, state) => _buildVerifyEmailScreen(state),
-      ),
-      GoRoute(
-        path: AppRoutes.mentorApplication,
-        builder: (context, state) =>
-            const MentorProfileScreen(applicationMode: true),
-      ),
       GoRoute(
         path: AppRoutes.learnerMentors,
         builder: (context, state) => LearnerMentorDiscoveryScreen(
@@ -330,6 +219,10 @@ GoRouter createAppRouter({
             ),
           ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.homework,
+        builder: (context, state) => const LearnerHomeworkHubScreen(),
       ),
       GoRoute(
         path: AppRoutes.learnerCohorts,
@@ -507,6 +400,10 @@ GoRouter createAppRouter({
                   GoRoute(
                     path: AppRoutes.mockTestLibrarySegment,
                     builder: (context, state) => const MockTestLibraryScreen(),
+                  ),
+                  GoRoute(
+                    path: AppRoutes.practiceSetsSegment,
+                    builder: (context, state) => const PracticeSetsScreen(),
                   ),
                   GoRoute(
                     path: AppRoutes.essayWritingSegment,
@@ -750,7 +647,8 @@ String? authRouteRedirect({
   final isEntryAuthRoute =
       matchedLocation == AppRoutes.login ||
       matchedLocation == AppRoutes.register ||
-      matchedLocation == AppRoutes.forgotPassword;
+      matchedLocation == AppRoutes.forgotPassword ||
+      matchedLocation == AppRoutes.resetPassword;
   final isPublicAuthRoute =
       isEntryAuthRoute || matchedLocation == AppRoutes.verifyEmail;
   final isPublicMeetingRoute =
@@ -778,29 +676,13 @@ String? _authenticatedRoleRedirect({
   required bool isAuthRoute,
   required bool isMeetingRoute,
 }) {
-  final isMentorRoute =
-      matchedLocation == AppRoutes.mentor ||
-      matchedLocation.startsWith('${AppRoutes.mentor}/');
-
   if (role == BackendUserRole.learner) {
     if (isSplash ||
         isAuthRoute ||
-        isMentorRoute ||
         matchedLocation == AppRoutes.unsupportedRole) {
       return AppRoutes.learnerStartup;
     }
     return null;
-  }
-
-  if (role == BackendUserRole.mentor) {
-    if (matchedLocation == AppRoutes.mentorApplication) {
-      return AppRoutes.mentorProfile;
-    }
-    return isMentorRoute ||
-            isMeetingRoute ||
-            matchedLocation == AppRoutes.notifications
-        ? null
-        : AppRoutes.mentor;
   }
 
   return matchedLocation == AppRoutes.unsupportedRole
@@ -832,7 +714,6 @@ String? resolvePaymentDeepLinkRoute(
         : AppRoutes.splash;
   }
 
-  if (role == BackendUserRole.mentor) return AppRoutes.mentor;
   if (role != BackendUserRole.learner) return AppRoutes.unsupportedRole;
 
   final purchaseId = int.tryParse(uri.queryParameters['purchaseId'] ?? '');

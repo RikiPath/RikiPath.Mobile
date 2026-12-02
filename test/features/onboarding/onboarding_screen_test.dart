@@ -333,7 +333,7 @@ void main() {
   );
 
   testWidgets(
-    'completing step 4 saves goal, records SKIPPED once, and triggers zero AI calls',
+    'completing step 4 saves goal without implicitly skipping placement, and explicit skip records SKIPPED once with zero AI calls',
     (tester) async {
       final harness = await _pumpOnboarding(tester);
       await _reachExamPlan(
@@ -343,7 +343,6 @@ void main() {
       );
 
       expect(harness.profileRepository.goalCalls, 0);
-      expect(harness.placementRepository.loadStatusCalls, 0);
       expect(harness.placementRepository.skipCalls, 0);
 
       await tester.tap(
@@ -351,20 +350,29 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Goal saved, placement NOT silently skipped until learner explicitly chooses
       expect(harness.profileRepository.goalCalls, 1);
-      expect(harness.placementRepository.loadStatusCalls, 1);
-      expect(harness.placementRepository.skipCalls, 1);
+      expect(harness.placementRepository.skipCalls, 0);
       expect(harness.learningPathRepository.totalCalls, 0);
       expect(
         harness.container.read(onboardingControllerProvider).currentStep,
         OnboardingStep.complete,
       );
       expect(
-        harness.container
-            .read(onboardingControllerProvider)
-            .placementDecisionRecorded,
-        isTrue,
+        find.byKey(const ValueKey<String>('onboarding_skip_placement_button')),
+        findsOneWidget,
       );
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('onboarding_skip_placement_button')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('onboarding_skip_placement_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(harness.placementRepository.skipCalls, 1);
+      expect(find.byType(LearningRoadmapScreen), findsOneWidget);
     },
   );
 
@@ -388,7 +396,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(harness.profileRepository.goalCalls, 1);
-    expect(harness.placementRepository.loadStatusCalls, 1);
     expect(harness.placementRepository.skipCalls, 0);
     expect(harness.learningPathRepository.totalCalls, 0);
     expect(
@@ -398,37 +405,15 @@ void main() {
   });
 
   testWidgets(
-    'partial save at step 4 keeps learner on exam plan and retries placement sync cleanly',
+    'goal completion exposes both placement start and explicit standard skip actions',
     (tester) async {
       final harness = await _pumpOnboarding(tester);
-      harness.placementRepository.skipFails = true;
 
       await _reachExamPlan(
         tester,
         level: JlptLevel.n4,
         studyTime: DailyStudyTime.thirty,
       );
-      await tester.tap(
-        find.byKey(const ValueKey<String>('onboarding_complete_button')),
-      );
-      await tester.pumpAndSettle();
-
-      final partialState = harness.container.read(onboardingControllerProvider);
-      expect(partialState.currentStep, OnboardingStep.examPlan);
-      expect(partialState.isSubmitting, isFalse);
-      expect(partialState.placementSkipFailed, isTrue);
-      expect(partialState.goalSavedPendingPlacementSync, isTrue);
-      expect(harness.profileRepository.goalCalls, 1);
-      expect(harness.placementRepository.skipCalls, 1);
-      expect(
-        find.byKey(
-          const ValueKey<String>('onboarding_placement_skip_error_banner'),
-        ),
-        findsOneWidget,
-      );
-
-      // Retrying without editing skips re-saving goal and finishes placement sync.
-      harness.placementRepository.skipFails = false;
       await tester.tap(
         find.byKey(const ValueKey<String>('onboarding_complete_button')),
       );
@@ -436,39 +421,31 @@ void main() {
 
       final finalState = harness.container.read(onboardingControllerProvider);
       expect(finalState.currentStep, OnboardingStep.complete);
-      expect(finalState.placementSkipFailed, isFalse);
-      expect(finalState.goalSavedPendingPlacementSync, isFalse);
       expect(harness.profileRepository.goalCalls, 1);
-      expect(harness.placementRepository.skipCalls, 2);
-      expect(harness.learningPathRepository.totalCalls, 0);
+      expect(harness.placementRepository.skipCalls, 0);
+      expect(
+        find.byKey(const ValueKey<String>('onboarding_start_button')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('onboarding_skip_placement_button')),
+        findsOneWidget,
+      );
     },
   );
 
   testWidgets(
-    'editing choice after partial save failure clears pending sync flag and saves updated goal',
+    're-editing study time before completing saves the updated goal cleanly',
     (tester) async {
       final harness = await _pumpOnboarding(tester);
-      harness.placementRepository.skipFails = true;
 
       await _reachExamPlan(
         tester,
         level: JlptLevel.n4,
         studyTime: DailyStudyTime.thirty,
       );
-      await tester.tap(
-        find.byKey(const ValueKey<String>('onboarding_complete_button')),
-      );
-      await tester.pumpAndSettle();
 
-      expect(
-        harness.container
-            .read(onboardingControllerProvider)
-            .goalSavedPendingPlacementSync,
-        isTrue,
-      );
-      expect(harness.profileRepository.goalCalls, 1);
-
-      // Go back to Step 3 and change study minutes to 60.
+      // Go back to Step 3 and change study minutes to 60 before saving.
       await tester.tap(
         find.byKey(const ValueKey<String>('onboarding_back_button')),
       );
@@ -478,28 +455,21 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey<String>('study_time_60')));
       await tester.pump();
-      expect(
-        harness.container
-            .read(onboardingControllerProvider)
-            .goalSavedPendingPlacementSync,
-        isFalse,
-      );
 
       await tester.tap(
         find.byKey(const ValueKey<String>('onboarding_study_continue_button')),
       );
       await tester.pumpAndSettle();
 
-      harness.placementRepository.skipFails = false;
       await tester.tap(
         find.byKey(const ValueKey<String>('onboarding_complete_button')),
       );
       await tester.pumpAndSettle();
 
-      expect(harness.profileRepository.goalCalls, 2);
+      expect(harness.profileRepository.goalCalls, 1);
       expect(harness.profileRepository.savedDailyMinutes, 60);
-      expect(harness.profileRepository.savedExpectedVersion, 1);
-      expect(harness.placementRepository.skipCalls, 2);
+      expect(harness.profileRepository.savedExpectedVersion, 0);
+      expect(harness.placementRepository.skipCalls, 0);
       expect(
         harness.container.read(onboardingControllerProvider).currentStep,
         OnboardingStep.complete,
@@ -593,13 +563,19 @@ void main() {
       harness.container.read(onboardingControllerProvider).canComplete,
       isTrue,
     );
-    await tester.enterText(field, '1441');
+    await tester.enterText(field, '14');
     await tester.pump();
     expect(
       harness.container.read(onboardingControllerProvider).canComplete,
       isFalse,
     );
-    expect(find.text('Vui lòng nhập từ 1 đến 1.440 phút.'), findsOneWidget);
+    await tester.enterText(field, '481');
+    await tester.pump();
+    expect(
+      harness.container.read(onboardingControllerProvider).canComplete,
+      isFalse,
+    );
+    expect(find.text('Vui lòng nhập từ 15 đến 480 phút.'), findsOneWidget);
   });
 
   testWidgets(
@@ -848,7 +824,7 @@ void main() {
     expect(state.selectedStudyTime, DailyStudyTime.fifteen);
   });
 
-  testWidgets('start action opens the persisted Standard Roadmap', (
+  testWidgets('explicit skip action opens the persisted Standard Roadmap', (
     tester,
   ) async {
     await _pumpOnboarding(tester);
@@ -859,10 +835,10 @@ void main() {
     );
 
     await tester.ensureVisible(
-      find.byKey(const ValueKey<String>('onboarding_start_button')),
+      find.byKey(const ValueKey<String>('onboarding_skip_placement_button')),
     );
     await tester.tap(
-      find.byKey(const ValueKey<String>('onboarding_start_button')),
+      find.byKey(const ValueKey<String>('onboarding_skip_placement_button')),
     );
     await tester.pumpAndSettle();
 
@@ -1737,7 +1713,7 @@ void main() {
       expect(find.text('Bước 2 / 4'), findsOneWidget);
       expect(progressFraction(), closeTo(0.50, 0.001));
 
-      // Step 3: invalid custom minutes (> 1440).
+      // Step 3: invalid custom minutes (> 480).
       await _pumpOnboarding(tester);
       await _reachStudyTime(tester, JlptLevel.n3);
       expect(progressFraction(), closeTo(0.75, 0.001));
@@ -1745,7 +1721,7 @@ void main() {
       await tester.ensureVisible(customCard);
       await tester.tap(customCard);
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first, '1441');
+      await tester.enterText(find.byType(TextField).first, '481');
       await tester.pump();
       await tester.tap(
         find.byKey(const ValueKey<String>('onboarding_study_continue_button')),

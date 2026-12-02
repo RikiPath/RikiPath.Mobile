@@ -11,3 +11,9 @@ abstract interface class LessonRepository {
 
   Future<LessonProgress> completeLesson({required String routeId});
 }
+
+abstract interface class LessonSrsSuggestionsRepository {
+  Future<List<LessonSrsSuggestion>> loadSrsSuggestions(int lessonId);
+
+  Future<void> enrollSrsSuggestion(LessonSrsSuggestion suggestion);
+}

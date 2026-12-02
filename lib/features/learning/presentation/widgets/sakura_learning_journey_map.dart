@@ -312,42 +312,42 @@ class SakuraJourneyMilestoneHeader extends StatelessWidget {
 
     // Determine cultural theme by level
     final (
-      icon,
+      iconData,
       themeTitle,
       themeSubtitle,
       themeBadgeBg,
       themeBadgeFg,
     ) = switch (normalizedLevel) {
       'N5' => (
-        '🌸',
+        Icons.local_florist_rounded,
         'Vườn hoa Sakura',
         'Khởi đầu lộ trình tiếng Nhật căn bản',
         SakuraJourneyColors.palePink,
         SakuraJourneyColors.primarySakuraDark,
       ),
       'N4' => (
-        '🏮',
+        Icons.villa_rounded,
         'Phố cổ Edo',
         'Tự tin giao tiếp và sinh hoạt thường ngày',
-        const Color(0xFFFFF3E0),
-        const Color(0xFFE65100),
+        AppColors.peachBackground,
+        AppColors.peach,
       ),
       'N3' => (
-        '⛩️',
+        Icons.temple_buddhist_rounded,
         'Đường đền linh thiêng',
         'Luyện đọc hiểu hội thoại trung cấp',
-        const Color(0xFFF3E5F5),
-        const Color(0xFF6A1B9A),
+        AppColors.lavenderBackground,
+        AppColors.lavender,
       ),
       'N2' => (
-        '🗻',
+        Icons.landscape_rounded,
         'Đỉnh núi Phú Sĩ',
         'Chinh phục tiếng Nhật nâng cao & công việc',
-        const Color(0xFFE1F5FE),
-        const Color(0xFF0277BD),
+        AppColors.skyBackground,
+        AppColors.sky,
       ),
       _ => (
-        '🌸',
+        Icons.local_florist_rounded,
         'Hành trình Sakura',
         'Lộ trình học chuẩn RikiPath',
         SakuraJourneyColors.palePink,
@@ -373,7 +373,7 @@ class SakuraJourneyMilestoneHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.input),
             ),
             child: Center(
-              child: Text(icon, style: const TextStyle(fontSize: 22)),
+              child: Icon(iconData, size: 22, color: themeBadgeFg),
             ),
           ),
           const SizedBox(width: AppSpacing.space3),

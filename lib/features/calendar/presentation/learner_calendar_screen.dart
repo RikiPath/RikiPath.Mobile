@@ -36,6 +36,8 @@ class _LearnerCalendarScreenState extends ConsumerState<LearnerCalendarScreen> {
   List<SakuraCalendarEvent>? _lastSuccessfulEvents;
   List<SakuraCalendarEvent>? _lastSrsEvents;
   List<SakuraCalendarEvent>? _lastLearningEvents;
+  List<SakuraCalendarEvent>? _lastHomeworkEvents;
+  List<SakuraCalendarEvent>? _lastExamEvents;
 
   String _loadError(Object error) {
     if (error is TimeoutException) {
@@ -52,15 +54,21 @@ class _LearnerCalendarScreenState extends ConsumerState<LearnerCalendarScreen> {
     final eventsAsync = ref.watch(learnerCalendarEventsProvider);
     final srsAsync = ref.watch(learnerCalendarSrsEventsProvider);
     final learningAsync = ref.watch(learnerCalendarLearningEventsProvider);
+    final homeworkAsync = ref.watch(learnerCalendarHomeworkEventsProvider);
+    final examAsync = ref.watch(learnerCalendarExamEventsProvider);
     final sessionExpired = [
       eventsAsync.error,
       srsAsync.error,
       learningAsync.error,
+      homeworkAsync.error,
+      examAsync.error,
     ].any((error) => error is UnauthorizedError);
     if (sessionExpired) {
       _lastSuccessfulEvents = null;
       _lastSrsEvents = null;
       _lastLearningEvents = null;
+      _lastHomeworkEvents = null;
+      _lastExamEvents = null;
     }
     if (!sessionExpired) {
       if (eventsAsync case AsyncData(value: final events)) {
@@ -72,12 +80,20 @@ class _LearnerCalendarScreenState extends ConsumerState<LearnerCalendarScreen> {
       if (learningAsync case AsyncData(value: final learning)) {
         _lastLearningEvents = learning;
       }
+      if (homeworkAsync case AsyncData(value: final hw)) {
+        _lastHomeworkEvents = hw;
+      }
+      if (examAsync case AsyncData(value: final exam)) {
+        _lastExamEvents = exam;
+      }
     }
 
     final combinedEvents = <SakuraCalendarEvent>[
       ...?_lastSuccessfulEvents,
       ...?_lastSrsEvents,
       ...?_lastLearningEvents,
+      ...?_lastHomeworkEvents,
+      ...?_lastExamEvents,
     ]..sort((a, b) => a.startTime.compareTo(b.startTime));
 
     final failedSources = <String>[
@@ -100,6 +116,8 @@ class _LearnerCalendarScreenState extends ConsumerState<LearnerCalendarScreen> {
       ref.invalidate(learnerCalendarEventsProvider);
       ref.invalidate(learnerCalendarSrsEventsProvider);
       ref.invalidate(learnerCalendarLearningEventsProvider);
+      ref.invalidate(learnerCalendarHomeworkEventsProvider);
+      ref.invalidate(learnerCalendarExamEventsProvider);
     }
 
     Widget calendar(List<SakuraCalendarEvent> events) => SakuraCalendarShell(
@@ -123,6 +141,16 @@ class _LearnerCalendarScreenState extends ConsumerState<LearnerCalendarScreen> {
           }
         } else if (event.type == SakuraCalendarEventType.learningPlan) {
           navigateContextAware(context, AppRoutes.learnRoadmap);
+        } else if (event.type == SakuraCalendarEventType.homeworkDeadline) {
+          await context.push(AppRoutes.homework);
+          if (mounted) {
+            ref.invalidate(learnerCalendarHomeworkEventsProvider);
+          }
+        } else if (event.type == SakuraCalendarEventType.examDate) {
+          await context.push(AppRoutes.profileJlptGoal);
+          if (mounted) {
+            ref.invalidate(learnerCalendarExamEventsProvider);
+          }
         } else {
           SakuraEventDetailSheet.show(context, event: event);
         }

@@ -9,7 +9,7 @@ import 'package:rikipath_mobile/features/calendar/presentation/widgets/sakura_ca
 import 'package:rikipath_mobile/features/calendar/presentation/widgets/sakura_event_detail_sheet.dart';
 import 'package:rikipath_mobile/features/calendar/presentation/widgets/sakura_month_view.dart';
 import 'package:rikipath_mobile/features/calendar/presentation/widgets/sakura_timeline_view.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_dashboard.dart';
+import 'package:rikipath_mobile/features/meeting/domain/meeting_models.dart';
 
 Widget buildResponsiveApp({
   required Widget child,

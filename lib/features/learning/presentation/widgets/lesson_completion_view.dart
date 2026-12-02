@@ -5,6 +5,7 @@ import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/learning/domain/lesson.dart';
 import 'package:rikipath_mobile/features/learning/presentation/widgets/lesson_shared_widgets.dart';
 import 'package:rikipath_mobile/features/learning/presentation/widgets/lesson_practice_section.dart';
+import 'package:rikipath_mobile/features/learning/presentation/widgets/lesson_srs_suggestions_card.dart';
 
 class LessonCompletionView extends StatelessWidget {
   const LessonCompletionView({
@@ -179,6 +180,8 @@ class LessonCompletionView extends StatelessWidget {
         if (lesson.remoteLessonId case final lessonId?) ...[
           const SizedBox(height: AppSpacing.space4),
           LessonPracticeSection(lessonId: lessonId),
+          const SizedBox(height: AppSpacing.space4),
+          LessonSrsSuggestionsCard(lessonId: lessonId),
         ],
         if (lesson.nextLesson != null) ...[
           const SizedBox(height: AppSpacing.space4),

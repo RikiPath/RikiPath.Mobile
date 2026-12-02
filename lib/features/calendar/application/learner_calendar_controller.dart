@@ -1,9 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/features/calendar/domain/sakura_calendar_models.dart';
 import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
+import 'package:rikipath_mobile/features/cohorts/domain/cohort_workspace_v2.dart';
 import 'package:rikipath_mobile/features/learning/application/learning_path_controller.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_dashboard.dart';
+import 'package:rikipath_mobile/features/meeting/domain/meeting_models.dart';
 import 'package:rikipath_mobile/features/practice/application/daily_review_controller.dart';
+import 'package:rikipath_mobile/features/practice/domain/srs_v2.dart';
+import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
+import 'package:rikipath_mobile/features/profile/domain/user_profile.dart';
 
 final learnerCalendarEventsProvider =
     FutureProvider.autoDispose<List<SakuraCalendarEvent>>((ref) async {
@@ -43,7 +47,7 @@ final learnerCalendarEventsProvider =
               status: status,
               statusLabel: statusText,
               participantName: course.mentorName,
-              participantRole: 'Cố vấn lớp nhóm',
+              participantRole: 'Giáo viên hướng dẫn',
               jlptLevel: course.level.isNotEmpty ? 'JLPT ${course.level}' : null,
               meetingLink: session.meetingUrl,
               roomId: session.roomId,
@@ -60,26 +64,124 @@ final learnerCalendarEventsProvider =
       return events;
     }, retry: (_, _) => null);
 
-/// Daily queue chỉ có nghĩa cho ngày hiện tại, không suy diễn lịch SRS tương lai.
+/// Aggregates today's SRS queue and (when SrsV2Repository is wired) upcoming forecast days.
 final learnerCalendarSrsEventsProvider =
     FutureProvider.autoDispose<List<SakuraCalendarEvent>>((ref) async {
-      final queue = await ref
-          .watch(dailyReviewRepositoryProvider)
+      final repo = ref.watch(dailyReviewRepositoryProvider);
+      final queue = await repo
           .loadDailyQueue()
           .timeout(const Duration(seconds: 10));
-      if (queue.totalDue <= 0) return const [];
       final now = DateTime.now();
-      return [
+      final events = <SakuraCalendarEvent>[];
+      if (queue.totalDue > 0) {
+        events.add(
+          SakuraCalendarEvent(
+            id: 'srs_${now.year}_${now.month}_${now.day}',
+            title: '${queue.totalDue} thẻ cần ôn',
+            startTime: DateTime(now.year, now.month, now.day),
+            endTime: DateTime(now.year, now.month, now.day + 1),
+            type: SakuraCalendarEventType.srsReview,
+            statusLabel: 'Đến hạn hôm nay',
+            isAllDay: true,
+            sourceProvider: 'dailyReviewRepositoryProvider',
+            navigationTarget: 'dailyReview',
+          ),
+        );
+      }
+
+      if (repo is SrsV2Repository) {
+        try {
+          final summary = await (repo as SrsV2Repository).loadSummary().timeout(
+            const Duration(seconds: 8),
+          );
+          final todayKey =
+              '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+          for (final f in summary.forecastNext7Days) {
+            if (f.dueCount <= 0 || f.date == todayKey) continue;
+            final parsed = DateTime.tryParse(f.date);
+            if (parsed == null) continue;
+            events.add(
+              SakuraCalendarEvent(
+                id: 'srs_forecast_${f.date}',
+                title: 'Dự kiến ${f.dueCount} thẻ SRS',
+                startTime: DateTime(parsed.year, parsed.month, parsed.day),
+                endTime: DateTime(parsed.year, parsed.month, parsed.day + 1),
+                type: SakuraCalendarEventType.srsReview,
+                statusLabel: 'Dự kiến đến hạn',
+                isAllDay: true,
+                sourceProvider: 'srsV2Summary',
+                navigationTarget: 'dailyReview',
+              ),
+            );
+          }
+        } catch (_) {}
+      }
+      return events;
+    }, retry: (_, _) => null);
+
+/// Aggregates homework deadlines across cohorts for the signed-in Learner.
+final learnerCalendarHomeworkEventsProvider =
+    FutureProvider.autoDispose<List<SakuraCalendarEvent>>((ref) async {
+      CohortWorkspaceV2Repository? v2Repo;
+      try {
+        v2Repo = ref.watch(cohortWorkspaceV2RepositoryProvider);
+      } catch (_) {
+        return const <SakuraCalendarEvent>[];
+      }
+      if (v2Repo == null) return const <SakuraCalendarEvent>[];
+
+      final list = await v2Repo.fetchAllHomework().timeout(
+        const Duration(seconds: 10),
+      );
+      final events = <SakuraCalendarEvent>[];
+      for (final hw in list) {
+        final due = hw.dueAt?.toLocal();
+        if (due == null) continue;
+        final start = due.subtract(const Duration(minutes: 30));
+        events.add(
+          SakuraCalendarEvent(
+            id: 'homework_due_${hw.id}',
+            title: 'Hạn BTVN: ${hw.title}',
+            subtitle: hw.cohortName,
+            startTime: start,
+            endTime: due,
+            type: SakuraCalendarEventType.homeworkDeadline,
+            statusLabel: hw.status == 'Graded'
+                ? 'Đã chấm'
+                : (hw.status == 'Submitted' ? 'Đã nộp' : 'Cần nộp'),
+            sourceProvider: 'cohortWorkspaceV2RepositoryProvider',
+            sourceEntityId: '${hw.cohortId ?? 0}:${hw.id}',
+            navigationTarget: 'homework',
+          ),
+        );
+      }
+      return events;
+    }, retry: (_, _) => null);
+
+/// Aggregates the Learner's target JLPT exam date from profile settings.
+final learnerCalendarExamEventsProvider =
+    FutureProvider.autoDispose<List<SakuraCalendarEvent>>((ref) async {
+      UserProfile? profile;
+      try {
+        profile = await ref.watch(userProfileRepositoryProvider).loadProfile();
+      } catch (_) {
+        return const <SakuraCalendarEvent>[];
+      }
+      final exam = profile.targetExamDate?.toLocal();
+      if (exam == null) return const <SakuraCalendarEvent>[];
+      final level = profile.targetJlptLevelName ?? 'JLPT';
+      return <SakuraCalendarEvent>[
         SakuraCalendarEvent(
-          id: 'srs_${now.year}_${now.month}_${now.day}',
-          title: '${queue.totalDue} thẻ cần ôn',
-          startTime: DateTime(now.year, now.month, now.day),
-          endTime: DateTime(now.year, now.month, now.day + 1),
-          type: SakuraCalendarEventType.srsReview,
-          statusLabel: 'Đến hạn hôm nay',
+          id: 'jlpt_exam_${exam.year}_${exam.month}_${exam.day}',
+          title: 'Kỳ thi mục tiêu $level',
+          startTime: DateTime(exam.year, exam.month, exam.day),
+          endTime: DateTime(exam.year, exam.month, exam.day + 1),
+          type: SakuraCalendarEventType.examDate,
+          statusLabel: 'Ngày thi JLPT',
+          jlptLevel: level,
           isAllDay: true,
-          sourceProvider: 'dailyReviewRepositoryProvider',
-          navigationTarget: 'dailyReview',
+          sourceProvider: 'userProfileRepositoryProvider',
+          navigationTarget: 'jlptGoal',
         ),
       ];
     }, retry: (_, _) => null);

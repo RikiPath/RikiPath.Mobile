@@ -5,17 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show ChangeNotifierProvider;
 import 'package:rikipath_mobile/core/config/app_config.dart';
 import 'package:rikipath_mobile/core/network/api_client.dart';
+import 'package:rikipath_mobile/core/network/json_read_helpers.dart';
 import 'package:rikipath_mobile/core/storage/token_storage.dart';
-import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
-import 'package:rikipath_mobile/features/auth/domain/backend_user_role.dart';
+import 'package:rikipath_mobile/features/meeting/application/meeting_link_launcher.dart';
+import 'package:rikipath_mobile/features/meeting/data/meeting_api_paths.dart';
 import 'package:rikipath_mobile/features/meeting/data/realtime/meeting_realtime_client.dart';
 import 'package:rikipath_mobile/features/meeting/data/realtime/signalr_meeting_realtime_client.dart';
 import 'package:rikipath_mobile/features/meeting/domain/meeting_room.dart';
 import 'package:rikipath_mobile/features/meeting/domain/participant_role.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_controller.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_meeting_link_launcher.dart';
-import 'package:rikipath_mobile/features/mentor/data/mentor_api_paths.dart';
-import 'package:rikipath_mobile/features/mentor/data/mentor_json_helpers.dart';
 import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
 
 typedef MeetingRoomTelemetry = ({
@@ -34,16 +31,16 @@ final meetingRoomTelemetryProvider = FutureProvider.autoDispose
       var attendanceCount = 0;
       await Future.wait([
         api
-            .get<Object?>(MentorApiPaths.roomPresence(roomId))
+            .get<Object?>(MeetingApiPaths.roomPresence(roomId))
             .then((res) {
-              final data = readMentorEnvelopeObject(res.data);
+              final data = readEnvelopeObject(res.data);
               isReady = readBoolOrFalse(data, 'isRoomReady');
               mentorOnline = readBoolOrFalse(data, 'isMentorOnline');
               onlineCount = readIntOrZero(data, 'onlineParticipantsCount');
             })
             .catchError((_) {}),
         api
-            .get<Object?>(MentorApiPaths.roomAttendance(roomId))
+            .get<Object?>(MeetingApiPaths.roomAttendance(roomId))
             .then((res) {
               final data = res.data;
               if (data is Map && data['result'] is List) {
@@ -85,27 +82,9 @@ final meetingControllerProvider = ChangeNotifierProvider.autoDispose
         room: room,
         client: ref.watch(meetingRealtimeClientFactoryProvider)(),
         tokenStorage: ref.watch(tokenStorageProvider),
-        browserLauncher: ref.watch(mentorMeetingLinkLauncherProvider),
+        browserLauncher: ref.watch(meetingLinkLauncherProvider),
         resolveDisplayName: (role) async {
           try {
-            final authRole =
-                ref.read(authSessionControllerProvider).currentRole;
-            if (authRole == BackendUserRole.mentor ||
-                role == MeetingParticipantRole.mentor) {
-              final loaded = ref
-                  .read(mentorProfileControllerProvider)
-                  .asData
-                  ?.value
-                  .fullName
-                  .trim();
-              if (loaded != null && loaded.isNotEmpty) return loaded;
-              final profile = await ref
-                  .read(mentorRepositoryProvider)
-                  .loadProfile();
-              final name = profile.fullName.trim();
-              if (name.isNotEmpty) return name;
-              return 'Mentor';
-            }
             final loaded = ref
                 .read(userProfileControllerProvider)
                 .asData
@@ -120,7 +99,7 @@ final meetingControllerProvider = ChangeNotifierProvider.autoDispose
             final name = profile.fullName.trim();
             if (name.isNotEmpty) return name;
           } catch (_) {}
-          return role == MeetingParticipantRole.mentor ? 'Mentor' : 'Learner';
+          return role == MeetingParticipantRole.mentor ? 'Giáo viên' : 'Học viên';
         },
       );
       unawaited(controller.start());
@@ -145,7 +124,7 @@ class MeetingController extends ChangeNotifier {
   final MeetingRoomReference room;
   final MeetingRealtimeClient _client;
   final TokenStorage tokenStorage;
-  final MentorMeetingLinkLauncher browserLauncher;
+  final MeetingLinkLauncher browserLauncher;
   final Future<String> Function(MeetingParticipantRole role)?
   resolveDisplayName;
   late final StreamSubscription<MeetingRealtimeSnapshot> _subscription;

@@ -86,6 +86,10 @@ abstract interface class TextScanImagePicker {
   Future<TextScanImage?> pickFromGallery();
 }
 
+abstract interface class CameraTextScanImagePicker {
+  Future<TextScanImage?> pickFromCamera();
+}
+
 abstract interface class TextScanRepository {
   Future<TextScanResult> scan(TextScanImage image);
 }

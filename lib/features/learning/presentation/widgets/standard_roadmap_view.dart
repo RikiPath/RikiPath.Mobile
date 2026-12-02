@@ -6,7 +6,9 @@ import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/learning/domain/recommended_learning_path.dart';
 import 'package:rikipath_mobile/features/learning/domain/standard_roadmap.dart';
+import 'package:rikipath_mobile/features/learning/presentation/widgets/adaptive_roadmap_sections.dart';
 import 'package:rikipath_mobile/features/learning/presentation/widgets/sakura_learning_journey_map.dart';
+import 'package:rikipath_mobile/features/profile/domain/user_profile.dart';
 
 class StandardRoadmapView extends StatelessWidget {
   const StandardRoadmapView({
@@ -24,6 +26,11 @@ class StandardRoadmapView extends StatelessWidget {
     this.onUpdateAiDay,
     this.updatingAiDay,
     this.aiDayError,
+    this.selectedMode,
+    this.isSwitchingMode = false,
+    this.onSwitchMode,
+    this.onOpenCheckpoint,
+    this.onShowAiHistory,
     super.key,
   });
 
@@ -41,6 +48,11 @@ class StandardRoadmapView extends StatelessWidget {
   final Future<void> Function(int day, {required bool complete})? onUpdateAiDay;
   final int? updatingAiDay;
   final String? aiDayError;
+  final LearningMode? selectedMode;
+  final bool isSwitchingMode;
+  final ValueChanged<LearningMode>? onSwitchMode;
+  final ValueChanged<RoadmapCheckpoint>? onOpenCheckpoint;
+  final VoidCallback? onShowAiHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -59,9 +71,26 @@ class StandardRoadmapView extends StatelessWidget {
           AppSpacing.space4,
           0,
           AppSpacing.space4,
-          AppSpacing.space4,
+          AppSpacing.space12,
         ),
         children: [
+          if (onSwitchMode != null) ...[
+            RoadmapModeSwitcherCard(
+              activeMode: selectedMode ?? roadmap.learningMode,
+              isBusy: isSwitchingMode,
+              onSelectMode: onSwitchMode!,
+              onShowAiHistory: onShowAiHistory,
+            ),
+            const SizedBox(height: AppSpacing.space2),
+          ],
+          if (showStandard &&
+              (roadmap.skillProfile.isNotEmpty ||
+                  roadmap.adaptiveNotice != null ||
+                  roadmap.workloadAdvice != null ||
+                  roadmap.srsDueTodayCount > 0)) ...[
+            AdaptiveInsightsSection(roadmap: roadmap),
+            const SizedBox(height: AppSpacing.space2),
+          ],
           // 1. Premium Summary Card
           if (showStandard)
             RikiCard(
@@ -232,6 +261,14 @@ class StandardRoadmapView extends StatelessWidget {
               nextLessonId: roadmap.nextLessonId,
               onOpenLesson: onOpenLesson,
             ),
+            if (roadmap.stages.isNotEmpty && onOpenCheckpoint != null) ...[
+              const SizedBox(height: AppSpacing.space3),
+              AdaptiveStagesSection(
+                stages: roadmap.stages,
+                onOpenLesson: onOpenLesson,
+                onOpenCheckpoint: onOpenCheckpoint!,
+              ),
+            ],
           ],
           if (showStandard) const SizedBox(height: AppSpacing.space3),
 

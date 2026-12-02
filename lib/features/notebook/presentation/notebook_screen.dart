@@ -13,8 +13,10 @@ import 'package:rikipath_mobile/features/analytics/domain/learner_analytics.dart
 import 'package:rikipath_mobile/core/widgets/sakura_scroll_scaffold.dart';
 import 'package:rikipath_mobile/features/home/presentation/widgets/home_header.dart';
 import 'package:rikipath_mobile/features/notebook/application/notebook_controller.dart';
+import 'package:rikipath_mobile/features/notebook/application/notebook_v3_controller.dart';
 import 'package:rikipath_mobile/features/notebook/domain/notebook.dart';
 import 'package:rikipath_mobile/features/notebook/presentation/widgets/notebook_state_views.dart';
+import 'package:rikipath_mobile/features/notebook/presentation/widgets/notebook_v3_workspace_view.dart';
 import 'package:rikipath_mobile/features/notebook/presentation/widgets/notebook_view.dart';
 import 'package:rikipath_mobile/features/notifications/application/notification_controller.dart';
 
@@ -45,16 +47,22 @@ class NotebookScreen extends ConsumerWidget {
       body: state.when(
         loading: NotebookLoadingView.new,
         error: (_, _) => NotebookErrorView(onRetry: controller.retry),
-        data: (data) => NotebookView(
-          state: data,
-          onDismissMutationError: controller.clearMutationError,
-          onCreateCollection: () =>
-              _createCollection(context, ref, controller),
-          onOpenCollection: (collection) {
-            unawaited(controller.selectCollection(collection));
-            context.push(AppRoutes.notebookCollection(collection.routeKey));
-          },
-        ),
+        data: (data) {
+          final collectionsBody = NotebookView(
+            state: data,
+            onDismissMutationError: controller.clearMutationError,
+            onCreateCollection: () =>
+                _createCollection(context, ref, controller),
+            onOpenCollection: (collection) {
+              unawaited(controller.selectCollection(collection));
+              context.push(AppRoutes.notebookCollection(collection.routeKey));
+            },
+          );
+          if (ref.watch(notebookV3RepositoryProvider) == null) {
+            return collectionsBody;
+          }
+          return NotebookV3WorkspaceView(collectionsBody: collectionsBody);
+        },
       ),
     );
   }

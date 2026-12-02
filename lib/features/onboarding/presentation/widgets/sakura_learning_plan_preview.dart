@@ -216,7 +216,7 @@ class _PlanHeroBanner extends StatelessWidget {
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.85,
-                          color: AppColors.sakura700,
+                          color: AppColors.brandStrong,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -545,7 +545,7 @@ class _PlanExamSummaryCard extends StatelessWidget {
                       style: AppTypography.metadata.copyWith(
                         fontSize: 12,
                         color: hasDate
-                            ? AppColors.sakura700
+                            ? AppColors.brandStrong
                             : AppColors.textSecondary,
                       ),
                     ),

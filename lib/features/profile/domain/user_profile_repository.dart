@@ -1,3 +1,4 @@
+import 'package:rikipath_mobile/features/profile/domain/learner_setup_state.dart';
 import 'package:rikipath_mobile/features/profile/domain/user_profile.dart';
 
 abstract interface class UserProfileRepository {
@@ -46,4 +47,10 @@ abstract interface class AtomicLearningGoalProfileRepository {
     required int? certifiedJlptLevelId,
     required int expectedVersion,
   });
+}
+
+abstract interface class LearnerSetupStateRepository {
+  Future<LearnerSetupState> loadSetupState();
+
+  Future<void> setRoadmapMode({required LearningMode mode});
 }

@@ -1,11 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/core/network/api_client.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
+import 'package:rikipath_mobile/features/home/application/learning_moments_controller.dart';
+import 'package:rikipath_mobile/features/home/application/sidebar_counters_controller.dart';
 import 'package:rikipath_mobile/features/subscriptions/data/subscription_repository.dart';
 import 'package:rikipath_mobile/features/subscriptions/domain/subscription_models.dart';
 
 final subscriptionRepositoryProvider = Provider<SubscriptionRepository>(
   (ref) => ApiSubscriptionRepository(ref.watch(apiClientProvider)),
+);
+
+final subscriptionV2RepositoryProvider = Provider<SubscriptionV2Repository?>(
+  (ref) {
+    final repo = ref.watch(subscriptionRepositoryProvider);
+    return repo is SubscriptionV2Repository
+        ? repo as SubscriptionV2Repository
+        : null;
+  },
 );
 
 final subscriptionPlansProvider =
@@ -43,6 +54,10 @@ class SubscriptionActions {
         .checkPurchaseStatus(purchaseId);
     if (status == 'Paid' || status == 'Failed') {
       _ref.invalidate(studyAccessProvider);
+      if (status == 'Paid') {
+        _ref.invalidate(pendingLearningMomentsProvider);
+        _ref.invalidate(sidebarCountersProvider);
+      }
     }
     return status;
   }

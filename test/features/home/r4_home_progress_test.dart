@@ -11,6 +11,7 @@ import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/jlpt_badge.dart';
 import 'package:rikipath_mobile/core/widgets/riki_buttons.dart';
+import 'package:rikipath_mobile/core/widgets/sakura_colorful_icon.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
 import 'package:rikipath_mobile/features/analytics/application/analytics_controller.dart';
 import 'package:rikipath_mobile/features/analytics/domain/analytics_repository.dart';
@@ -336,7 +337,11 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey<String>('home_analytics_streak')),
-          matching: find.text('🔥'),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is SakuraColorfulIcon &&
+                w.type == SakuraColorfulIconType.streak,
+          ),
         ),
         findsOneWidget,
       );
@@ -351,7 +356,11 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey<String>('home_analytics_completion')),
-          matching: find.text('🏆'),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is SakuraColorfulIcon &&
+                w.type == SakuraColorfulIconType.trophy,
+          ),
         ),
         findsOneWidget,
       );
@@ -359,7 +368,7 @@ void main() {
     });
 
     testWidgets(
-      '10b. Statistics emoji icons render without overflow on various widths & text scale',
+      '10b. Statistics vector icons render without overflow on various widths & text scale',
       (tester) async {
         for (final width in [360.0, 393.0, 412.0]) {
           final harness = await _pumpHome(
@@ -373,14 +382,22 @@ void main() {
           expect(
             find.descendant(
               of: find.byKey(const ValueKey<String>('home_analytics_streak')),
-              matching: find.text('🔥'),
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is SakuraColorfulIcon &&
+                    w.type == SakuraColorfulIconType.streak,
+              ),
             ),
             findsOneWidget,
           );
           expect(
             find.descendant(
               of: find.byKey(const ValueKey<String>('home_analytics_completion')),
-              matching: find.text('🏆'),
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is SakuraColorfulIcon &&
+                    w.type == SakuraColorfulIconType.trophy,
+              ),
             ),
             findsOneWidget,
           );

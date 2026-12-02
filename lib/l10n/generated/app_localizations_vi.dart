@@ -230,18 +230,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get register => 'Đăng ký';
 
   @override
-  String get registerAsMentor => 'Đăng ký làm Cố vấn';
+  String get registerAsMentor => 'Đăng ký làm Giáo viên';
 
   @override
   String get mentorRegistrationPromotion =>
       'Chia sẻ kiến thức, đồng hành cùng học viên JLPT';
 
   @override
-  String get mentorRegistrationTitle => 'Đăng ký trở thành Cố vấn';
+  String get mentorRegistrationTitle => 'Đăng ký trở thành Giáo viên';
 
   @override
   String get mentorRegistrationSubtitle =>
-      'Tạo tài khoản để hoàn thiện hồ sơ và tham gia xét duyệt Cố vấn tại RikiPath.';
+      'Tạo tài khoản để hoàn thiện hồ sơ và tham gia xét duyệt Giáo viên tại RikiPath.';
 
   @override
   String get mentorRegistrationEmail => 'Email liên hệ';
@@ -266,11 +266,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get mentorApplicationTitle => 'Hồ sơ ứng tuyển Cố vấn';
+  String get mentorApplicationTitle => 'Hồ sơ ứng tuyển Giáo viên';
 
   @override
   String get mentorApplicationIntro =>
-      'Hoàn thiện hồ sơ và tải chứng chỉ để Quản trị viên xét duyệt. Bạn chỉ có quyền Cố vấn sau khi được phê duyệt.';
+      'Hoàn thiện hồ sơ và tải chứng chỉ để Quản trị viên xét duyệt. Bạn chỉ có quyền Giáo viên sau khi được phê duyệt.';
 
   @override
   String get mentorApplicationPersonal => 'Thông tin cá nhân';
@@ -356,6 +356,17 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get termsSuffix => ' của RikiPath.';
+
+  @override
+  String get legalPolicyOk => 'Đã hiểu';
+
+  @override
+  String get legalPrivacyBody =>
+      'RikiPath bảo mật thông tin tài khoản, dữ liệu luyện tập JLPT và lịch học nhóm của bạn theo chính sách bảo mật nền tảng.';
+
+  @override
+  String get legalTermsBody =>
+      'Khi đăng ký tài khoản RikiPath, bạn đồng ý tuân thủ quy định học tập, ghi danh lớp nhóm và tiêu chuẩn cộng đồng của hệ thống.';
 
   @override
   String get registerFailedTitle => 'Không thể tạo tài khoản';
@@ -597,7 +608,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get authErrorUnsupportedRole =>
-      'Ứng dụng di động hiện chỉ hỗ trợ tài khoản học viên và cố vấn.';
+      'Ứng dụng di động hiện chỉ hỗ trợ tài khoản Học viên.';
 
   @override
   String get mentorLandingTitle => 'Không gian cố vấn';
@@ -737,7 +748,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get unsupportedRoleDescription =>
-      'Tài khoản này chưa được hỗ trợ trên ứng dụng di động. Vui lòng đăng xuất và dùng tài khoản học viên hoặc cố vấn.';
+      'Tài khoản này chưa được hỗ trợ trên ứng dụng di động. Vui lòng đăng xuất và đăng nhập bằng tài khoản Học viên hoặc sử dụng RikiPath Web.';
 
   @override
   String get authErrorNetwork =>
@@ -827,7 +838,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get progressAndHistory => 'Tiến độ & lịch sử học';
 
   @override
-  String get consultation => 'Tư vấn 1-1';
+  String get consultation => 'Học cùng Giáo viên';
 
   @override
   String get settings => 'Cài đặt';
@@ -1205,11 +1216,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onboardingCustomMinutesLabel => 'Số phút khác mỗi ngày';
 
   @override
-  String get onboardingCustomMinutesHelper => 'Từ 1 đến 1.440 phút mỗi ngày.';
+  String get onboardingCustomMinutesHelper => 'Từ 15 đến 480 phút mỗi ngày.';
 
   @override
   String get onboardingCustomMinutesError =>
-      'Vui lòng nhập từ 1 đến 1.440 phút.';
+      'Vui lòng nhập từ 15 đến 480 phút.';
 
   @override
   String studyMinutesPerDay(int minutes) {
@@ -3878,7 +3889,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get meetingNativeYou => 'Bạn';
 
   @override
-  String get meetingNativeMentor => 'Cố vấn';
+  String get meetingNativeMentor => 'Giáo viên';
 
   @override
   String get meetingNativeLearner => 'Học viên';
@@ -4406,7 +4417,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get profileLogoutSubtitle => 'Đăng xuất tài khoản khỏi thiết bị này.';
 
   @override
-  String get profileMentorApplicationTitle => 'Đăng ký trở thành Cố vấn';
+  String get profileMentorApplicationTitle => 'Đăng ký trở thành Giáo viên';
 
   @override
   String get profileMentorApplicationSubtitle =>
@@ -4805,7 +4816,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get mentorReviewsPositiveRate => 'Tỷ lệ tích cực';
 
   @override
-  String get mentorReviewsReplyLabel => 'Phản hồi của Mentor';
+  String get mentorReviewsReplyLabel => 'Phản hồi của Giáo viên';
 
   @override
   String get mentorReviewsEditReplyAction => 'Sửa phản hồi';
@@ -4950,7 +4961,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get discardChangesLeave => 'Rời đi';
 
   @override
-  String get mentorRoleBadge => 'Cố vấn';
+  String get mentorRoleBadge => 'Giáo viên';
 
   @override
   String get mentorProfileSectionProfile => 'Hồ sơ';
@@ -5208,4 +5219,98 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get mentorOpenNotificationCenterSubtitle =>
       'Xem lịch hẹn mới, duyệt lịch, khiếu nại và tin nhắn từ học viên.';
+
+  @override
+  String get placementIssueAttemptLimitReached =>
+      'Bạn đã dùng hết 2 lượt đánh giá cho phạm vi đang chọn. Hãy xem lại kết quả hoặc đổi phạm vi đánh giá.';
+
+  @override
+  String get learnTabRoadmap => 'Lộ trình';
+
+  @override
+  String get learnTabLibrary => 'Thư viện';
+
+  @override
+  String get kanaKanjiDictionaryTooltip => 'Từ điển Kana → Kanji';
+
+  @override
+  String get sharedBankTitle => 'Ngân hàng kiến thức';
+
+  @override
+  String get sharedBankSubtitle => 'Chọn tài nguyên bạn muốn khám phá';
+
+  @override
+  String get sharedBankVocabularyDesc => 'Khám phá và ghi nhớ từ mới.';
+
+  @override
+  String get sharedBankKanjiDesc => 'Khám phá chữ Hán và cách viết.';
+
+  @override
+  String get sharedBankGrammarDesc => 'Nắm vững các cấu trúc tiếng Nhật.';
+
+  @override
+  String get srsAddToReview => 'Thêm vào SRS';
+
+  @override
+  String get srsAddedToReview => 'Đã có trong SRS';
+
+  @override
+  String get srsEnrollFailed => 'Không thể thêm thẻ vào SRS.';
+
+  @override
+  String get notebookV3WorkspaceTab => 'Không gian V3';
+
+  @override
+  String get notebookV3FavoritesTab => 'Yêu thích';
+
+  @override
+  String get notebookV3SavedTab => 'Đã lưu';
+
+  @override
+  String get notebookV3CollectionsTab => 'Sổ từ';
+
+  @override
+  String get notebookV3QuickSave => 'Lưu nhanh';
+
+  @override
+  String get notebookV3SearchHint => 'Tìm thư mục, trang hoặc mục đã lưu';
+
+  @override
+  String get notebookV3NewFolder => 'Thư mục mới';
+
+  @override
+  String get notebookV3NewFile => 'Tệp mới';
+
+  @override
+  String get notebookV3NewPage => 'Trang mới';
+
+  @override
+  String get srsV2OverviewTab => 'Tổng quan';
+
+  @override
+  String get srsV2StudyTab => 'Phiên học';
+
+  @override
+  String get srsV2CardsTab => 'Kho thẻ';
+
+  @override
+  String get srsV2ModeFlip => 'Lật thẻ';
+
+  @override
+  String get srsV2ModeTyping => 'Gõ đáp án';
+
+  @override
+  String get srsV2ModeMcq => 'Trắc nghiệm';
+
+  @override
+  String get srsV2ModeMixed => 'Kết hợp';
+
+  @override
+  String get practiceSetsTitle => 'Bộ bài luyện tập';
+
+  @override
+  String get textScanTakePhoto => 'Chụp ảnh';
+
+  @override
+  String get aiCreditRemaining => 'Lượt AI còn lại';
 }

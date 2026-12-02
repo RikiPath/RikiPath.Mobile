@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
+import 'package:rikipath_mobile/features/meeting/domain/meeting_models.dart';
 import 'package:rikipath_mobile/features/meeting/domain/upcoming_meeting.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_dashboard.dart';
 
 class MeetingHomeSection extends StatelessWidget {
   const MeetingHomeSection({

@@ -35,9 +35,9 @@ void main() {
 
     expect(AppColors.brandPrimary, const Color(0xFFE05A7A));
     expect(AppColors.brandSecondary, const Color(0xFFF8BBD0));
-    expect(AppColors.success, const Color(0xFF079D47));
+    expect(AppColors.success, const Color(0xFF0D7A42));
     expect(AppColors.textPrimary, const Color(0xFF2D282A));
-    expect(AppColors.error, const Color(0xFFD32F2F));
+    expect(AppColors.error, const Color(0xFFC22A2A));
     expect(AppColors.error, isNot(AppColors.brandPrimary));
     expect(theme.colorScheme.primary, AppColors.brandPrimary);
     expect(theme.colorScheme.secondary, AppColors.brandSecondary);
@@ -53,7 +53,7 @@ void main() {
   });
 
   test('learner surfaces keep neutral hierarchy and Sakura accents', () {
-    expect(AppColors.background, const Color(0xFFF7F6F7));
+    expect(AppColors.background, const Color(0xFFFAF8F6));
     expect(AppColors.learnerBackground, AppColors.backgroundPrimary);
     expect(AppColors.learnerSurface, AppColors.surfacePrimary);
     expect(AppColors.learnerSurfaceLow, AppColors.backgroundSecondary);

@@ -599,6 +599,8 @@ void main() {
         const ValueKey<String>('ai_learning_path_generate_button'),
       );
       await tester.ensureVisible(regenerate);
+      await tester.drag(find.byType(ListView).first, const Offset(0, -160));
+      await tester.pumpAndSettle();
       await tester.tap(regenerate);
       await tester.pumpAndSettle();
       expect(pathRepository.previewCalls, 1);
@@ -618,6 +620,9 @@ void main() {
       expect(pathRepository.confirmCalls, 0);
       expect(find.text('Lộ trình đang học'), findsOneWidget);
 
+      await tester.ensureVisible(regenerate);
+      await tester.drag(find.byType(ListView).first, const Offset(0, -160));
+      await tester.pumpAndSettle();
       await tester.tap(regenerate);
       await tester.pumpAndSettle();
       await tester.tap(

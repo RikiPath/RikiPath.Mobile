@@ -24,6 +24,17 @@ final lessonRepositoryProvider = Provider<LessonRepository>(
   (ref) => ApiLessonRepository(ref.watch(apiClientProvider)),
 );
 
+final lessonSrsSuggestionsProvider = FutureProvider.autoDispose
+    .family<List<LessonSrsSuggestion>, int>((ref, lessonId) async {
+      final repo = ref.watch(lessonRepositoryProvider);
+      if (repo is! LessonSrsSuggestionsRepository) {
+        return const <LessonSrsSuggestion>[];
+      }
+      return (repo as LessonSrsSuggestionsRepository).loadSrsSuggestions(
+        lessonId,
+      );
+    });
+
 final lessonMediaDriverFactoryProvider = Provider<LessonMediaDriverFactory>(
   (ref) => VideoPlayerLessonMediaDriver.new,
 );

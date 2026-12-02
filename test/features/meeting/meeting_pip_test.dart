@@ -16,7 +16,7 @@ import 'package:rikipath_mobile/features/meeting/domain/meeting_room.dart';
 import 'package:rikipath_mobile/features/meeting/domain/participant.dart';
 import 'package:rikipath_mobile/features/meeting/domain/participant_role.dart';
 import 'package:rikipath_mobile/features/meeting/presentation/meeting_room_screen.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_meeting_link_launcher.dart';
+import 'package:rikipath_mobile/features/meeting/application/meeting_link_launcher.dart';
 import 'package:rikipath_mobile/l10n/generated/app_localizations.dart';
 
 void main() {

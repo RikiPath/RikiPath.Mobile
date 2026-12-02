@@ -34,7 +34,7 @@ class VocabularyLibraryScreen extends ConsumerWidget {
         actions: [
           IconButton(
             key: const ValueKey<String>('vocab_kana_dict_button'),
-            tooltip: 'Từ điển Kana → Kanji',
+            tooltip: context.l10n.kanaKanjiDictionaryTooltip,
             icon: const Icon(Icons.translate_rounded),
             onPressed: () => showJapaneseDictionarySheet(context, ref),
           ),

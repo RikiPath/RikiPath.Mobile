@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/cohort_operations.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_parity_components.dart';
 
 /// Learner-facing course summary: every Mentor who taught (including
 /// substitutes), attendance, homework, published Mentor feedback.
@@ -63,7 +62,7 @@ class CohortCompletionSummaryCard extends StatelessWidget {
                   style: AppTypography.cardTitle,
                 ),
               ),
-              MentorStatusBadge(
+              RikiStatusBadge(
                 label: s.isCompleted ? 'Đã hoàn thành' : 'Đang học',
                 color: s.isCompleted ? AppColors.success : AppColors.info,
               ),
@@ -121,7 +120,7 @@ class CohortCompletionSummaryCard extends StatelessWidget {
                     message: a.scheduledAt == null
                         ? attendanceLabel(a.status)
                         : '${DateFormat('dd/MM/yyyy HH:mm').format(a.scheduledAt!)} · ${attendanceLabel(a.status)}',
-                    child: MentorStatusBadge(
+                    child: RikiStatusBadge(
                       label: 'B${a.number}: ${attendanceLabel(a.status)}',
                       color: _attendanceColor(a.status),
                     ),

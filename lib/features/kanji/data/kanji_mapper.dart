@@ -1,9 +1,10 @@
+import 'package:rikipath_mobile/core/network/media_url_resolver.dart';
 import 'package:rikipath_mobile/core/widgets/jlpt_badge.dart';
 import 'package:rikipath_mobile/features/kanji/data/kanji_dtos.dart';
 import 'package:rikipath_mobile/features/kanji/domain/kanji.dart';
 
 abstract final class KanjiMapper {
-  static KanjiEntry fromRemote(KanjiCardDto dto) {
+  static KanjiEntry fromRemote(KanjiCardDto dto, {Uri? apiBaseUrl}) {
     return KanjiEntry(
       routeKey: 'remote-${dto.id}',
       remoteId: dto.id,
@@ -15,8 +16,8 @@ abstract final class KanjiMapper {
       onYomi: nonEmpty(dto.onYomi),
       kunYomi: nonEmpty(dto.kunYomi),
       sinoVietnamese: nonEmpty(dto.sinoVietnamese),
-      strokeOrderUrl: publicUri(dto.strokeOrderUrl),
-      audioUrl: publicUri(dto.audioUrl),
+      strokeOrderUrl: publicUri(dto.strokeOrderUrl, apiBaseUrl: apiBaseUrl),
+      audioUrl: publicUri(dto.audioUrl, apiBaseUrl: apiBaseUrl),
     );
   }
 
@@ -42,15 +43,7 @@ abstract final class KanjiMapper {
     return normalized == null || normalized.isEmpty ? null : normalized;
   }
 
-  static Uri? publicUri(String? value) {
-    final normalized = nonEmpty(value);
-    if (normalized == null) return null;
-    final uri = Uri.tryParse(normalized);
-    if (uri == null ||
-        !uri.hasAuthority ||
-        (uri.scheme != 'http' && uri.scheme != 'https')) {
-      return null;
-    }
-    return uri;
+  static Uri? publicUri(String? value, {Uri? apiBaseUrl}) {
+    return MediaUrlResolver.resolveUri(value, apiBaseUrl: apiBaseUrl);
   }
 }

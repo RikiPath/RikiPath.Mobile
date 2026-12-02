@@ -24,16 +24,28 @@ class TextScanController extends Notifier<TextScanState> {
   @override
   TextScanState build() => const TextScanState();
 
-  Future<void> pickImage() async {
+  Future<void> pickImage() {
+    return _pickWith(() => ref.read(textScanImagePickerProvider).pickFromGallery());
+  }
+
+  Future<void> pickFromCamera() {
+    final picker = ref.read(textScanImagePickerProvider);
+    if (picker is CameraTextScanImagePicker) {
+      return _pickWith(
+        () => (picker as CameraTextScanImagePicker).pickFromCamera(),
+      );
+    }
+    return pickImage();
+  }
+
+  Future<void> _pickWith(Future<TextScanImage?> Function() pick) async {
     if (state.isBusy) return;
     state = state.copyWith(
       status: TextScanStatus.selecting,
       clearInputError: true,
     );
     try {
-      final image = await ref
-          .read(textScanImagePickerProvider)
-          .pickFromGallery();
+      final image = await pick();
       if (!ref.mounted) return;
       if (image == null) {
         state = state.copyWith(

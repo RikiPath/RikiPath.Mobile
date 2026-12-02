@@ -6,14 +6,32 @@ import 'package:rikipath_mobile/features/placement_test/domain/placement_test.da
 import 'package:rikipath_mobile/features/placement_test/domain/placement_test_repository.dart';
 
 class ApiPlacementTestRepository
-    implements PlacementTestRepository, PlacementSkipRepository {
+    implements
+        PlacementTestRepository,
+        PlacementSkipRepository,
+        PlacementAnswersSaveRepository,
+        PlacementScopedRepository {
   const ApiPlacementTestRepository(this._client);
 
   final ApiClient _client;
 
   @override
-  Future<PlacementTestStatus> loadStatus() async {
-    final response = await _client.get<Object?>(PlacementTestApiPaths.status);
+  Future<PlacementTestStatus> loadStatus() => loadStatusScoped();
+
+  @override
+  Future<PlacementTestStatus> loadStatusScoped({
+    int? assessmentLevelId,
+    String? assessmentMode,
+  }) async {
+    final query = <String, Object?>{
+      'assessmentLevelId': ?assessmentLevelId,
+      if (assessmentMode != null && assessmentMode.isNotEmpty)
+        'assessmentMode': assessmentMode,
+    };
+    final response = await _client.get<Object?>(
+      PlacementTestApiPaths.status,
+      queryParameters: query.isEmpty ? null : query,
+    );
     return PlacementTestMapper.status(readPlacementTestStatus(response.data));
   }
 
@@ -33,9 +51,50 @@ class ApiPlacementTestRepository
   }
 
   @override
-  Future<PlacementTestAttempt> start() async {
-    final response = await _client.post<Object?>(PlacementTestApiPaths.start);
+  Future<PlacementTestAttempt> start() => startScoped();
+
+  @override
+  Future<PlacementTestAttempt> startScoped({
+    bool retakeTargetAssessment = false,
+    bool restartExisting = false,
+    int? assessmentLevelId,
+    String? assessmentMode,
+  }) async {
+    final body = <String, Object?>{
+      if (retakeTargetAssessment) 'retakeTargetAssessment': true,
+      if (restartExisting) 'restartExisting': true,
+      'assessmentLevelId': ?assessmentLevelId,
+      if (assessmentMode != null && assessmentMode.isNotEmpty)
+        'assessmentMode': assessmentMode,
+    };
+    final response = await _client.post<Object?>(
+      PlacementTestApiPaths.start,
+      data: body.isEmpty ? null : body,
+    );
     return PlacementTestMapper.attempt(readStartPlacementTest(response.data));
+  }
+
+  @override
+  Future<PlacementAnswersSaved> saveAnswers(
+    int attemptId,
+    List<PlacementTestAnswerSubmission> answers,
+  ) async {
+    final response = await _client.put<Object?>(
+      PlacementTestApiPaths.saveAnswers(attemptId),
+      data: <String, Object?>{
+        'answers': answers
+            .map(
+              (answer) => <String, Object?>{
+                'questionId': answer.questionId,
+                'selectedOptionId': answer.selectedOptionId,
+              },
+            )
+            .toList(growable: false),
+      },
+    );
+    return PlacementTestMapper.answersSaved(
+      readPlacementAnswersSaved(response.data),
+    );
   }
 
   @override

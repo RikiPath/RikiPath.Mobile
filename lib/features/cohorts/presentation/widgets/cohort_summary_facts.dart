@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
+import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/cohorts/data/cohort_repository.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/study_cohort.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_parity_components.dart';
 
 /// Lớp đang mở của một Mentor (dùng bộ lọc mentorId sẵn có của API Tìm lớp).
 final mentorPublishedCohortsProvider = FutureProvider.autoDispose
@@ -92,20 +92,20 @@ class CohortSummaryFacts extends StatelessWidget {
           spacing: 8,
           runSpacing: 6,
           children: [
-            MentorStatusBadge(
+            RikiStatusBadge(
               key: ValueKey('cohort_intensity_${c.id}'),
               label: cohortIntensityText(c),
               icon: Icons.speed_rounded,
               color: _intensityColor(c.intensity),
             ),
             if (c.isRecommendedIntensity)
-              MentorStatusBadge(
+              RikiStatusBadge(
                 key: ValueKey('cohort_recommended_${c.id}'),
                 label: 'Đề xuất',
                 icon: Icons.thumb_up_alt_outlined,
                 color: AppColors.warning,
               ),
-            MentorStatusBadge(
+            RikiStatusBadge(
               key: ValueKey('cohort_status_${c.id}'),
               label: switch (availability) {
                 CohortEnrollmentAvailability.available => 'Còn chỗ',

@@ -2,11 +2,15 @@ import 'package:rikipath_mobile/core/errors/api_error.dart';
 import 'package:rikipath_mobile/features/notebook/data/notebook_local_store.dart';
 import 'package:rikipath_mobile/features/notebook/domain/notebook.dart';
 import 'package:rikipath_mobile/features/notebook/domain/notebook_repository.dart';
+import 'package:rikipath_mobile/features/notebook/domain/notebook_v3.dart';
 
 typedef NotebookOwnerIdLoader = Future<int?> Function();
 
 class PersistentNotebookRepository
-    implements NotebookRepository, LessonNotebookRepository {
+    implements
+        NotebookRepository,
+        LessonNotebookRepository,
+        NotebookV3Repository {
   const PersistentNotebookRepository(
     this._remote,
     this._local,
@@ -16,6 +20,16 @@ class PersistentNotebookRepository
   final NotebookRemoteDataSource _remote;
   final NotebookLocalStore _local;
   final NotebookOwnerIdLoader _loadOwnerUserId;
+
+  bool get supportsNotebookV3 => _remote is NotebookV3Repository;
+
+  NotebookV3Repository get _remoteV3 {
+    final remote = _remote;
+    if (remote is! NotebookV3Repository) {
+      throw UnsupportedError('Remote data source does not support Notebook V3.');
+    }
+    return remote as NotebookV3Repository;
+  }
 
   @override
   Stream<Set<String>> watchSavedVocabularyKeys() async* {
@@ -256,5 +270,201 @@ class PersistentNotebookRepository
   String? _optionalText(String? value) {
     final normalized = value?.trim();
     return normalized == null || normalized.isEmpty ? null : normalized;
+  }
+
+  @override
+  Future<NotebookTree> loadTree() async {
+    await _ownerUserId();
+    return _remoteV3.loadTree();
+  }
+
+  @override
+  Future<NotebookFolderTree> createFolder(String name) async {
+    await _ownerUserId();
+    return _remoteV3.createFolder(name);
+  }
+
+  @override
+  Future<NotebookFolderTree> renameFolder(
+    int folderId,
+    String name, {
+    int? expectedRevision,
+  }) async {
+    await _ownerUserId();
+    return _remoteV3.renameFolder(
+      folderId,
+      name,
+      expectedRevision: expectedRevision,
+    );
+  }
+
+  @override
+  Future<void> deleteFolder(int folderId, {bool cascade = true}) async {
+    await _ownerUserId();
+    await _remoteV3.deleteFolder(folderId, cascade: cascade);
+  }
+
+  @override
+  Future<NotebookFileTree> createFile({
+    required int? folderId,
+    required String name,
+    String? description,
+  }) async {
+    await _ownerUserId();
+    return _remoteV3.createFile(
+      folderId: folderId,
+      name: name,
+      description: description,
+    );
+  }
+
+  @override
+  Future<NotebookFileTree> updateFile(
+    int fileId, {
+    String? name,
+    String? description,
+    int? folderId,
+    int? expectedRevision,
+  }) async {
+    await _ownerUserId();
+    return _remoteV3.updateFile(
+      fileId,
+      name: name,
+      description: description,
+      folderId: folderId,
+      expectedRevision: expectedRevision,
+    );
+  }
+
+  @override
+  Future<void> deleteFile(int fileId, {bool cascade = true}) async {
+    await _ownerUserId();
+    await _remoteV3.deleteFile(fileId, cascade: cascade);
+  }
+
+  @override
+  Future<NotebookPageDetail> loadPage(int pageId) async {
+    await _ownerUserId();
+    return _remoteV3.loadPage(pageId);
+  }
+
+  @override
+  Future<NotebookPageDetail> createPage({
+    required int fileId,
+    required String title,
+    String? contentJson,
+  }) async {
+    await _ownerUserId();
+    return _remoteV3.createPage(
+      fileId: fileId,
+      title: title,
+      contentJson: contentJson,
+    );
+  }
+
+  @override
+  Future<NotebookPageDetail> updatePage(
+    int pageId, {
+    String? title,
+    String? contentJson,
+    int? fileId,
+    bool? isFavorite,
+    int? expectedRevision,
+  }) async {
+    await _ownerUserId();
+    return _remoteV3.updatePage(
+      pageId,
+      title: title,
+      contentJson: contentJson,
+      fileId: fileId,
+      isFavorite: isFavorite,
+      expectedRevision: expectedRevision,
+    );
+  }
+
+  @override
+  Future<NotebookPageSummary> togglePageFavorite(
+    int pageId,
+    bool isFavorite,
+  ) async {
+    await _ownerUserId();
+    return _remoteV3.togglePageFavorite(pageId, isFavorite);
+  }
+
+  @override
+  Future<void> deletePage(int pageId) async {
+    await _ownerUserId();
+    await _remoteV3.deletePage(pageId);
+  }
+
+  @override
+  Future<List<NotebookPageSummary>> loadFavoritePages() async {
+    await _ownerUserId();
+    return _remoteV3.loadFavoritePages();
+  }
+
+  @override
+  Future<NotebookSavedItemsPage> loadSavedItems({
+    String? search,
+    String? kind,
+    int? pageId,
+    int? fileId,
+    int? folderId,
+    bool? favoriteOnly,
+    String sortBy = 'recent',
+    int page = 1,
+    int pageSize = 24,
+  }) async {
+    await _ownerUserId();
+    return _remoteV3.loadSavedItems(
+      search: search,
+      kind: kind,
+      pageId: pageId,
+      fileId: fileId,
+      folderId: folderId,
+      favoriteOnly: favoriteOnly,
+      sortBy: sortBy,
+      page: page,
+      pageSize: pageSize,
+    );
+  }
+
+  @override
+  Future<NotebookSearchResult> searchAll(
+    String query, {
+    int limit = 20,
+  }) async {
+    await _ownerUserId();
+    return _remoteV3.searchAll(query, limit: limit);
+  }
+
+  @override
+  Future<NotebookSavedItem> quickSave({
+    int? notebookPageId,
+    required String text,
+    String? reading,
+    String? meaning,
+    String? note,
+    String? itemKind,
+    String? exampleSentence,
+    bool enrollSrs = false,
+  }) async {
+    await _ownerUserId();
+    return _remoteV3.quickSave(
+      notebookPageId: notebookPageId,
+      text: text,
+      reading: reading,
+      meaning: meaning,
+      note: note,
+      itemKind: itemKind,
+      exampleSentence: exampleSentence,
+      enrollSrs: enrollSrs,
+    );
+  }
+
+  @override
+  Future<NotebookSavedItem> enrollEntryToSrs(int noteEntryId) async {
+    await _ownerUserId();
+    return _remoteV3.enrollEntryToSrs(noteEntryId);
   }
 }

@@ -3,30 +3,97 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
+import 'package:rikipath_mobile/core/localization/localization.dart';
+import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
+import 'package:rikipath_mobile/core/widgets/sakura_scroll_scaffold.dart';
 import 'package:rikipath_mobile/features/analytics/application/analytics_controller.dart';
 import 'package:rikipath_mobile/features/analytics/domain/learner_analytics.dart';
+import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
 import 'package:rikipath_mobile/features/home/application/home_controller.dart';
+import 'package:rikipath_mobile/features/home/application/learning_moments_controller.dart';
+import 'package:rikipath_mobile/features/home/application/sidebar_counters_controller.dart';
+import 'package:rikipath_mobile/features/home/domain/learning_moment.dart';
 import 'package:rikipath_mobile/features/home/presentation/widgets/home_dashboard_view.dart';
-import 'package:rikipath_mobile/core/widgets/sakura_scroll_scaffold.dart';
 import 'package:rikipath_mobile/features/home/presentation/widgets/home_header.dart';
 import 'package:rikipath_mobile/features/learning/application/learner_journey_controller.dart';
 import 'package:rikipath_mobile/features/learning/application/learning_controller.dart';
 import 'package:rikipath_mobile/features/learning/application/standard_roadmap_controller.dart';
-import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
+import 'package:rikipath_mobile/features/meeting/application/meeting_link_launcher.dart';
 import 'package:rikipath_mobile/features/meeting/application/upcoming_meeting_provider.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_meeting_link_launcher.dart';
 import 'package:rikipath_mobile/features/meeting/domain/meeting_native_rollout.dart';
 import 'package:rikipath_mobile/features/meeting/domain/meeting_room.dart';
 import 'package:rikipath_mobile/features/notifications/application/notification_controller.dart';
 import 'package:rikipath_mobile/features/practice/application/daily_review_controller.dart';
-import 'package:rikipath_mobile/core/localization/localization.dart';
-import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final Set<String> _dismissedMomentKeys = <String>{};
+
+  LearningMoment? _selectVisibleMoment(PendingLearningMoments? snapshot) {
+    final items = snapshot?.items ?? const <LearningMoment>[];
+    for (final moment in items) {
+      if (_dismissedMomentKeys.contains(moment.occurrenceKey)) continue;
+      if (describeLearningMoment(moment) != null) return moment;
+    }
+    return null;
+  }
+
+  Future<void> _claimAndNavigateMoment(LearningMoment moment) async {
+    setState(() => _dismissedMomentKeys.add(moment.occurrenceKey));
+    try {
+      await ref.read(learningMomentsRepositoryProvider).claim(moment.occurrenceKey);
+      ref.invalidate(pendingLearningMomentsProvider);
+      ref.invalidate(learnerAchievementsProvider);
+    } catch (_) {
+      // Never block user navigation if claim network call flakes.
+    }
+    if (!mounted) return;
+    final route = _resolveMomentRoute(moment);
+    if (route != null) {
+      context.push(route);
+    }
+  }
+
+  Future<void> _dismissMoment(LearningMoment moment) async {
+    setState(() => _dismissedMomentKeys.add(moment.occurrenceKey));
+    try {
+      await ref.read(learningMomentsRepositoryProvider).claim(moment.occurrenceKey);
+      ref.invalidate(pendingLearningMomentsProvider);
+    } catch (_) {
+      // Kept dismissed locally for this visit.
+    }
+  }
+
+  String? _resolveMomentRoute(LearningMoment moment) {
+    final href = (moment.ctaHref ?? '').trim().toLowerCase();
+    if (href.contains('placement')) return AppRoutes.placementTest;
+    if (href.contains('daily-srs') || href.contains('review')) {
+      return AppRoutes.dailyReview;
+    }
+    if (href.contains('mock-test')) return AppRoutes.practice;
+    if (href.contains('roadmap') || href.contains('learning-path')) {
+      return AppRoutes.learnRoadmap;
+    }
+    if (href.contains('goal') || href.contains('onboarding')) {
+      return AppRoutes.profileJlptGoal;
+    }
+    return switch (moment.type) {
+      'PLACEMENT_COMPLETED' => AppRoutes.learnRoadmap,
+      'LEARNING_PATH_CREATED' => AppRoutes.learnRoadmap,
+      'DAILY_SRS_COMPLETED' => AppRoutes.dailyReview,
+      'MOCK_TEST_COMPLETED' => AppRoutes.practice,
+      _ => AppRoutes.learn,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final dashboardState = ref.watch(homeControllerProvider);
     final journeyState = ref.watch(learnerJourneyControllerProvider);
     final learningState = ref.watch(learningControllerProvider);
@@ -37,6 +104,10 @@ class HomeScreen extends ConsumerWidget {
     final dailyReviewState = ref.watch(dailyReviewControllerProvider);
     final notificationState = ref.watch(notificationControllerProvider);
     final upcomingMeetingState = ref.watch(upcomingMeetingProvider);
+    final sidebarCounters = ref.watch(sidebarCountersProvider).value;
+    final pendingMoment = _selectVisibleMoment(
+      ref.watch(pendingLearningMomentsProvider).value,
+    );
     final analytics = analyticsState.value;
     final liveStreak = analytics?.isAvailable(AnalyticsSection.streak) == true
         ? analytics?.streakDays
@@ -62,6 +133,11 @@ class HomeScreen extends ConsumerWidget {
           roadmapState: roadmapState,
           dailyReviewState: dailyReviewState,
           upcomingMeetingState: upcomingMeetingState,
+          srsDueCount: sidebarCounters?.srsDueCount ?? 0,
+          homeworkPendingCount: sidebarCounters?.homeworkPendingCount ?? 0,
+          pendingMoment: pendingMoment,
+          onClaimMoment: _claimAndNavigateMoment,
+          onDismissMoment: _dismissMoment,
           onRefreshLive: () => _refreshLiveData(ref),
           onRetryHome: ref.read(homeControllerProvider.notifier).retry,
           onRetryLearning: ref.read(learningControllerProvider.notifier).retry,
@@ -127,7 +203,7 @@ Future<void> _openMeeting(WidgetRef ref, BuildContext context, Uri uri) async {
     await context.push(AppRoutes.meetingRoom(room.roomId), extra: room);
     return;
   }
-  final opened = await ref.read(mentorMeetingLinkLauncherProvider).open(uri);
+  final opened = await ref.read(meetingLinkLauncherProvider).open(uri);
   if (opened || !context.mounted) return;
   ref
       .read(rikiToastServiceProvider.notifier)
@@ -147,9 +223,13 @@ Future<void> _refreshLiveData(WidgetRef ref) async {
   }
 
   await Future.wait(<Future<void>>[
+    settle(ref.refresh(homeControllerProvider.future)),
+    settle(ref.refresh(learningControllerProvider.future)),
     settle(ref.refresh(learnerAnalyticsControllerProvider.future)),
     settle(ref.refresh(notificationControllerProvider.future)),
     settle(ref.refresh(learnerMyCoursesProvider.future)),
     settle(ref.refresh(dailyReviewControllerProvider.future)),
+    settle(ref.read(sidebarCountersProvider.notifier).refresh()),
+    settle(ref.refresh(pendingLearningMomentsProvider.future)),
   ]);
 }

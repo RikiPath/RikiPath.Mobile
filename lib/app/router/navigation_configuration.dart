@@ -20,7 +20,7 @@ abstract class RikiPathNavigationConfiguration {
   bool containsRoute(String location) => routes.contains(location);
 }
 
-/// Learner 5-tab navigation configuration (Trang chủ, Học tập, Luyện tập, Sổ từ, Cá nhân).
+/// Learner 5-tab navigation configuration (Trang chủ, Học tập, Luyện tập, Sổ tay, Cá nhân).
 class LearnerNavigationConfiguration extends RikiPathNavigationConfiguration {
   const LearnerNavigationConfiguration();
 
@@ -37,8 +37,10 @@ class LearnerNavigationConfiguration extends RikiPathNavigationConfiguration {
   ];
 
   static List<RikiNavigationDestination> buildDestinations(
-    AppLocalizations l10n,
-  ) => <RikiNavigationDestination>[
+    AppLocalizations l10n, {
+    int learnBadgeCount = 0,
+    int practiceBadgeCount = 0,
+  }) => <RikiNavigationDestination>[
     RikiNavigationDestination(
       label: l10n.navigationHome,
       icon: Icons.home_outlined,
@@ -48,11 +50,13 @@ class LearnerNavigationConfiguration extends RikiPathNavigationConfiguration {
       label: l10n.navigationLearn,
       icon: Icons.menu_book_outlined,
       selectedIcon: Icons.menu_book,
+      badgeCount: learnBadgeCount,
     ),
     RikiNavigationDestination(
       label: l10n.navigationPractice,
       icon: Icons.quiz_outlined,
       selectedIcon: Icons.quiz,
+      badgeCount: practiceBadgeCount,
     ),
     RikiNavigationDestination(
       label: l10n.navigationNotebook,
@@ -71,63 +75,6 @@ class LearnerNavigationConfiguration extends RikiPathNavigationConfiguration {
 
   @override
   Key? get bottomNavigationKey => const Key('learner_bottom_navigation_bar');
-
-  @override
-  List<RikiNavigationDestination> destinations(AppLocalizations l10n) =>
-      buildDestinations(l10n);
-}
-
-/// Mentor 5-tab navigation configuration (Trang chủ, Lịch dạy, Lớp nhóm, Lịch trống, Cá nhân).
-class MentorNavigationConfiguration extends RikiPathNavigationConfiguration {
-  const MentorNavigationConfiguration();
-
-  static const instance = MentorNavigationConfiguration();
-
-  static const int tabCount = 5;
-
-  static const List<String> tabRoutes = <String>[
-    AppRoutes.mentor,
-    AppRoutes.mentorCalendar,
-    AppRoutes.mentorCohorts,
-    AppRoutes.mentorAvailability,
-    AppRoutes.mentorProfile,
-  ];
-
-  static List<RikiNavigationDestination> buildDestinations(
-    AppLocalizations l10n,
-  ) => <RikiNavigationDestination>[
-    RikiNavigationDestination(
-      label: l10n.mentorNavHome,
-      icon: Icons.home_outlined,
-      selectedIcon: Icons.home,
-    ),
-    RikiNavigationDestination(
-      label: l10n.mentorNavCalendar,
-      icon: Icons.calendar_month_outlined,
-      selectedIcon: Icons.calendar_month,
-    ),
-    const RikiNavigationDestination(
-      label: 'Lớp nhóm',
-      icon: Icons.groups_outlined,
-      selectedIcon: Icons.groups,
-    ),
-    RikiNavigationDestination(
-      label: l10n.mentorNavAvailability,
-      icon: Icons.event_available_outlined,
-      selectedIcon: Icons.event_available,
-    ),
-    RikiNavigationDestination(
-      label: l10n.mentorNavProfile,
-      icon: Icons.person_outline,
-      selectedIcon: Icons.person,
-    ),
-  ];
-
-  @override
-  List<String> get routes => tabRoutes;
-
-  @override
-  Key? get bottomNavigationKey => const Key('mentor_bottom_navigation_bar');
 
   @override
   List<RikiNavigationDestination> destinations(AppLocalizations l10n) =>

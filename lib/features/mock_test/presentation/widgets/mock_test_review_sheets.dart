@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -7,6 +9,7 @@ import 'package:rikipath_mobile/features/mock_test/application/mock_test_control
 import 'package:rikipath_mobile/features/mock_test/application/mock_test_library_controller.dart';
 import 'package:rikipath_mobile/features/mock_test/domain/mock_test.dart';
 import 'package:rikipath_mobile/features/mock_test/domain/mock_test_display_title.dart';
+import 'package:rikipath_mobile/features/mock_test/domain/mock_test_v2.dart';
 
 Future<void> showMockTestHistorySheet(BuildContext context, WidgetRef ref) {
   return showModalBottomSheet<void>(
@@ -56,6 +59,81 @@ class _MockTestHistorySheetState extends ConsumerState<_MockTestHistorySheet> {
   bool _loadingDetail = false;
   String? _detailError;
 
+  String? _selectedKind;
+  int _currentPage = 1;
+  int _totalPages = 1;
+  bool _loadingV2Page = false;
+  bool _loadingMoreV2 = false;
+  Object? _v2Error;
+  List<MockTestHistoryRecord> _v2Items = const <MockTestHistoryRecord>[];
+
+  @override
+  void initState() {
+    super.initState();
+    final v2Repo = ref.read(mockTestV2RepositoryProvider);
+    if (v2Repo != null) {
+      _loadingV2Page = true;
+      unawaited(_fetchV2Page(v2Repo, page: 1, replace: true));
+    }
+  }
+
+  Future<void> _fetchV2Page(
+    MockTestV2Repository v2Repo, {
+    required int page,
+    required bool replace,
+  }) async {
+    if (replace) {
+      if (mounted) {
+        setState(() {
+          _loadingV2Page = true;
+          _v2Error = null;
+        });
+      }
+    } else {
+      if (mounted) {
+        setState(() {
+          _loadingMoreV2 = true;
+          _v2Error = null;
+        });
+      }
+    }
+    try {
+      final result = await v2Repo.loadPagedHistory(
+        kind: _selectedKind,
+        page: page,
+        pageSize: 10,
+      );
+      if (!mounted) return;
+      setState(() {
+        _v2Items = replace
+            ? result.items
+            : <MockTestHistoryRecord>[..._v2Items, ...result.items];
+        _currentPage = result.page;
+        _totalPages = result.totalPages;
+        _loadingV2Page = false;
+        _loadingMoreV2 = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _v2Error = error;
+        _loadingV2Page = false;
+        _loadingMoreV2 = false;
+      });
+    }
+  }
+
+  void _selectKind(String? kind) {
+    final v2Repo = ref.read(mockTestV2RepositoryProvider);
+    if (v2Repo == null) return;
+    setState(() {
+      _selectedKind = kind;
+      _currentPage = 1;
+      _totalPages = 1;
+    });
+    unawaited(_fetchV2Page(v2Repo, page: 1, replace: true));
+  }
+
   Future<void> _openAttemptDetail(MockTestHistoryRecord entry) async {
     setState(() {
       _loadingDetail = true;
@@ -80,10 +158,115 @@ class _MockTestHistorySheetState extends ConsumerState<_MockTestHistorySheet> {
     }
   }
 
+  Widget _buildHistoryCard(
+    MockTestHistoryRecord entry, {
+    required bool isJa,
+    required DateFormat df,
+  }) {
+    return RikiCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  mockTestDisplayTitle(entry.title, japanese: isJa),
+                  style: AppTypography.cardTitle,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.brandTint,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${entry.totalScore.round()}%',
+                  style: AppTypography.badgeText.copyWith(
+                    color: AppColors.brandPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'JLPT ${entry.jlptLevelName} • ${df.format(entry.submittedAt.toLocal())}',
+            style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              TextButton.icon(
+                onPressed: () => _openAttemptDetail(entry),
+                icon: const Icon(Icons.fact_check_outlined, size: 16),
+                label: const Text('Xem chi tiết'),
+              ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: () => showMockTestWrongQuestionsSheet(
+                  context,
+                  ref,
+                  practiceTestId: entry.mockTestId,
+                  title: entry.title,
+                ),
+                icon: const Icon(Icons.quiz_outlined, size: 16),
+                label: const Text('Ôn câu sai'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistoryListView(
+    List<MockTestHistoryRecord> items, {
+    required bool isJa,
+    bool hasMore = false,
+    bool loadingMore = false,
+    VoidCallback? onLoadMore,
+  }) {
+    if (items.isEmpty) {
+      return const RikiEmptyState(
+        icon: Icons.history_rounded,
+        title: 'Chưa có lượt thi hoàn thành',
+        message:
+            'Hoàn thành một đề thi thử để lưu điểm và xem lại câu sai tại đây.',
+      );
+    }
+    final df = DateFormat('dd/MM/yyyy HH:mm');
+    final showLoadMore = hasMore && onLoadMore != null;
+    return ListView.separated(
+      key: const ValueKey<String>('mock_history_entries_list'),
+      itemCount: items.length + (showLoadMore ? 1 : 0),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.space3),
+      itemBuilder: (context, index) {
+        if (showLoadMore && index == items.length) {
+          return Center(
+            child: RikiSecondaryButton(
+              key: const ValueKey<String>('mock_history_load_more_button'),
+              label: loadingMore
+                  ? (isJa ? '読み込み中...' : 'Đang tải...')
+                  : (isJa ? 'さらに読み込む' : 'Tải thêm'),
+              onPressed: loadingMore ? null : onLoadMore,
+            ),
+          );
+        }
+        return _buildHistoryCard(items[index], isJa: isJa, df: df);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isJa = Localizations.localeOf(context).languageCode == 'ja';
-    final historyAsync = ref.watch(mockTestLibraryHistoryProvider);
+    final v2Repo = ref.watch(mockTestV2RepositoryProvider);
+    final historyAsync = v2Repo == null
+        ? ref.watch(mockTestLibraryHistoryProvider)
+        : const AsyncValue<List<MockTestHistoryRecord>>.loading();
 
     return FractionallySizedBox(
       heightFactor: 0.88,
@@ -210,120 +393,85 @@ class _MockTestHistorySheetState extends ConsumerState<_MockTestHistorySheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (v2Repo != null) ...[
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: <(String?, String)>[
+                            (null, isJa ? 'すべて' : 'Tất cả'),
+                            ('MOCK_EXAM', isJa ? '模擬試験' : 'Thi thử JLPT'),
+                            ('PRACTICE_SET', isJa ? '練習セット' : 'Bộ luyện tập'),
+                          ]
+                              .map(
+                                (item) => Padding(
+                                  padding: const EdgeInsets.only(
+                                    right: AppSpacing.space2,
+                                  ),
+                                  child: ChoiceChip(
+                                    key: ValueKey<String>(
+                                      'mock_history_kind_${item.$1 ?? 'all'}',
+                                    ),
+                                    label: Text(item.$2),
+                                    selected: _selectedKind == item.$1,
+                                    onSelected: (_) => _selectKind(item.$1),
+                                  ),
+                                ),
+                              )
+                              .toList(growable: false),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space3),
+                    ],
                     if (_detailError != null) ...[
                       RikiErrorBanner(message: _detailError!),
                       const SizedBox(height: AppSpacing.space3),
                     ],
                     Expanded(
-                      child: historyAsync.when(
-                        loading: () =>
-                            const Center(child: CircularProgressIndicator()),
-                        error: (_, _) => RikiErrorState(
-                          title: 'Không tải được lịch sử thi thử',
-                          message: 'Kiểm tra kết nối và thử lại.',
-                          actionLabel: 'Thử lại',
-                          onAction: () =>
-                              ref.invalidate(mockTestLibraryHistoryProvider),
-                        ),
-                        data: (items) {
-                          if (items.isEmpty) {
-                            return const RikiEmptyState(
-                              icon: Icons.history_rounded,
-                              title: 'Chưa có lượt thi hoàn thành',
-                              message:
-                                  'Hoàn thành một đề thi thử để lưu điểm và xem lại câu sai tại đây.',
-                            );
-                          }
-                          final df = DateFormat('dd/MM/yyyy HH:mm');
-                          return ListView.separated(
-                            key: const ValueKey<String>(
-                              'mock_history_entries_list',
-                            ),
-                            itemCount: items.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: AppSpacing.space3),
-                            itemBuilder: (context, index) {
-                              final entry = items[index];
-                              return RikiCard(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            mockTestDisplayTitle(
-                                              entry.title,
-                                              japanese: isJa,
-                                            ),
-                                            style: AppTypography.cardTitle,
+                      child: v2Repo != null
+                          ? (_loadingV2Page
+                                ? const Center(
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : (_v2Error != null && _v2Items.isEmpty
+                                      ? RikiErrorState(
+                                          title: 'Không tải được lịch sử thi thử',
+                                          message:
+                                              'Kiểm tra kết nối và thử lại.',
+                                          actionLabel: 'Thử lại',
+                                          onAction: () => _fetchV2Page(
+                                            v2Repo,
+                                            page: 1,
+                                            replace: true,
                                           ),
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 3,
+                                        )
+                                      : _buildHistoryListView(
+                                          _v2Items,
+                                          isJa: isJa,
+                                          hasMore: _totalPages > _currentPage,
+                                          loadingMore: _loadingMoreV2,
+                                          onLoadMore: () => _fetchV2Page(
+                                            v2Repo,
+                                            page: _currentPage + 1,
+                                            replace: false,
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.brandTint,
-                                            borderRadius: BorderRadius.circular(
-                                              999,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            '${entry.totalScore.round()}%',
-                                            style: AppTypography.badgeText
-                                                .copyWith(
-                                                  color: AppColors.brandPrimary,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'JLPT ${entry.jlptLevelName} • ${df.format(entry.submittedAt.toLocal())}',
-                                      style: AppTypography.caption.copyWith(
-                                        color: AppColors.textMuted,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      children: [
-                                        TextButton.icon(
-                                          onPressed: () =>
-                                              _openAttemptDetail(entry),
-                                          icon: const Icon(
-                                            Icons.fact_check_outlined,
-                                            size: 16,
-                                          ),
-                                          label: const Text('Xem chi tiết'),
-                                        ),
-                                        const Spacer(),
-                                        TextButton.icon(
-                                          onPressed: () =>
-                                              showMockTestWrongQuestionsSheet(
-                                                context,
-                                                ref,
-                                                practiceTestId: entry.mockTestId,
-                                                title: entry.title,
-                                              ),
-                                          icon: const Icon(
-                                            Icons.quiz_outlined,
-                                            size: 16,
-                                          ),
-                                          label: const Text('Ôn câu sai'),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                                        )))
+                          : historyAsync.when(
+                              loading: () => const Center(
+                                child: CircularProgressIndicator(),
+                              ),
+                              error: (_, _) => RikiErrorState(
+                                title: 'Không tải được lịch sử thi thử',
+                                message: 'Kiểm tra kết nối và thử lại.',
+                                actionLabel: 'Thử lại',
+                                onAction: () => ref.invalidate(
+                                  mockTestLibraryHistoryProvider,
                                 ),
-                              );
-                            },
-                          );
-                        },
-                      ),
+                              ),
+                              data: (items) => _buildHistoryListView(
+                                items,
+                                isJa: isJa,
+                              ),
+                            ),
                     ),
                   ],
                 ),

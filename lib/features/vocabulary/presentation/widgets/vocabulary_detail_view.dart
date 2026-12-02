@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rikipath_mobile/core/widgets/srs_enroll_button.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
@@ -98,6 +99,23 @@ class VocabularyDetailView extends StatelessWidget {
         ],
         const SizedBox(height: AppSpacing.space4),
         _NotebookCard(state: state, isSaved: isSaved, onSave: onSave),
+        if (state.entry.remoteId != null && state.entry.remoteId! > 0) ...[
+          const SizedBox(height: AppSpacing.space3),
+          SrsEnrollButton(
+            buttonKey: const ValueKey<String>('vocabulary_srs_enroll_button'),
+            vocabularyId: state.entry.remoteId,
+            frontText: state.entry.word,
+            backText: state.entry.meaning,
+            reading: state.entry.reading,
+            meaning: state.entry.meaning,
+            exampleSentence: state.entry.exampleSentence,
+            jlptLevel: state.entry.level.label,
+            sourceType: 'vocabulary_bank',
+            sourceId: state.entry.remoteId,
+            sourceLabel: state.entry.word,
+            cardType: 'vocabulary',
+          ),
+        ],
       ],
     );
   }

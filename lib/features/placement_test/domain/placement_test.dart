@@ -3,6 +3,49 @@ import 'package:rikipath_mobile/features/mock_test/domain/mock_test_attempt_stat
 import 'package:rikipath_mobile/features/profile/domain/user_profile.dart';
 
 @immutable
+class PlacementAttemptAllowance {
+  const PlacementAttemptAllowance({
+    required this.limit,
+    required this.started,
+    required this.remaining,
+    this.pendingSubmissionAttemptId,
+  });
+
+  final int limit;
+  final int started;
+  final int remaining;
+  final int? pendingSubmissionAttemptId;
+}
+
+@immutable
+class PlacementScopeAttempt {
+  const PlacementScopeAttempt({
+    required this.attemptId,
+    required this.attemptNumber,
+    this.submittedAt,
+    this.scorePercent,
+  });
+
+  final int attemptId;
+  final int attemptNumber;
+  final DateTime? submittedAt;
+  final double? scorePercent;
+}
+
+@immutable
+class PlacementAnswersSaved {
+  const PlacementAnswersSaved({
+    required this.attemptId,
+    required this.savedAt,
+    required this.savedQuestionCount,
+  });
+
+  final int attemptId;
+  final DateTime savedAt;
+  final int savedQuestionCount;
+}
+
+@immutable
 class PlacementTestStatus {
   const PlacementTestStatus({
     required this.hasCompletedPlacementTest,
@@ -23,6 +66,21 @@ class PlacementTestStatus {
     this.targetExamDate,
     this.isReadyForLearningPath = false,
     this.placementDecision = PlacementDecision.notTaken,
+    this.attemptAllowance,
+    this.quotaInitialized = false,
+    this.completedAttempts = const <PlacementScopeAttempt>[],
+    this.canStartNewAttempt = true,
+    this.cannotStartReason,
+    this.assessmentMode = 'TARGETED',
+    this.isGoalConfirmed = false,
+    this.latestAssessmentLevelId,
+    this.latestAssessmentLevelName,
+    this.latestAssessmentIsComprehensive = false,
+    this.placementCompatibilityStatus = 'NONE',
+    this.placementCompatibilityReason,
+    this.availableAssessmentLevelIds = const <int>[],
+    this.plannedAssessmentLevelCodes = const <String>[],
+    this.plannedSkillCodes = const <String>[],
   });
 
   final String attemptType;
@@ -44,6 +102,21 @@ class PlacementTestStatus {
   final DateTime? targetExamDate;
   final bool isReadyForLearningPath;
   final PlacementDecision placementDecision;
+  final PlacementAttemptAllowance? attemptAllowance;
+  final bool quotaInitialized;
+  final List<PlacementScopeAttempt> completedAttempts;
+  final bool canStartNewAttempt;
+  final String? cannotStartReason;
+  final String assessmentMode;
+  final bool isGoalConfirmed;
+  final int? latestAssessmentLevelId;
+  final String? latestAssessmentLevelName;
+  final bool latestAssessmentIsComprehensive;
+  final String placementCompatibilityStatus;
+  final String? placementCompatibilityReason;
+  final List<int> availableAssessmentLevelIds;
+  final List<String> plannedAssessmentLevelCodes;
+  final List<String> plannedSkillCodes;
 
   PlacementTestStatus copyWith({
     bool? hasActiveAttempt,
@@ -63,6 +136,21 @@ class PlacementTestStatus {
     DateTime? targetExamDate,
     bool? isReadyForLearningPath,
     PlacementDecision? placementDecision,
+    PlacementAttemptAllowance? attemptAllowance,
+    bool? quotaInitialized,
+    List<PlacementScopeAttempt>? completedAttempts,
+    bool? canStartNewAttempt,
+    String? cannotStartReason,
+    String? assessmentMode,
+    bool? isGoalConfirmed,
+    int? latestAssessmentLevelId,
+    String? latestAssessmentLevelName,
+    bool? latestAssessmentIsComprehensive,
+    String? placementCompatibilityStatus,
+    String? placementCompatibilityReason,
+    List<int>? availableAssessmentLevelIds,
+    List<String>? plannedAssessmentLevelCodes,
+    List<String>? plannedSkillCodes,
     bool clearActiveAttempt = false,
   }) {
     return PlacementTestStatus(
@@ -94,6 +182,29 @@ class PlacementTestStatus {
       isReadyForLearningPath:
           isReadyForLearningPath ?? this.isReadyForLearningPath,
       placementDecision: placementDecision ?? this.placementDecision,
+      attemptAllowance: attemptAllowance ?? this.attemptAllowance,
+      quotaInitialized: quotaInitialized ?? this.quotaInitialized,
+      completedAttempts: completedAttempts ?? this.completedAttempts,
+      canStartNewAttempt: canStartNewAttempt ?? this.canStartNewAttempt,
+      cannotStartReason: cannotStartReason ?? this.cannotStartReason,
+      assessmentMode: assessmentMode ?? this.assessmentMode,
+      isGoalConfirmed: isGoalConfirmed ?? this.isGoalConfirmed,
+      latestAssessmentLevelId:
+          latestAssessmentLevelId ?? this.latestAssessmentLevelId,
+      latestAssessmentLevelName:
+          latestAssessmentLevelName ?? this.latestAssessmentLevelName,
+      latestAssessmentIsComprehensive:
+          latestAssessmentIsComprehensive ??
+          this.latestAssessmentIsComprehensive,
+      placementCompatibilityStatus:
+          placementCompatibilityStatus ?? this.placementCompatibilityStatus,
+      placementCompatibilityReason:
+          placementCompatibilityReason ?? this.placementCompatibilityReason,
+      availableAssessmentLevelIds:
+          availableAssessmentLevelIds ?? this.availableAssessmentLevelIds,
+      plannedAssessmentLevelCodes:
+          plannedAssessmentLevelCodes ?? this.plannedAssessmentLevelCodes,
+      plannedSkillCodes: plannedSkillCodes ?? this.plannedSkillCodes,
     );
   }
 }
@@ -125,6 +236,8 @@ class PlacementTestQuestion {
     required this.content,
     this.audioUrl,
     this.imageUrl,
+    this.selectedOptionId,
+    this.questionType = 'SingleChoice',
     required this.options,
   });
 
@@ -139,6 +252,8 @@ class PlacementTestQuestion {
   final String content;
   final String? audioUrl;
   final String? imageUrl;
+  final int? selectedOptionId;
+  final String questionType;
   final List<PlacementTestOption> options;
 }
 
@@ -255,6 +370,58 @@ class PlacementSectionResult {
 }
 
 @immutable
+class PlacementSkillLevelBreakdown {
+  const PlacementSkillLevelBreakdown({
+    required this.levelCode,
+    required this.correctCount,
+    required this.totalCount,
+    this.scorePercent,
+    this.meetsPlanningThreshold = false,
+  });
+
+  final String levelCode;
+  final int correctCount;
+  final int totalCount;
+  final double? scorePercent;
+  final bool meetsPlanningThreshold;
+}
+
+@immutable
+class PlacementSkillAssessment {
+  const PlacementSkillAssessment({
+    required this.skillCode,
+    required this.skillName,
+    required this.correctCount,
+    required this.totalCount,
+    this.scorePercent,
+    this.estimatedLevelCode,
+    this.recommendedStudyLevelCode,
+    this.targetLevelCode,
+    this.priority = 'medium',
+    this.comment = '',
+    this.recommendation = '',
+    this.hasSufficientEvidence = true,
+    this.hasData = true,
+    this.levelBreakdowns = const <PlacementSkillLevelBreakdown>[],
+  });
+
+  final String skillCode;
+  final String skillName;
+  final int correctCount;
+  final int totalCount;
+  final double? scorePercent;
+  final String? estimatedLevelCode;
+  final String? recommendedStudyLevelCode;
+  final String? targetLevelCode;
+  final String priority;
+  final String comment;
+  final String recommendation;
+  final bool hasSufficientEvidence;
+  final bool hasData;
+  final List<PlacementSkillLevelBreakdown> levelBreakdowns;
+}
+
+@immutable
 class PlacementTestResult {
   const PlacementTestResult({
     required this.attemptId,
@@ -272,6 +439,18 @@ class PlacementTestResult {
     required this.levelBreakdowns,
     required this.sections,
     this.attemptType = 'placement',
+    this.durationSeconds = 0,
+    this.assessmentTargetLevelId,
+    this.isComprehensiveAssessment = false,
+    this.isShortenedAssessment = false,
+    this.screeningLevelName,
+    this.assessmentMessage,
+    this.nextActions = const <String>[],
+    this.evaluatedQuestionCount,
+    this.evaluatedCorrectCount,
+    this.evaluatedBlankCount,
+    this.unevaluatedQuestionCount,
+    this.skillAssessments = const <PlacementSkillAssessment>[],
   });
 
   final int attemptId;
@@ -289,4 +468,18 @@ class PlacementTestResult {
   final List<int> wrongQuestionIds;
   final List<PlacementLevelBreakdown> levelBreakdowns;
   final List<PlacementSectionResult> sections;
+  final int durationSeconds;
+  final int? assessmentTargetLevelId;
+  final bool isComprehensiveAssessment;
+  final bool isShortenedAssessment;
+  final String? screeningLevelName;
+  final String? assessmentMessage;
+  final List<String> nextActions;
+  final int? evaluatedQuestionCount;
+  final int? evaluatedCorrectCount;
+  final int? evaluatedBlankCount;
+  final int? unevaluatedQuestionCount;
+  final List<PlacementSkillAssessment> skillAssessments;
+
+  bool get canRetakeFromResult => nextActions.contains('RETAKE_TARGET_ASSESSMENT');
 }

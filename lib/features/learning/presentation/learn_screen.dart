@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
+import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_app_header.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_scroll_scaffold.dart';
 import 'package:rikipath_mobile/features/analytics/application/analytics_controller.dart';
@@ -145,9 +146,17 @@ class _LearningTabSwitcher extends StatelessWidget {
             ),
             Row(
               children: [
-                for (final entry in const [
-                  (_LearningTab.roadmap, 'Lộ trình', Icons.map_outlined),
-                  (_LearningTab.library, 'Thư viện', Icons.inventory_2_outlined),
+                for (final entry in [
+                  (
+                    _LearningTab.roadmap,
+                    context.l10n.learnTabRoadmap,
+                    Icons.map_outlined,
+                  ),
+                  (
+                    _LearningTab.library,
+                    context.l10n.learnTabLibrary,
+                    Icons.inventory_2_outlined,
+                  ),
                 ])
                   Expanded(
                     child: Semantics(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rikipath_mobile/core/widgets/srs_enroll_button.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
@@ -99,6 +100,28 @@ class KanjiDetailView extends StatelessWidget {
           isLoading: state.isSaving || state.isLoadingNotebook,
           onPressed: state.isSaved ? null : onSave,
         ),
+        if (state.entry.remoteId != null && state.entry.remoteId! > 0) ...[
+          const SizedBox(height: AppSpacing.space3),
+          SrsEnrollButton(
+            buttonKey: const ValueKey<String>('kanji_srs_enroll_button'),
+            kanjiId: state.entry.remoteId,
+            frontText: state.entry.character,
+            backText: state.entry.meaning,
+            reading: <String>[
+              if (state.entry.onYomi != null && state.entry.onYomi!.isNotEmpty)
+                state.entry.onYomi!,
+              if (state.entry.kunYomi != null &&
+                  state.entry.kunYomi!.isNotEmpty)
+                state.entry.kunYomi!,
+            ].join(' • '),
+            meaning: state.entry.meaning,
+            jlptLevel: state.entry.level.label,
+            sourceType: 'kanji_bank',
+            sourceId: state.entry.remoteId,
+            sourceLabel: state.entry.character,
+            cardType: 'kanji',
+          ),
+        ],
         if (state.notebookError != null) ...[
           const SizedBox(height: AppSpacing.space2),
           Text(

@@ -1,7 +1,7 @@
 enum BackendUserRole {
   learner('Learner', isMobileSupported: true),
   contentAuthor('ContentAuthor'),
-  mentor('Mentor', isMobileSupported: true),
+  mentor('Mentor'),
   admin('Admin');
 
   const BackendUserRole(this.apiValue, {this.isMobileSupported = false});

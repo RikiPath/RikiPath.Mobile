@@ -10,7 +10,6 @@ import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/study_cohort.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_parity_components.dart';
 
 typedef TransferEvidencePicker =
     Future<({Uint8List bytes, String name, String mime})?> Function();
@@ -163,7 +162,7 @@ class _CohortTransferSectionState extends ConsumerState<CohortTransferSection> {
           ),
           if (course.status == 'Transferred') ...[
             const SizedBox(height: 8),
-            MentorStatusBadge(label: 'Đã chuyển sang lớp mới', color: AppColors.success),
+            RikiStatusBadge(label: 'Đã chuyển sang lớp mới', color: AppColors.success),
           ],
           if (canRequest) ...[
             const SizedBox(height: 12),
@@ -251,7 +250,7 @@ class _CohortTransferSectionState extends ConsumerState<CohortTransferSection> {
                       style: AppTypography.bodyMedium.copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
-                  MentorStatusBadge(
+                  RikiStatusBadge(
                     label: r.statusLabel,
                     color: r.status == 'Approved'
                         ? AppColors.success

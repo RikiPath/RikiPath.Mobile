@@ -7,6 +7,7 @@ import 'package:rikipath_mobile/app/router/navigation_helpers.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
+import 'package:rikipath_mobile/core/widgets/srs_enroll_button.dart';
 import 'package:rikipath_mobile/features/notebook/application/demo_notebook_controller.dart';
 import 'package:rikipath_mobile/features/notebook/application/notebook_controller.dart';
 import 'package:rikipath_mobile/features/notebook/domain/notebook.dart';
@@ -256,6 +257,22 @@ class _EntryDetail extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.space5),
+        if (entry.remoteNoteEntryId != null && entry.reviewCardId == null) ...[
+          SrsEnrollButton(
+            buttonKey: const ValueKey<String>('notebook_entry_srs_enroll_button'),
+            learnerNoteEntryId: entry.remoteNoteEntryId,
+            vocabularyId: entry.sourceVocabularyId,
+            kanjiId: entry.sourceKanjiId,
+            frontText: entry.term,
+            backText: entry.meaning,
+            reading: entry.reading,
+            meaning: entry.meaning,
+            sourceType: 'notebook_entry',
+            sourceId: entry.remoteNoteEntryId,
+            sourceLabel: entry.term,
+          ),
+          const SizedBox(height: AppSpacing.space3),
+        ],
         OutlinedButton.icon(
           key: const ValueKey<String>('notebook_detail_remove_button'),
           onPressed: onRemove,

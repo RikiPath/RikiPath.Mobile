@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
+import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/mentor/application/learner_mentor_controller.dart';
 import 'package:rikipath_mobile/features/mentor/domain/learner_mentor_meeting.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_shared_widgets.dart';
 
 /// Màn hình chọn Mentor cho lớp học nhóm (theo chuẩn Neo-Japoniste Sakura).
 class LearnerMentorDiscoveryScreen extends ConsumerStatefulWidget {
@@ -43,7 +43,7 @@ class _LearnerMentorDiscoveryScreenState
       key: const Key('learner_mentor_discovery_screen'),
       backgroundColor: AppColors.learnerBackground,
       appBar: AppBar(
-        title: const Text('Chọn cố vấn'),
+        title: const Text('Tìm Giáo viên'),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: AppSpacing.space3),
@@ -54,16 +54,23 @@ class _LearnerMentorDiscoveryScreenState
       body: SafeArea(
         top: false,
         child: switch (state) {
-          AsyncLoading() => const MentorListSkeleton(
+          AsyncLoading() => const RikiSectionSkeleton(
             key: Key('learner_mentor_discovery_loading'),
+            itemCount: 3,
+            cardHeight: 118,
+            showSearch: false,
+            showFilters: false,
           ),
           AsyncError() => Center(
-            child: MentorErrorState(
+            child: RikiErrorState(
               key: const Key('learner_mentor_discovery_error'),
-              message: 'Không thể tải danh sách cố vấn lúc này.',
-              onRetry: ref
+              title: context.l10n.toastActionFailedTitle,
+              message: 'Không thể tải danh sách Giáo viên lúc này.',
+              actionLabel: context.l10n.retry,
+              onAction: ref
                   .read(learnerMentorListControllerProvider.notifier)
                   .retry,
+              compact: true,
             ),
           ),
           AsyncData(:final value) => _buildBody(value),
@@ -109,7 +116,7 @@ class _LearnerMentorDiscoveryScreenState
                 controller: _searchController,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: 'Tìm theo tên cố vấn...',
+                  hintText: 'Tìm theo tên Giáo viên...',
                   prefixIcon: const Icon(Icons.search, size: 22),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
@@ -154,11 +161,11 @@ class _LearnerMentorDiscoveryScreenState
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
                     children: [
-                      MentorEmptyState(
+                      RikiEmptyState(
                         key: const Key('learner_mentor_discovery_empty'),
                         icon: Icons.person_search_outlined,
-                        title: 'Chưa tìm thấy cố vấn phù hợp',
-                        description:
+                        title: 'Chưa tìm thấy Giáo viên phù hợp',
+                        message:
                             'Hãy thử tìm kiếm với từ khóa khác hoặc bỏ chọn bộ lọc.',
                       ),
                     ],

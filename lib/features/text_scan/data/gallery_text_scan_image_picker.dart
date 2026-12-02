@@ -3,14 +3,14 @@ import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:rikipath_mobile/features/text_scan/domain/text_scan.dart';
 
-class GalleryTextScanImagePicker implements TextScanImagePicker {
+class GalleryTextScanImagePicker
+    implements TextScanImagePicker, CameraTextScanImagePicker {
   GalleryTextScanImagePicker(this._picker);
 
   final ImagePicker _picker;
 
-  @override
-  Future<TextScanImage?> pickFromGallery() async {
-    final file = await _picker.pickImage(source: ImageSource.gallery);
+  Future<TextScanImage?> _extract(ImageSource source) async {
+    final file = await _picker.pickImage(source: source);
     if (file == null) return null;
     if (await file.length() > maxTextScanImageBytes) {
       throw const TextScanImageTooLargeException();
@@ -21,6 +21,12 @@ class GalleryTextScanImagePicker implements TextScanImagePicker {
       reportedContentType: file.mimeType,
     );
   }
+
+  @override
+  Future<TextScanImage?> pickFromGallery() => _extract(ImageSource.gallery);
+
+  @override
+  Future<TextScanImage?> pickFromCamera() => _extract(ImageSource.camera);
 }
 
 TextScanImage textScanImageFromBytes({

@@ -6,6 +6,8 @@ class LessonPracticeExercise {
     required this.questionCount,
     this.description,
     this.bestScorePercent,
+    this.passingScorePercent = 70,
+    this.scope,
   });
 
   final int id;
@@ -14,6 +16,8 @@ class LessonPracticeExercise {
   final String? description;
   final int questionCount;
   final double? bestScorePercent;
+  final double passingScorePercent;
+  final String? scope;
 }
 
 class LessonPracticeOption {
@@ -62,6 +66,7 @@ class LessonPracticeResult {
     required this.correctCount,
     required this.gradedQuestions,
     required this.totalQuestions,
+    this.passed,
   });
 
   final int attemptId;
@@ -69,6 +74,7 @@ class LessonPracticeResult {
   final int correctCount;
   final int gradedQuestions;
   final int totalQuestions;
+  final bool? passed;
 }
 
 abstract interface class LessonPracticeRepository {
@@ -77,6 +83,29 @@ abstract interface class LessonPracticeRepository {
   Future<LessonPracticeAttempt> start(int exerciseId);
 
   Future<LessonPracticeResult> submit({
+    required int attemptId,
+    required Map<int, int> selectedOptionIds,
+    required Map<int, String> textAnswers,
+  });
+}
+
+abstract interface class CheckpointPracticeRepository {
+  Future<List<LessonPracticeExercise>> loadCheckpoints({int? topicId});
+
+  Future<LessonPracticeAttempt> startCheckpoint(int exerciseId);
+
+  Future<LessonPracticeResult> submitCheckpoint({
+    required int attemptId,
+    required Map<int, int> selectedOptionIds,
+  });
+
+  Future<List<LessonPracticeExercise>> loadForAssessmentRoadmapLesson(
+    int lessonId,
+  );
+
+  Future<LessonPracticeAttempt> startAssessmentRoadmapAttempt(int exerciseId);
+
+  Future<LessonPracticeResult> submitAssessmentRoadmapAttempt({
     required int attemptId,
     required Map<int, int> selectedOptionIds,
     required Map<int, String> textAnswers,

@@ -10,7 +10,7 @@ import 'package:rikipath_mobile/features/calendar/domain/sakura_calendar_models.
 import 'package:rikipath_mobile/features/calendar/presentation/widgets/sakura_calendar_drawer.dart';
 import 'package:rikipath_mobile/features/calendar/presentation/widgets/sakura_calendar_shell.dart';
 import 'package:rikipath_mobile/features/calendar/presentation/widgets/sakura_event_detail_sheet.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_dashboard.dart';
+import 'package:rikipath_mobile/features/meeting/domain/meeting_models.dart';
 
 void main() {
   final targetDir = Directory(

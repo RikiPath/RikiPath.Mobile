@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -20,7 +19,6 @@ import 'package:rikipath_mobile/features/analytics/application/analytics_control
 import 'package:rikipath_mobile/features/analytics/domain/analytics_repository.dart';
 import 'package:rikipath_mobile/features/analytics/domain/learner_analytics.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
-import 'package:rikipath_mobile/features/auth/application/mentor_registration_intent.dart';
 import 'package:rikipath_mobile/features/auth/data/auth_dtos.dart';
 import 'package:rikipath_mobile/features/auth/data/auth_repository.dart';
 import 'package:rikipath_mobile/features/auth/domain/backend_user_role.dart';
@@ -32,7 +30,6 @@ import 'package:rikipath_mobile/features/auth/presentation/register_screen.dart'
 import 'package:rikipath_mobile/features/auth/presentation/update_email_screen.dart';
 import 'package:rikipath_mobile/features/auth/presentation/verify_email_screen.dart';
 import 'package:rikipath_mobile/features/calendar/presentation/learner_calendar_screen.dart';
-import 'package:rikipath_mobile/features/calendar/presentation/mentor_calendar_screen.dart';
 import 'package:rikipath_mobile/features/catalog/application/jlpt_catalog_controller.dart';
 import 'package:rikipath_mobile/features/home/application/home_controller.dart';
 import 'package:rikipath_mobile/features/home/data/fixture_home_repository.dart';
@@ -54,29 +51,11 @@ import 'package:rikipath_mobile/features/learning/domain/standard_roadmap.dart';
 import 'package:rikipath_mobile/features/learning/presentation/learning_roadmap_screen.dart';
 import 'package:rikipath_mobile/features/learning/presentation/lesson_screen.dart';
 import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
-import 'package:rikipath_mobile/features/cohorts/application/mentor_cohort_controller.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/study_cohort.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/learner_my_courses_screen.dart';
-import 'package:rikipath_mobile/features/cohorts/presentation/mentor_cohorts_screen.dart';
+import 'package:rikipath_mobile/features/meeting/application/meeting_link_launcher.dart';
 import 'package:rikipath_mobile/features/meeting/application/upcoming_meeting_provider.dart';
 import 'package:rikipath_mobile/features/meeting/domain/upcoming_meeting.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_kpi_controller.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_controller.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_meeting_link_launcher.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_operations_controller.dart';
-import 'package:rikipath_mobile/features/mentor/application/mentor_schedule_v3_controller.dart';
-import 'package:rikipath_mobile/features/mentor/data/mentor_operations_repository.dart';
-import 'package:rikipath_mobile/features/mentor/data/mentor_schedule_v3_repository.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_kpi.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_kpi_repository.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_dashboard.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_operations.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_profile.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_repository.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_schedule_v3.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/mentor_availability_screen.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/mentor_home_screen.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/mentor_profile_screen.dart';
 import 'package:rikipath_mobile/features/mock_test/application/mock_test_controller.dart';
 import 'package:rikipath_mobile/features/mock_test/presentation/practice_screen.dart';
 import 'package:rikipath_mobile/features/notebook/application/demo_notebook_controller.dart';
@@ -391,18 +370,18 @@ void main() {
         await tester.tap(completeButton);
         await tester.pumpAndSettle();
 
-        final startButton = find.byKey(
-          const ValueKey<String>('onboarding_start_button'),
+        final skipPlacementButton = find.byKey(
+          const ValueKey<String>('onboarding_skip_placement_button'),
         );
-        await tester.ensureVisible(startButton);
-        await tester.tap(startButton);
+        await tester.ensureVisible(skipPlacementButton);
+        await tester.tap(skipPlacementButton);
         await tester.pumpAndSettle();
         expect(find.byType(LearningRoadmapScreen), findsOneWidget);
       },
     );
   });
 
-  group('Learner & Mentor 5-Tab Shell Isolation & Stack Parity', () {
+  group('Learner 5-Tab Shell Isolation & Stack Parity', () {
     testWidgets(
       'Learner preserves branch state across tab switches and Android Back moves tab -> Tab 0',
       (tester) async {
@@ -471,46 +450,7 @@ void main() {
     );
 
     testWidgets(
-      'Mentor shell isolates tabs, hides calendar back button inside shell, and Back returns to Tab 0',
-      (tester) async {
-        final session = createTestAuthSession(role: BackendUserRole.mentor);
-        await _pumpRegressionRouter(
-          tester,
-          initialLocation: AppRoutes.mentor,
-          authSession: session,
-        );
-
-        expect(find.byType(MentorHomeScreen), findsOneWidget);
-
-        // Switch to Mentor Calendar tab -> no redundant calendar_back_button
-        await tester.tap(
-          find.descendant(
-            of: find.byType(SakuraBottomNavigation),
-            matching: find.text('Lịch dạy'),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(MentorCalendarScreen), findsOneWidget);
-        expect(find.byKey(const Key('calendar_back_button')), findsNothing);
-
-        // Android back from Mentor Profile tab returns to Tab 0 (MentorHomeScreen)
-        await tester.tap(
-          find.descendant(
-            of: find.byType(SakuraBottomNavigation),
-            matching: find.text('Cá nhân'),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(MentorProfileScreen), findsOneWidget);
-
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.byType(MentorHomeScreen), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'Logout resets bottom bar & prevents back into authenticated routes across role switch',
+      'Logout resets bottom bar & prevents back into authenticated routes',
       (tester) async {
         final store = _InMemoryKeyValueStore();
         final tokenStorage = TokenStorage(store);
@@ -542,7 +482,7 @@ void main() {
         expect(find.byType(LoginScreen), findsOneWidget);
         expect(find.byType(HomeScreen), findsNothing);
 
-        // Switch to Mentor session -> arrives at Mentor shell with Mentor bar only
+        // Unsupported role (e.g. Mentor) is directed away from Learner shell
         await tokenStorage.saveAuthenticatedSession(
           accessToken: createTestJwt(userId: 84, role: 'Mentor'),
           userId: 84,
@@ -553,11 +493,7 @@ void main() {
           role: BackendUserRole.mentor,
         );
         await tester.pumpAndSettle();
-        expect(find.byType(MentorHomeScreen), findsOneWidget);
-        expect(
-          find.byKey(const Key('mentor_bottom_navigation_bar')),
-          findsOneWidget,
-        );
+        expect(find.byType(HomeScreen), findsNothing);
         expect(
           find.byKey(const Key('learner_bottom_navigation_bar')),
           findsNothing,
@@ -743,43 +679,7 @@ void main() {
     );
 
     testWidgets(
-      'MentorCalendarScreen standalone outside shell shows calendar_back_button and falls back to /mentor',
-      (tester) async {
-        final session = createTestAuthSession(role: BackendUserRole.mentor);
-        final router = GoRouter(
-          initialLocation: AppRoutes.mentorCalendar,
-          routes: [
-            GoRoute(
-              path: AppRoutes.mentor,
-              builder: (_, _) =>
-                  const Scaffold(body: Center(child: Text('mentor-home'))),
-            ),
-            GoRoute(
-              path: AppRoutes.mentorCalendar,
-              builder: (_, _) => const MentorCalendarScreen(),
-            ),
-          ],
-        );
-        addTearDown(session.dispose);
-        addTearDown(router.dispose);
-
-        await _pumpScopedRouter(
-          tester,
-          router: router,
-          authSession: session,
-        );
-
-        expect(find.byType(MentorCalendarScreen), findsOneWidget);
-        expect(find.byKey(const Key('calendar_back_button')), findsOneWidget);
-
-        await tester.tap(find.byKey(const Key('calendar_back_button')));
-        await tester.pumpAndSettle();
-        expect(find.text('mentor-home'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'NotificationsScreen falls back to Home for Learner and MentorHome for Mentor',
+      'NotificationsScreen falls back to Home for Learner',
       (tester) async {
         await _pumpRegressionRouter(
           tester,
@@ -791,25 +691,11 @@ void main() {
         await tester.tap(find.byIcon(Icons.arrow_back));
         await tester.pumpAndSettle();
         expect(find.byType(HomeScreen), findsOneWidget);
-
-        final mentorSession = createTestAuthSession(
-          role: BackendUserRole.mentor,
-        );
-        await _pumpRegressionRouter(
-          tester,
-          initialLocation: AppRoutes.notifications,
-          authSession: mentorSession,
-        );
-        expect(find.byType(NotificationsScreen), findsOneWidget);
-
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.byType(MentorHomeScreen), findsOneWidget);
       },
     );
 
     testWidgets(
-      'PushNotificationService resolves booking & dispute deep links by stored JWT role',
+      'PushNotificationService resolves booking deep links for Learner',
       (tester) async {
         final store = _InMemoryKeyValueStore();
         final storage = TokenStorage(store);
@@ -841,30 +727,6 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byType(LearnerMyCoursesScreen), findsOneWidget);
-
-        // Mentor role resolves to canonical Mentor cohort routes
-        await storage.saveAuthenticatedSession(
-          accessToken: createTestJwt(userId: 5, role: 'Mentor'),
-          userId: 5,
-          role: 'Mentor',
-        );
-        final mentorSession = AuthSessionController(storage);
-        await mentorSession.restore();
-        final mentorRouter = await _pumpRegressionRouter(
-          tester,
-          initialLocation: AppRoutes.mentor,
-          authSession: mentorSession,
-        );
-
-        await pushService.handleNotificationTap(
-          mentorRouter,
-          PushNotificationPayload.fromMap({
-            'notification': {'title': 'Cohort', 'body': 'Confirmed'},
-            'data': {'screen': 'booking_detail', 'bookingId': '88'},
-          }),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(MentorCohortsScreen), findsOneWidget);
       },
     );
   });
@@ -942,18 +804,6 @@ void main() {
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(find.byType(AccountSettingsScreen), findsOneWidget);
-
-        // Authenticated Mentor on /mentor/verify-email hides login CTA & backs to MentorProfile
-        await _pumpRegressionRouter(
-          tester,
-          initialLocation: AppRoutes.mentorVerifyEmail,
-          authSession: createTestAuthSession(role: BackendUserRole.mentor),
-        );
-        expect(find.byType(VerifyEmailScreen), findsOneWidget);
-        expect(find.text('Đã xác thực? Đăng nhập'), findsNothing);
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.byType(MentorProfileScreen), findsOneWidget);
       },
     );
   });
@@ -995,7 +845,7 @@ void main() {
     );
 
     testWidgets(
-      'ChangePasswordScreen guards dirty edits on both Learner & Mentor with role fallbacks',
+      'ChangePasswordScreen guards dirty edits on Learner with proper fallback',
       (tester) async {
         // Learner deep-linked clean back -> Profile; pushed from AccountSettings -> AccountSettings
         await _pumpRegressionRouter(
@@ -1019,26 +869,6 @@ void main() {
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(find.byType(AccountSettingsScreen), findsOneWidget);
-
-        // Mentor dirty guard -> prompt -> confirm exits to MentorProfile
-        await _pumpRegressionRouter(
-          tester,
-          initialLocation: AppRoutes.mentorChangePassword,
-          authSession: createTestAuthSession(role: BackendUserRole.mentor),
-        );
-        expect(find.byType(ChangePasswordScreen), findsOneWidget);
-        await tester.enterText(
-          _textField('change_password_current_field'),
-          'oldpass',
-        );
-        await tester.pumpAndSettle();
-
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.text('Hủy thay đổi?'), findsOneWidget);
-        await tester.tap(find.text('Rời đi'));
-        await tester.pumpAndSettle();
-        expect(find.byType(MentorProfileScreen), findsOneWidget);
       },
     );
 
@@ -1096,82 +926,6 @@ void main() {
         expect(find.byType(AccountSettingsScreen), findsOneWidget);
       },
     );
-
-    testWidgets(
-      'MentorProfileScreen(applicationMode: true) & standalone MentorAvailabilityScreen guard dirty changes',
-      (tester) async {
-        // Standalone MentorProfileScreen(applicationMode: true) with Learner role
-        await _pumpRegressionRouter(
-          tester,
-          initialLocation: AppRoutes.mentorApplication,
-          authSession: createTestAuthSession(role: BackendUserRole.learner),
-        );
-        expect(find.byType(MentorProfileScreen), findsOneWidget);
-
-        final textFields = find.byType(TextField);
-        if (textFields.evaluate().isNotEmpty) {
-          await tester.enterText(textFields.first, 'Giới thiệu cố vấn mới');
-          await tester.pumpAndSettle();
-
-          await tester.binding.handlePopRoute();
-          await tester.pumpAndSettle();
-          expect(find.text('Hủy thay đổi?'), findsOneWidget);
-          await tester.tap(find.text('Ở lại'));
-          await tester.pumpAndSettle();
-        }
-
-        // Standalone MentorAvailabilityScreen (outside shell) + MentorScheduleV3Card dirty check
-        final mentorSession = createTestAuthSession(
-          role: BackendUserRole.mentor,
-        );
-        final standaloneRouter = GoRouter(
-          initialLocation: AppRoutes.mentorAvailability,
-          routes: [
-            GoRoute(
-              path: AppRoutes.mentorCalendar,
-              builder: (_, _) =>
-                  const Scaffold(body: Center(child: Text('mentor-calendar'))),
-            ),
-            GoRoute(
-              path: AppRoutes.mentorAvailability,
-              builder: (_, _) => const MentorAvailabilityScreen(),
-            ),
-          ],
-        );
-        addTearDown(mentorSession.dispose);
-        addTearDown(standaloneRouter.dispose);
-
-        await _pumpScopedRouter(
-          tester,
-          router: standaloneRouter,
-          authSession: mentorSession,
-        );
-
-        expect(find.byType(MentorAvailabilityScreen), findsOneWidget);
-        final v3Switch = find.descendant(
-          of: find.byKey(const Key('mentor_schedule_v3_card')),
-          matching: find.byType(SwitchListTile),
-        );
-        await tester.scrollUntilVisible(
-          v3Switch,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.ensureVisible(v3Switch);
-        await tester.pumpAndSettle();
-        expect(v3Switch, findsOneWidget);
-        await tester.ensureVisible(v3Switch);
-        await tester.tap(v3Switch);
-        await tester.pumpAndSettle();
-
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.text('Hủy thay đổi?'), findsOneWidget);
-        await tester.tap(find.text('Rời đi'));
-        await tester.pumpAndSettle();
-        expect(find.text('mentor-calendar'), findsOneWidget);
-      },
-    );
   });
 }
 
@@ -1225,9 +979,6 @@ Future<void> _pumpScopedRouter(
         ),
         authSessionControllerProvider.overrideWithValue(authSession),
         authRepositoryProvider.overrideWithValue(_RegAuthRepository()),
-        mentorRegistrationIntentProvider.overrideWithValue(
-          MentorRegistrationIntent(TestJsonPreferenceStore()),
-        ),
         userProfileRepositoryProvider.overrideWithValue(
           profileRepository ?? _RegProfileRepository(),
         ),
@@ -1302,17 +1053,7 @@ Future<void> _pumpScopedRouter(
         learnerMyCoursesProvider.overrideWith(
           _StubLearnerMyCoursesController.new,
         ),
-        mentorAssignedCohortsProvider.overrideWith((ref) async => const []),
-        mentorRepositoryProvider.overrideWithValue(_RegMentorRepository()),
-        mentorOperationsRepositoryProvider.overrideWithValue(
-          _RegMentorOperationsRepository(),
-        ),
-        mentorScheduleV3RepositoryProvider.overrideWithValue(
-          _RegMentorScheduleV3Repository(),
-        ),
-        mentorKpiRepositoryProvider.overrideWithValue(
-          _RegMentorKpiRepository(),
-        ),
+        cohortWorkspaceV2RepositoryProvider.overrideWithValue(null),
         mentorMeetingLinkLauncherProvider.overrideWithValue(
           _NoopMeetingLinkLauncher(),
         ),
@@ -1393,6 +1134,17 @@ class _RegAuthRepository implements AuthRepository {
 
   @override
   Future<void> verifyEmail(VerifyEmailRequestDto request) async {}
+
+  @override
+  Future<void> resetPassword(ResetPasswordRequestDto request) async {}
+
+  @override
+  Future<void> changeUnverifiedEmail(
+    ChangeUnverifiedEmailRequestDto request,
+  ) async {}
+
+  @override
+  Future<void> setPassword(SetPasswordRequestDto request) async {}
 }
 
 class _RegProfileRepository
@@ -1703,165 +1455,4 @@ class _RegNotebookRepository implements NotebookRepository {
 class _StubLearnerMyCoursesController extends LearnerMyCoursesController {
   @override
   Future<List<LearnerStudyCourseDetail>> build() async => const [];
-}
-
-class _RegMentorRepository implements MentorRepository {
-  static const _profile = MentorProfileData(
-    mentorId: 5,
-    email: 'mentor@rikipath.local',
-    firstName: 'Tanaka',
-    lastName: 'Sensei',
-    jlptLevel: 'N2',
-    verificationStatus: 'Approved',
-    isBookable: true,
-    hasVerificationDocument: true,
-  );
-
-  @override
-  Future<List<MentorAvailabilitySlot>> loadAvailability() async => [
-    MentorAvailabilitySlot(
-      id: 501,
-      startTime: MentorTimestamp.parse('2026-11-20T18:00:00+07:00'),
-      endTime: MentorTimestamp.parse('2026-11-20T19:30:00+07:00'),
-      isBooked: false,
-      isApproved: true,
-    ),
-  ];
-
-  @override
-  Future<MentorProfileData> loadProfile() async => _profile;
-
-  @override
-  Future<List<WeeklyAvailabilityItem>> loadWeeklySchedule(
-    DateTime weekStart,
-  ) async => const [];
-
-  @override
-  Future<MentorProfileData> submitVerification({
-    String? verificationDocumentUrl,
-    String? notes,
-  }) async => _profile;
-
-  @override
-  Future<MentorProfileData> updateProfile({
-    String? bio,
-    String? expertise,
-    String? jlptLevel,
-    int? yearsOfExperience,
-    String? workplace,
-    String? verificationDocumentUrl,
-    String? introductionVideoUrl,
-  }) async => _profile;
-
-  @override
-  Future<MentorProfileData> uploadVerificationDocument({
-    required Uint8List bytes,
-    required String fileName,
-  }) async => _profile;
-}
-
-class _RegMentorOperationsRepository implements MentorOperationsRepository {
-  @override
-  Future<MentorRoomAccessStatus> checkRoomAccess(String roomId) async =>
-      MentorRoomAccessStatus(roomId: roomId, canAccess: true, isRoomReady: true);
-
-  @override
-  Future<MentorVerificationDocumentData> loadVerificationDocument() async =>
-      MentorVerificationDocumentData(
-        bytes: Uint8List.fromList(const [137, 80, 78, 71]),
-        contentType: 'image/png',
-      );
-}
-
-class _RegMentorScheduleV3Repository implements MentorScheduleV3Repository {
-  @override
-  Future<MentorTeachingConflictReport> previewTeachingConflicts({
-    required List<({DateTime startUtc, DateTime endUtc})> intervals,
-    int? excludeCohortId,
-  }) async => const MentorTeachingConflictReport(
-    isValid: true,
-    conflicts: [],
-  );
-
-  @override
-  Future<void> deleteAvailability(int availabilityId) async {}
-
-  @override
-  Future<MentorScheduleV3> loadSchedule() async => MentorScheduleV3(
-    scheduleId: 15,
-    mentorId: 5,
-    mentorName: 'Tanaka Sensei',
-    policyVersion: 3,
-    timeZoneId: 'Asia/Ho_Chi_Minh',
-    autoPublish: true,
-    effectiveFrom: DateTime.utc(2026, 11, 15),
-    generatedThrough: DateTime.utc(2026, 11, 29),
-    createdAtUtc: MentorTimestamp.parse('2026-11-01T00:00:00Z'),
-    rules: [
-      MentorScheduleRule(
-        id: 71,
-        scheduleId: 15,
-        weekday: 1,
-        weekdayName: 'Monday',
-        daypart: MentorDaypart.evening,
-        localStart: '18:00',
-        localEnd: '22:00',
-        effectiveFrom: DateTime.utc(2026, 11, 15),
-      ),
-    ],
-  );
-
-  @override
-  Future<MentorSlotPreviewResult> previewSlots({
-    required DateTime startDate,
-    required DateTime endDate,
-  }) async => MentorSlotPreviewResult(
-    totalCandidateSlots: 1,
-    existingSlotsCount: 0,
-    newSlotsCount: 1,
-    conflictSlotsCount: 0,
-    startDate: startDate,
-    endDate: endDate,
-    slots: const [],
-  );
-
-  @override
-  Future<MentorPublishSlotsResult> publishSlots({
-    required DateTime startDate,
-    required DateTime endDate,
-  }) async => MentorPublishSlotsResult(
-    createdCount: 1,
-    skippedExistingCount: 0,
-    totalSlotsProcessed: 1,
-    generatedThrough: endDate,
-    publishedSlots: const [],
-  );
-
-  @override
-  Future<void> requestCancelAvailabilities(
-    List<int> ids, {
-    String? reason,
-  }) async {}
-
-  @override
-  Future<void> requestSlotChange(int slotId, String reason) async {}
-
-  @override
-  Future<MentorScheduleV3> updateSchedule(
-    UpdateMentorScheduleV3Request request,
-  ) async => loadSchedule();
-}
-
-class _RegMentorKpiRepository implements MentorKpiRepository {
-  @override
-  Future<MentorKpiSummary> loadSummary({
-    String? fromDate,
-    String? toDate,
-  }) async =>
-      MentorKpiSummary(
-        mentorId: 5,
-        mentorName: 'Tanaka Sensei',
-        fromDate: fromDate ?? '2026-10-01',
-        toDate: toDate ?? '2026-11-16',
-      );
 }

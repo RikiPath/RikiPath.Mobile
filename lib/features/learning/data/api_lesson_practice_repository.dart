@@ -1,8 +1,10 @@
 import 'package:rikipath_mobile/core/network/api_client.dart';
+import 'package:rikipath_mobile/features/learning/data/learning_api_paths.dart';
 import 'package:rikipath_mobile/features/learning/domain/lesson_practice.dart';
 
-/// Sử dụng API PracticeExercise hiện có vì danh sách của endpoint này trả ID bài tập.
-class ApiLessonPracticeRepository implements LessonPracticeRepository {
+/// Sử dụng API PracticeExercise hiện có và PracticeExercises V2 cho checkpoint / assessment roadmap.
+class ApiLessonPracticeRepository
+    implements LessonPracticeRepository, CheckpointPracticeRepository {
   const ApiLessonPracticeRepository(this._client);
 
   final ApiClient _client;
@@ -12,29 +14,7 @@ class ApiLessonPracticeRepository implements LessonPracticeRepository {
     final response = await _client.get<Object?>(
       '/api/PracticeExercise/lesson/$lessonId',
     );
-    final result = _result(response.data);
-    if (result is! List<Object?>) {
-      throw const FormatException('Practice exercise list is invalid.');
-    }
-    return result
-        .map((item) {
-          final json = _object(item);
-          final exercise = LessonPracticeExercise(
-            id: _positiveInt(json, 'id'),
-            lessonId: _positiveInt(json, 'lessonId'),
-            title: _string(json, 'title'),
-            description: _optionalString(json, 'description'),
-            questionCount: _nonNegativeInt(json, 'questionCount'),
-            bestScorePercent: _optionalNumber(json, 'bestScorePercent'),
-          );
-          if (exercise.lessonId != lessonId) {
-            throw const FormatException(
-              'Practice exercise belongs to another lesson.',
-            );
-          }
-          return exercise;
-        })
-        .toList(growable: false);
+    return _parseExercises(response.data, expectedLessonId: lessonId);
   }
 
   @override
@@ -42,54 +22,7 @@ class ApiLessonPracticeRepository implements LessonPracticeRepository {
     final response = await _client.post<Object?>(
       '/api/PracticeExercise/$exerciseId/start',
     );
-    final json = _object(_result(response.data));
-    final questions = _list(json, 'questions')
-        .map((item) {
-          final question = _object(item);
-          return LessonPracticeQuestion(
-            id: _positiveInt(question, 'id'),
-            text: _string(question, 'questionText'),
-            options: _list(question, 'options')
-                .map((item) {
-                  final option = _object(item);
-                  return LessonPracticeOption(
-                    id: _positiveInt(option, 'id'),
-                    text: _string(option, 'optionText'),
-                  );
-                })
-                .toList(growable: false),
-          );
-        })
-        .toList(growable: false);
-    final saved = <int, int>{};
-    final savedText = <int, String>{};
-    for (final item in _list(json, 'savedAnswers')) {
-      final answer = _object(item);
-      final questionId = _positiveInt(answer, 'questionId');
-      final selectedId = answer['selectedOptionId'];
-      if (selectedId is int && selectedId > 0) {
-        saved[questionId] = selectedId;
-      }
-      final text = answer['textAnswer'];
-      if (text is String && text.trim().isNotEmpty) {
-        savedText[questionId] = text;
-      }
-    }
-    final attempt = LessonPracticeAttempt(
-      attemptId: _positiveInt(json, 'attemptId'),
-      exerciseId: _positiveInt(json, 'practiceExerciseId'),
-      title: _string(json, 'title'),
-      questions: questions,
-      savedOptionIds: saved,
-      savedTextAnswers: savedText,
-      resumed: json['resumed'] == true,
-    );
-    if (attempt.exerciseId != exerciseId) {
-      throw const FormatException(
-        'Practice attempt belongs to another exercise.',
-      );
-    }
-    return attempt;
+    return _parseAttempt(response.data, expectedExerciseId: exerciseId);
   }
 
   @override
@@ -100,29 +33,214 @@ class ApiLessonPracticeRepository implements LessonPracticeRepository {
   }) async {
     final response = await _client.post<Object?>(
       '/api/PracticeExercise/attempt/$attemptId/submit',
-      data: <String, Object?>{
-        'answers': <Map<String, Object?>>[
-          for (final questionId in {
-            ...selectedOptionIds.keys,
-            ...textAnswers.keys,
-          })
-            <String, Object?>{
-              'questionId': questionId,
-              'selectedOptionId': selectedOptionIds[questionId],
-              'textAnswer': textAnswers[questionId],
-            },
-        ],
-      },
+      data: _submitPayload(selectedOptionIds, textAnswers),
     );
-    final json = _object(_result(response.data));
+    return _parseResult(response.data, expectedAttemptId: attemptId);
+  }
+
+  @override
+  Future<List<LessonPracticeExercise>> loadCheckpoints({int? topicId}) async {
+    final response = await _client.get<Object?>(
+      LearningApiPaths.checkpoints,
+      queryParameters: <String, Object?>{'topicId': ?topicId},
+    );
+    return _parseExercises(response.data);
+  }
+
+  @override
+  Future<LessonPracticeAttempt> startCheckpoint(int exerciseId) async {
+    final response = await _client.post<Object?>(
+      LearningApiPaths.startCheckpointAttempt(exerciseId),
+    );
+    return _parseAttempt(response.data, expectedExerciseId: exerciseId);
+  }
+
+  @override
+  Future<LessonPracticeResult> submitCheckpoint({
+    required int attemptId,
+    required Map<int, int> selectedOptionIds,
+  }) async {
+    final response = await _client.post<Object?>(
+      LearningApiPaths.submitCheckpointAttempt(attemptId),
+      data: _submitPayload(selectedOptionIds, const <int, String>{}),
+    );
+    return _parseResult(response.data, expectedAttemptId: attemptId);
+  }
+
+  @override
+  Future<List<LessonPracticeExercise>> loadForAssessmentRoadmapLesson(
+    int lessonId,
+  ) async {
+    final response = await _client.get<Object?>(
+      LearningApiPaths.assessmentLessonExercises(lessonId),
+    );
+    return _parseExercises(response.data, expectedLessonId: lessonId);
+  }
+
+  @override
+  Future<LessonPracticeAttempt> startAssessmentRoadmapAttempt(
+    int exerciseId,
+  ) async {
+    final response = await _client.post<Object?>(
+      LearningApiPaths.startAssessmentExerciseAttempt(exerciseId),
+    );
+    return _parseAttempt(response.data, expectedExerciseId: exerciseId);
+  }
+
+  @override
+  Future<LessonPracticeResult> submitAssessmentRoadmapAttempt({
+    required int attemptId,
+    required Map<int, int> selectedOptionIds,
+    required Map<int, String> textAnswers,
+  }) async {
+    final response = await _client.post<Object?>(
+      LearningApiPaths.submitAssessmentExerciseAttempt(attemptId),
+      data: _submitPayload(selectedOptionIds, textAnswers),
+    );
+    return _parseResult(response.data, expectedAttemptId: attemptId);
+  }
+
+  Map<String, Object?> _submitPayload(
+    Map<int, int> selectedOptionIds,
+    Map<int, String> textAnswers,
+  ) {
+    return <String, Object?>{
+      'answers': <Map<String, Object?>>[
+        for (final questionId in {
+          ...selectedOptionIds.keys,
+          ...textAnswers.keys,
+        })
+          <String, Object?>{
+            'questionId': questionId,
+            'selectedOptionId': selectedOptionIds[questionId],
+            'textAnswer': textAnswers[questionId],
+          },
+      ],
+    };
+  }
+
+  List<LessonPracticeExercise> _parseExercises(
+    Object? body, {
+    int? expectedLessonId,
+  }) {
+    final result = _result(body);
+    if (result is! List<Object?>) {
+      throw const FormatException('Practice exercise list is invalid.');
+    }
+    return result
+        .map((item) {
+          final json = _object(item);
+          final parsedLessonId = json['lessonId'] is int
+              ? json['lessonId']! as int
+              : (expectedLessonId ?? 0);
+          final exercise = LessonPracticeExercise(
+            id: _positiveInt(json, 'id'),
+            lessonId: parsedLessonId,
+            title: _string(json, 'title'),
+            description: _optionalString(json, 'description'),
+            questionCount: _nonNegativeInt(json, 'questionCount'),
+            bestScorePercent: _optionalNumber(json, 'bestScorePercent'),
+            passingScorePercent:
+                _optionalNumber(json, 'passingScorePercent') ?? 70,
+            scope: _optionalString(json, 'scope'),
+          );
+          if (expectedLessonId != null &&
+              json['lessonId'] is int &&
+              exercise.lessonId != expectedLessonId) {
+            throw const FormatException(
+              'Practice exercise belongs to another lesson.',
+            );
+          }
+          return exercise;
+        })
+        .toList(growable: false);
+  }
+
+  LessonPracticeAttempt _parseAttempt(
+    Object? body, {
+    required int expectedExerciseId,
+  }) {
+    final json = _object(_result(body));
+    final questions = _list(json, 'questions')
+        .map((item) {
+          final question = _object(item);
+          final qId = question['id'] is int
+              ? question['id']! as int
+              : _positiveInt(question, 'questionId');
+          return LessonPracticeQuestion(
+            id: qId,
+            text: _optionalString(question, 'questionText') ??
+                _string(question, 'content'),
+            options: _list(question, 'options')
+                .map((item) {
+                  final option = _object(item);
+                  final oId = option['id'] is int
+                      ? option['id']! as int
+                      : _positiveInt(option, 'optionId');
+                  return LessonPracticeOption(
+                    id: oId,
+                    text: _optionalString(option, 'optionText') ??
+                        _string(option, 'content'),
+                  );
+                })
+                .toList(growable: false),
+          );
+        })
+        .toList(growable: false);
+    final saved = <int, int>{};
+    final savedText = <int, String>{};
+    final rawSaved = json['savedAnswers'];
+    if (rawSaved is List<Object?>) {
+      for (final item in rawSaved) {
+        final answer = _object(item);
+        final questionId = _positiveInt(answer, 'questionId');
+        final selectedId = answer['selectedOptionId'];
+        if (selectedId is int && selectedId > 0) {
+          saved[questionId] = selectedId;
+        }
+        final text = answer['textAnswer'];
+        if (text is String && text.trim().isNotEmpty) {
+          savedText[questionId] = text;
+        }
+      }
+    }
+    final parsedExerciseId = json['practiceExerciseId'] is int
+        ? json['practiceExerciseId']! as int
+        : expectedExerciseId;
+    final attempt = LessonPracticeAttempt(
+      attemptId: _positiveInt(json, 'attemptId'),
+      exerciseId: parsedExerciseId,
+      title: _optionalString(json, 'title') ?? '',
+      questions: questions,
+      savedOptionIds: saved,
+      savedTextAnswers: savedText,
+      resumed: json['resumed'] == true,
+    );
+    if (attempt.exerciseId != expectedExerciseId) {
+      throw const FormatException(
+        'Practice attempt belongs to another exercise.',
+      );
+    }
+    return attempt;
+  }
+
+  LessonPracticeResult _parseResult(
+    Object? body, {
+    required int expectedAttemptId,
+  }) {
+    final json = _object(_result(body));
+    final scorePercent = _number(json, 'scorePercent');
     final result = LessonPracticeResult(
       attemptId: _positiveInt(json, 'attemptId'),
-      scorePercent: _number(json, 'scorePercent'),
+      scorePercent: scorePercent,
       correctCount: _nonNegativeInt(json, 'correctCount'),
-      gradedQuestions: _nonNegativeInt(json, 'gradedQuestions'),
+      gradedQuestions: json['gradedQuestions'] is int
+          ? json['gradedQuestions']! as int
+          : _nonNegativeInt(json, 'totalQuestions'),
       totalQuestions: _nonNegativeInt(json, 'totalQuestions'),
+      passed: json['passed'] is bool ? json['passed']! as bool : null,
     );
-    if (result.attemptId != attemptId) {
+    if (result.attemptId != expectedAttemptId) {
       throw const FormatException(
         'Practice result belongs to another attempt.',
       );

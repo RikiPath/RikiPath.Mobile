@@ -32,8 +32,7 @@ void navigateContextAware(
     return;
   }
 
-  if (AppRoutes.isLearnerTabRoot(targetLocation) ||
-      AppRoutes.isMentorTabRoot(targetLocation)) {
+  if (AppRoutes.isLearnerTabRoot(targetLocation)) {
     router.go(targetLocation, extra: extra);
     return;
   }

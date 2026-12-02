@@ -294,42 +294,6 @@ void main() {
   });
 
   testWidgets(
-    'mentor destinations reuse SakuraBottomNavigation smoothly without overflow across viewports',
-    (tester) async {
-      for (final width in <double>[360, 393, 412]) {
-        tester.view.physicalSize = Size(width, 844);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        await _pumpNavigation(
-          tester,
-          selectedIndex: 2,
-          textScale: width == 360 ? 1.15 : 1.0,
-          destinationsBuilder: (context) =>
-              MentorNavigationConfiguration.buildDestinations(context.l10n),
-        );
-
-        for (final label in const <String>[
-          'Trang chủ',
-          'Lịch dạy',
-          'Lớp nhóm',
-          'Lịch trống',
-          'Cá nhân',
-        ]) {
-          final itemFinder = find.byKey(
-            ValueKey<String>('bottom_navigation_item_$label'),
-          );
-          expect(itemFinder, findsOneWidget);
-          expect(tester.getSize(itemFinder).height, greaterThanOrEqualTo(48));
-        }
-        expect(find.byIcon(Icons.groups), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      }
-    },
-  );
-
-  testWidgets(
     'indicator slides forward, reverses backward, and handles rapid switching cleanly',
     (tester) async {
       var selected = 0;
@@ -345,7 +309,7 @@ void main() {
               updateState = setState;
               return Scaffold(
                 bottomNavigationBar: SakuraBottomNavigation(
-                  destinations: MentorNavigationConfiguration.buildDestinations(
+                  destinations: LearnerNavigationConfiguration.buildDestinations(
                     context.l10n,
                   ),
                   selectedIndex: selected,
@@ -572,7 +536,7 @@ void main() {
               updateState = setState;
               return Scaffold(
                 bottomNavigationBar: SakuraBottomNavigation(
-                  destinations: MentorNavigationConfiguration.buildDestinations(
+                  destinations: LearnerNavigationConfiguration.buildDestinations(
                     context.l10n,
                   ),
                   selectedIndex: selected,
@@ -589,8 +553,8 @@ void main() {
       await tester.pump();
       expect(find.byIcon(Icons.home), findsOneWidget);
       expect(find.byIcon(Icons.home_outlined), findsNothing);
-      expect(find.byIcon(Icons.groups), findsNothing);
-      expect(find.byIcon(Icons.groups_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.quiz), findsNothing);
+      expect(find.byIcon(Icons.quiz_outlined), findsOneWidget);
 
       await tester.pumpAndSettle();
       final indicatorFinder = find.byKey(
@@ -610,8 +574,8 @@ void main() {
             .size,
         20,
       );
-      expect(find.byIcon(Icons.groups), findsOneWidget);
-      expect(find.byIcon(Icons.groups_outlined), findsNothing);
+      expect(find.byIcon(Icons.quiz), findsOneWidget);
+      expect(find.byIcon(Icons.quiz_outlined), findsNothing);
     },
   );
 }

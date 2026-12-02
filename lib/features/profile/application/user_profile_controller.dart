@@ -6,12 +6,27 @@ import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
 import 'package:rikipath_mobile/features/profile/application/user_profile_error_message.dart';
 import 'package:rikipath_mobile/features/profile/data/api_user_profile_repository.dart';
+import 'package:rikipath_mobile/features/profile/domain/learner_setup_state.dart';
 import 'package:rikipath_mobile/features/profile/domain/user_profile.dart';
 import 'package:rikipath_mobile/features/profile/domain/user_profile_repository.dart';
 
 final userProfileRepositoryProvider = Provider<UserProfileRepository>((ref) {
   return ApiUserProfileRepository(ref.watch(apiClientProvider));
 });
+
+final learnerSetupStateProvider =
+    FutureProvider.autoDispose<LearnerSetupState?>((ref) async {
+      final session = ref.watch(authSessionControllerProvider);
+      if (session.value != AuthSessionState.authenticated ||
+          session.currentUserId == null) {
+        return null;
+      }
+      final repository = ref.watch(userProfileRepositoryProvider);
+      if (repository is! LearnerSetupStateRepository) {
+        return null;
+      }
+      return (repository as LearnerSetupStateRepository).loadSetupState();
+    });
 
 final userProfileControllerProvider =
     AsyncNotifierProvider.autoDispose<UserProfileController, UserProfileState>(
@@ -143,6 +158,7 @@ class UserProfileController extends AsyncNotifier<UserProfileState> {
     try {
       final profile = await request();
       state = AsyncData(UserProfileState(profile: profile));
+      ref.invalidate(learnerSetupStateProvider);
       final l10n = ref.read(appLocalizationsProvider);
       ref
           .read(rikiToastServiceProvider.notifier)

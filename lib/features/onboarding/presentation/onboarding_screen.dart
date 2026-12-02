@@ -328,6 +328,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       state: state,
                       onStart: () {
                         controller.resetForExit();
+                        context.go(AppRoutes.placementTest);
+                      },
+                      onSkipPlacement: () async {
+                        final placementRepository = ref.read(
+                          placementTestRepositoryProvider,
+                        );
+                        if (placementRepository is PlacementSkipRepository) {
+                          await (placementRepository as PlacementSkipRepository)
+                              .skip();
+                        }
+                        if (!context.mounted) return;
+                        ref.invalidate(placementTestControllerProvider);
+                        ref.invalidate(placementTestStatusProvider);
+                        ref.invalidate(standardRoadmapProvider);
+                        controller.recordPlacementDecision();
+                        controller.resetForExit();
                         if (effectiveOrigin == OnboardingOrigin.roadmap) {
                           popOrGo(
                             context,
@@ -386,8 +402,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
 
     controller.startSubmission();
-    var savedGoalInThisAttempt = false;
-    int? savedGoalVersion;
     try {
       if (!state.goalSavedPendingPlacementSync) {
         final repository = ref.read(userProfileRepositoryProvider);
@@ -430,8 +444,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             'Profile save response does not match the learning goal.',
           );
         }
-        savedGoalVersion = savedProfile.learningGoalVersion;
-        savedGoalInThisAttempt = true;
         if (!context.mounted) return;
         await ref
             .read(learnerJourneyControllerProvider.notifier)
@@ -490,34 +502,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       controller.completeLocally();
     }
 
-    if (!state.placementDecisionRecorded) {
-      try {
-        final placementRepository = ref.read(placementTestRepositoryProvider);
-        final status = await placementRepository.loadStatus();
-        if (!status.hasCompletedPlacementTest &&
-            status.placementDecision != PlacementDecision.skipped &&
-            status.placementDecision != PlacementDecision.completed) {
-          if (placementRepository is! PlacementSkipRepository) {
-            throw UnsupportedError('Placement skip is not supported.');
-          }
-          await (placementRepository as PlacementSkipRepository).skip();
-        }
-        if (!context.mounted) return;
-        ref.invalidate(placementTestControllerProvider);
-        controller.recordPlacementDecision();
-        completeNonEditingFlow();
-      } catch (_) {
-        if (!context.mounted) return;
-        if (savedGoalInThisAttempt && savedGoalVersion != null) {
-          controller.markGoalSavedPendingPlacementSync(
-            updatedGoalVersion: savedGoalVersion,
-          );
-        }
-        controller.failPlacementSync();
-      }
-      return;
-    }
-
+    // Never implicitly skip placement after goal confirmation; learner chooses explicitly
+    // between starting the placement test or skipping to the standard roadmap.
+    ref.invalidate(placementTestControllerProvider);
+    ref.invalidate(placementTestStatusProvider);
+    ref.invalidate(standardRoadmapProvider);
     completeNonEditingFlow();
   }
 
@@ -1394,19 +1383,33 @@ String _formatExamDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/'
     '${date.month.toString().padLeft(2, '0')}/${date.year}';
 
-class _CompletionStep extends StatelessWidget {
-  const _CompletionStep({required this.state, required this.onStart});
+class _CompletionStep extends StatefulWidget {
+  const _CompletionStep({
+    required this.state,
+    required this.onStart,
+    required this.onSkipPlacement,
+  });
 
   final OnboardingState state;
   final VoidCallback onStart;
+  final Future<void> Function() onSkipPlacement;
+
+  @override
+  State<_CompletionStep> createState() => _CompletionStepState();
+}
+
+class _CompletionStepState extends State<_CompletionStep> {
+  bool _skipping = false;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final level = state.selectedJlptLevel!;
+    final level = widget.state.selectedJlptLevel!;
     final studyMinutes =
-        state.selectedStudyTime?.minutes ?? state.dailyStudyMinutes ?? 30;
-    final targetExamDate = state.targetExamDate;
+        widget.state.selectedStudyTime?.minutes ??
+        widget.state.dailyStudyMinutes ??
+        30;
+    final targetExamDate = widget.state.targetExamDate;
 
     return _OnboardingPage(
       header: RikiAuthHeader(statusLabel: l10n.setupCompleteStatus),
@@ -1440,10 +1443,10 @@ class _CompletionStep extends StatelessWidget {
                   Text(
                     l10n.studySummary(
                       studyMinutes,
-                      state.selectedStudyTime == null
+                      widget.state.selectedStudyTime == null
                           ? l10n.studyPaceBalanced
                           : _studyPaceDescription(
-                              state.selectedStudyTime!,
+                              widget.state.selectedStudyTime!,
                               l10n,
                             ),
                     ),
@@ -1470,11 +1473,35 @@ class _CompletionStep extends StatelessWidget {
           ],
         ),
       ),
-      action: RikiPrimaryButton(
-        key: const ValueKey<String>('onboarding_start_button'),
-        label: l10n.startLearning,
-        trailingIcon: Icons.arrow_forward,
-        onPressed: onStart,
+      action: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RikiPrimaryButton(
+            key: const ValueKey<String>('onboarding_start_button'),
+            label: l10n.placementStart,
+            trailingIcon: Icons.arrow_forward,
+            onPressed: _skipping ? null : widget.onStart,
+          ),
+          const SizedBox(height: AppSpacing.space2),
+          OutlinedButton(
+            key: const ValueKey<String>('onboarding_skip_placement_button'),
+            onPressed: _skipping
+                ? null
+                : () async {
+                    setState(() => _skipping = true);
+                    try {
+                      await widget.onSkipPlacement();
+                    } finally {
+                      if (mounted) setState(() => _skipping = false);
+                    }
+                  },
+            child: Text(
+              _skipping
+                  ? 'Đang kích hoạt…'
+                  : 'Bỏ qua và sử dụng lộ trình tiêu chuẩn',
+            ),
+          ),
+        ],
       ),
     );
   }

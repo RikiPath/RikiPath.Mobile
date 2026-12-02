@@ -7,6 +7,26 @@ import 'package:rikipath_mobile/features/catalog/domain/jlpt_level_catalog.dart'
 import 'package:rikipath_mobile/features/mock_test/application/mock_test_controller.dart';
 import 'package:rikipath_mobile/features/mock_test/data/api_mock_test_repository.dart';
 import 'package:rikipath_mobile/features/mock_test/domain/mock_test.dart';
+import 'package:rikipath_mobile/features/mock_test/domain/mock_test_v2.dart';
+
+final mockTestV2RepositoryProvider = Provider<MockTestV2Repository?>((ref) {
+  final repo = ref.watch(mockTestRepositoryProvider);
+  return repo is MockTestV2Repository ? repo as MockTestV2Repository : null;
+});
+
+final practiceSetsProvider = FutureProvider.autoDispose
+    .family<List<PracticeSetSummary>, ({int? levelId, String? keyword})>((
+      ref,
+      filter,
+    ) async {
+      ref.watch(authenticatedUserIdProvider);
+      final repo = ref.watch(mockTestV2RepositoryProvider);
+      if (repo == null) return const <PracticeSetSummary>[];
+      return repo.loadPracticeSets(
+        certificateLevelId: filter.levelId,
+        keyword: filter.keyword,
+      );
+    });
 
 class MockTestLevelGroup {
   const MockTestLevelGroup({required this.level, required this.tests});

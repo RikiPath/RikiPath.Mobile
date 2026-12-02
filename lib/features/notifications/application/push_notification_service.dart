@@ -449,42 +449,28 @@ class PushNotificationService {
 
   /// Resolves the in-app route destination from push notification payload data.
   String resolveDeepLink(PushNotificationPayload payload, {String? role}) {
-    final normalizedRole = role?.trim().toLowerCase();
-    final isLearner = normalizedRole == 'learner';
-
-    // 1. Direct screen parameter with ID
     if (payload.screen == 'booking_detail' && payload.bookingId != null) {
-      return isLearner ? AppRoutes.learnerMyCourses : AppRoutes.mentorCohorts;
+      return AppRoutes.learnerMyCourses;
     }
-
     if (payload.screen == 'meeting_room') {
-      return isLearner ? AppRoutes.learnerMyCourses : AppRoutes.mentorCohorts;
+      return AppRoutes.learnerMyCourses;
     }
 
-    // 2. Notification type & Link URL parsing
-    if (payload.type == 'MentorVerificationResult') {
-      return AppRoutes.mentorProfile;
-    }
     if (payload.linkUrl != null && payload.linkUrl!.trim().isNotEmpty) {
       final raw = payload.linkUrl!.trim();
       final parsed = Uri.tryParse(raw);
       final path = (parsed?.path ?? raw).trim();
       final lower = path.toLowerCase();
 
-      if (lower == AppRoutes.mentorAvailability ||
-          lower.startsWith('/mentor-availability')) {
-        return AppRoutes.mentorAvailability;
+      // Strictly block Mentor / Admin / Content Author destinations in Learner Mobile.
+      if (lower.startsWith('/mentor') ||
+          lower.startsWith('/admin') ||
+          lower.startsWith('/content-author') ||
+          lower.startsWith('/author')) {
+        return AppRoutes.home;
       }
-      if (lower == AppRoutes.mentorProfile) {
-        return AppRoutes.mentorProfile;
-      }
-      if (lower == '/mentor/schedule' || lower == AppRoutes.mentorCalendar) {
-        return AppRoutes.mentorCalendar;
-      }
-      if (lower == AppRoutes.mentorAttendanceKpi) {
-        return AppRoutes.mentorAttendanceKpi;
-      }
-      if (lower.startsWith('/subscriptions')) {
+
+      if (lower.startsWith('/subscriptions') || lower.startsWith('/plans')) {
         return AppRoutes.profileSubscriptions;
       }
       final learnerCourseMatch = RegExp(
@@ -493,42 +479,55 @@ class PushNotificationService {
       if (learnerCourseMatch != null) {
         final id = int.tryParse(learnerCourseMatch.group(1)!);
         if (id != null && id > 0) {
-          return isLearner
-              ? AppRoutes.learnerCohortDetail(id)
-              : AppRoutes.mentorCohorts;
+          return AppRoutes.learnerCohortDetail(id);
         }
       }
-      if (lower.startsWith('/cohorts') ||
-          lower.startsWith('/my-courses') ||
-          lower.startsWith('/study-courses')) {
-        return isLearner ? AppRoutes.learnerMyCourses : AppRoutes.mentorCohorts;
-      }
-      if (lower.startsWith('/homework')) {
-        if (!isLearner) {
-          final cohortId = int.tryParse(
-            parsed?.queryParameters['cohortId'] ?? '',
-          );
-          if (cohortId != null && cohortId > 0) {
-            return AppRoutes.mentorCohortDetail(cohortId);
-          }
-          return AppRoutes.mentorCohorts;
-        }
+      if (lower.startsWith('/my-courses') || lower.startsWith('/study-courses')) {
         return AppRoutes.learnerMyCourses;
       }
-      final mentorCohortMatch = RegExp(r'^/mentor/cohorts/(\d+)').firstMatch(lower);
-      if (mentorCohortMatch != null) {
-        final id = int.tryParse(mentorCohortMatch.group(1)!);
-        if (id != null && id > 0) return AppRoutes.mentorCohortDetail(id);
+      if (lower.startsWith('/cohorts')) {
+        return AppRoutes.learnerCohorts;
       }
-      if (lower.startsWith('/mentor/cohorts') ||
-          lower.startsWith('/mentor/complaints') ||
-          lower.startsWith('/mentor/reviews') ||
-          lower.startsWith('/mentor/disputes')) {
-        return AppRoutes.mentorCohorts;
+      if (lower.startsWith('/homework')) {
+        final cohortId = int.tryParse(
+          parsed?.queryParameters['cohortId'] ?? '',
+        );
+        if (cohortId != null && cohortId > 0) {
+          return AppRoutes.learnerCohortDetail(cohortId);
+        }
+        return AppRoutes.homework;
+      }
+      if (lower.startsWith('/daily-srs') ||
+          lower.startsWith('/daily-review') ||
+          lower.startsWith('/review')) {
+        return AppRoutes.dailyReview;
+      }
+      if (lower.startsWith('/practice-sets')) {
+        return AppRoutes.practiceSets;
+      }
+      if (lower.startsWith('/mock-test')) {
+        return AppRoutes.mockTestLibrary;
+      }
+      if (lower.startsWith('/notebook')) {
+        return AppRoutes.notebook;
+      }
+      if (lower.startsWith('/analytics')) {
+        return AppRoutes.analytics;
+      }
+      if (lower.startsWith('/placement')) {
+        return AppRoutes.placementTest;
+      }
+      if (lower.startsWith('/roadmap') || lower.startsWith('/learn')) {
+        return AppRoutes.learnRoadmap;
+      }
+      if (lower.startsWith('/calendar')) {
+        return AppRoutes.calendar;
+      }
+      if (lower.startsWith('/profile')) {
+        return AppRoutes.profile;
       }
     }
 
-    // 3. Fallback to notification inbox
     return AppRoutes.notifications;
   }
 
@@ -554,8 +553,7 @@ class PushNotificationService {
     if (currentUri.toString() == destination) {
       return;
     }
-    if (AppRoutes.isLearnerTabRoot(destination) ||
-        AppRoutes.isMentorTabRoot(destination)) {
+    if (AppRoutes.isLearnerTabRoot(destination)) {
       router.go(destination);
       return;
     }

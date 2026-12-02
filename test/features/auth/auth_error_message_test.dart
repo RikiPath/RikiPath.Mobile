@@ -81,7 +81,7 @@ void main() {
 
     expect(
       message,
-      'Ứng dụng di động hiện chỉ hỗ trợ tài khoản học viên và cố vấn.',
+      'Ứng dụng di động hiện chỉ hỗ trợ tài khoản Học viên.',
     );
     expect(message, isNot(contains('Admin')));
   });

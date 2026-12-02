@@ -186,7 +186,7 @@ void main() {
       },
     );
 
-    test('resolves meeting_room screen to mentorCohorts for mentor role', () {
+    test('resolves meeting_room screen to learnerMyCourses for learner-only app', () {
       final payload = PushNotificationPayload.fromMap({
         'notification': {'title': 'Meeting Ready', 'body': 'Join room now'},
         'data': {
@@ -196,22 +196,22 @@ void main() {
         },
       });
 
-      final route = service.resolveDeepLink(payload, role: 'Mentor');
-      expect(route, equals(AppRoutes.mentorCohorts));
+      final route = service.resolveDeepLink(payload, role: 'Learner');
+      expect(route, equals(AppRoutes.learnerMyCourses));
     });
 
-    test('resolves direct linkUrl when screen is not specified', () {
+    test('blocks mentor-only path to learner home in learner-only app', () {
       final payload = PushNotificationPayload.fromMap({
         'notification': {'title': 'New Update', 'body': 'Check your schedule'},
         'data': {'linkUrl': '/mentor/availability', 'notificationId': '902'},
       });
 
       final route = service.resolveDeepLink(payload);
-      expect(route, equals('/mentor/availability'));
+      expect(route, equals(AppRoutes.home));
     });
 
     test(
-      'mentor verification result opens own profile and ignores untrusted link',
+      'blocks mentor verification admin link to learner home in learner-only app',
       () {
         final payload = PushNotificationPayload.fromMap({
           'data': {
@@ -219,15 +219,15 @@ void main() {
             'linkUrl': '/admin/mentor-verifications?mentorId=7',
           },
         });
-        expect(service.resolveDeepLink(payload), AppRoutes.mentorProfile);
+        expect(service.resolveDeepLink(payload), AppRoutes.home);
       },
     );
 
-    test('rejects arbitrary notification route', () {
+    test('blocks arbitrary admin notification route to learner home', () {
       final payload = PushNotificationPayload.fromMap({
         'data': {'linkUrl': '/admin/mentors'},
       });
-      expect(service.resolveDeepLink(payload), AppRoutes.notifications);
+      expect(service.resolveDeepLink(payload), AppRoutes.home);
     });
 
     test(
@@ -244,7 +244,7 @@ void main() {
     );
 
     test(
-      'maps /my-courses/{id}, /study-courses/{id}, /mentor/complaints/{id}, and /homework?cohortId',
+      'maps /my-courses/{id}, /study-courses/{id}, and /homework?cohortId for Learner',
       () {
         final service = PushNotificationService(apiClient: _FakePushApiClient());
 
@@ -269,20 +269,11 @@ void main() {
         expect(
           service.resolveDeepLink(
             PushNotificationPayload.fromMap({
-              'data': {'linkUrl': '/mentor/complaints/7'},
-            }),
-            role: 'Mentor',
-          ),
-          equals(AppRoutes.mentorCohorts),
-        );
-        expect(
-          service.resolveDeepLink(
-            PushNotificationPayload.fromMap({
               'data': {'linkUrl': '/homework/?cohortId=19'},
             }),
-            role: 'Mentor',
+            role: 'Learner',
           ),
-          equals(AppRoutes.mentorCohortDetail(19)),
+          equals(AppRoutes.learnerCohortDetail(19)),
         );
       },
     );

@@ -1,26 +1,31 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
+import 'package:rikipath_mobile/core/network/media_url_resolver.dart';
 
 /// Shared network audio player backed by `just_audio`, lazily loading on user
 /// tap so unit/widget tests do not touch platform audio channels during build.
-class RikiNetworkAudioPlayer extends StatefulWidget {
+class RikiNetworkAudioPlayer extends ConsumerStatefulWidget {
   const RikiNetworkAudioPlayer({
     required this.audioUrl,
     this.title = 'Nghe đoạn hội thoại JLPT',
+    this.apiBaseUrl,
     super.key,
   });
 
   final String audioUrl;
   final String title;
+  final Uri? apiBaseUrl;
 
   @override
-  State<RikiNetworkAudioPlayer> createState() => _RikiNetworkAudioPlayerState();
+  ConsumerState<RikiNetworkAudioPlayer> createState() =>
+      _RikiNetworkAudioPlayerState();
 }
 
-class _RikiNetworkAudioPlayerState extends State<RikiNetworkAudioPlayer> {
+class _RikiNetworkAudioPlayerState extends ConsumerState<RikiNetworkAudioPlayer> {
   AudioPlayer? _player;
   StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<Duration>? _posSub;
@@ -36,7 +41,8 @@ class _RikiNetworkAudioPlayerState extends State<RikiNetworkAudioPlayer> {
   @override
   void didUpdateWidget(covariant RikiNetworkAudioPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.audioUrl != widget.audioUrl) {
+    if (oldWidget.audioUrl != widget.audioUrl ||
+        oldWidget.apiBaseUrl != widget.apiBaseUrl) {
       unawaited(_resetPlayer());
     }
   }
@@ -81,10 +87,22 @@ class _RikiNetworkAudioPlayerState extends State<RikiNetworkAudioPlayer> {
     }
   }
 
+  Uri? _resolvePlayableUri() {
+    var baseUrl = widget.apiBaseUrl;
+    if (baseUrl == null) {
+      try {
+        baseUrl = ref.read(mediaBaseUrlProvider);
+      } catch (_) {
+        baseUrl = null;
+      }
+    }
+    return MediaUrlResolver.resolveUri(widget.audioUrl, apiBaseUrl: baseUrl);
+  }
+
   Future<void> _togglePlay() async {
     if (_loading) return;
-    final uri = Uri.tryParse(widget.audioUrl.trim());
-    if (uri == null || !uri.hasScheme) {
+    final uri = _resolvePlayableUri();
+    if (uri == null) {
       setState(() => _error = 'Đường dẫn âm thanh không hợp lệ.');
       return;
     }

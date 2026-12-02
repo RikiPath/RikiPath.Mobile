@@ -9,8 +9,6 @@ import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_payment_status_card.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_parity_components.dart';
-import 'package:rikipath_mobile/features/mentor/presentation/widgets/mentor_shared_widgets.dart';
 
 class LearnerMyCoursesScreen extends ConsumerWidget {
   const LearnerMyCoursesScreen({super.key});
@@ -37,6 +35,12 @@ class LearnerMyCoursesScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Lớp đang học của tôi'),
         actions: [
+          IconButton(
+            key: const ValueKey<String>('my_courses_homework_button'),
+            tooltip: 'Bài tập về nhà',
+            icon: const Icon(Icons.assignment_outlined),
+            onPressed: () => context.push(AppRoutes.homework),
+          ),
           TextButton.icon(
             onPressed: () => context.push(AppRoutes.learnerCohorts),
             icon: const Icon(Icons.explore_outlined, size: 18),
@@ -47,13 +51,20 @@ class LearnerMyCoursesScreen extends ConsumerWidget {
       body: SafeArea(
         top: false,
         child: switch (state) {
-          AsyncLoading() => const MentorListSkeleton(
+          AsyncLoading() => const RikiSectionSkeleton(
             key: Key('learner_my_courses_loading'),
+            itemCount: 3,
+            cardHeight: 118,
+            showSearch: false,
+            showFilters: false,
           ),
           AsyncError(:final error) => Center(
-            child: MentorErrorState(
+            child: RikiErrorState(
+              title: context.l10n.toastActionFailedTitle,
               message: appErrorMessage(error, context.l10n),
-              onRetry: ref.read(learnerMyCoursesProvider.notifier).refresh,
+              actionLabel: context.l10n.retry,
+              onAction: ref.read(learnerMyCoursesProvider.notifier).refresh,
+              compact: true,
             ),
           ),
           AsyncData(:final value) => value.isEmpty
@@ -63,10 +74,10 @@ class LearnerMyCoursesScreen extends ConsumerWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const MentorEmptyState(
+                        const RikiEmptyState(
                           icon: Icons.school_outlined,
                           title: 'Bạn chưa tham gia lớp học nào',
-                          description:
+                          message:
                               'Khám phá các lớp ôn JLPT theo nhóm cố định đang mở ghi danh.',
                         ),
                         const SizedBox(height: 16),
@@ -102,12 +113,12 @@ class LearnerMyCoursesScreen extends ConsumerWidget {
                           children: [
                             Row(
                               children: [
-                                MentorStatusBadge(
+                                RikiStatusBadge(
                                   label: '${course.level} · ${course.sessionType}',
                                   color: AppColors.brandPrimary,
                                 ),
                                 const SizedBox(width: 8),
-                                MentorStatusBadge(
+                                RikiStatusBadge(
                                   label: _courseStatusLabel(course.status),
                                   color: course.status == 'Active'
                                       ? AppColors.success

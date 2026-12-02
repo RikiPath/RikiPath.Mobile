@@ -23,8 +23,8 @@ abstract final class AppRoutes {
 
   static const String login = '/auth/login';
   static const String register = '/auth/register';
-  static const String mentorRegister = '$register?intent=mentor';
   static const String forgotPassword = '/auth/forgot-password';
+  static const String resetPassword = '/auth/reset-password';
   static const String verifyEmail = '/auth/verify-email';
   static const String unsupportedRole = '/auth/unsupported-role';
   static const String learnerStartup = '/learner-startup';
@@ -46,20 +46,12 @@ abstract final class AppRoutes {
 
   static bool isShellBranchRoute(String uriOrPath) {
     final path = Uri.tryParse(uriOrPath)?.path ?? uriOrPath;
-    if (path == mentor ||
-        path == mentorCalendar ||
-        path == mentorCohorts ||
-        path.startsWith('$mentorCohorts/') ||
-        path == mentorAvailability ||
-        path == mentorProfile ||
-        path.startsWith('$mentorProfile/')) {
-      return true;
-    }
     if (path == home ||
         path == learn ||
         path.startsWith('$learn/') ||
         path == practice ||
         path == mockTestLibrary ||
+        path == practiceSets ||
         path == writing ||
         path.startsWith('$writing/') ||
         path == notebook ||
@@ -80,15 +72,6 @@ abstract final class AppRoutes {
         path == profile;
   }
 
-  static bool isMentorTabRoot(String uriOrPath) {
-    final path = Uri.tryParse(uriOrPath)?.path ?? uriOrPath;
-    return path == mentor ||
-        path == mentorCalendar ||
-        path == mentorCohorts ||
-        path == mentorAvailability ||
-        path == mentorProfile;
-  }
-
   static const String placementTest = '/placement-test';
 
   static const String meeting = '/meeting';
@@ -98,43 +81,6 @@ abstract final class AppRoutes {
 
   static String meetingRoom(String roomId) =>
       '$meeting/room/${Uri.encodeComponent(roomId)}';
-
-  static const String mentor = '/mentor';
-  static const String mentorApplication = '/mentor-application';
-  static const String mentorAvailabilitySegment = 'availability';
-  static const String mentorAvailability = '$mentor/$mentorAvailabilitySegment';
-  static const String mentorProfileSegment = 'profile';
-  static const String mentorProfile = '$mentor/$mentorProfileSegment';
-  static const String mentorProfileEditSegment = 'edit';
-  static const String mentorProfileEdit =
-      '$mentorProfile/$mentorProfileEditSegment';
-  static const String mentorSettingsSegment = 'settings';
-  static const String mentorSettings = '$mentorProfile/$mentorSettingsSegment';
-  static const String mentorNotificationsSegment = 'notifications';
-  static const String mentorNotifications =
-      '$mentorProfile/$mentorNotificationsSegment';
-  static const String mentorAttendanceKpiSegment = 'attendance-kpi';
-  static const String mentorAttendanceKpi =
-      '$mentor/$mentorAttendanceKpiSegment';
-  static const String mentorCalendarSegment = 'calendar';
-  static const String mentorCalendar = '$mentor/$mentorCalendarSegment';
-  static const String mentorChangePasswordSegment = 'change-password';
-  static const String mentorChangePassword =
-      '$mentor/$mentorChangePasswordSegment';
-  static const String mentorChangeEmailSegment = 'change-email';
-  static const String mentorChangeEmail = '$mentor/$mentorChangeEmailSegment';
-  static const String mentorVerifyEmailSegment = 'verify-email';
-  static const String mentorVerifyEmail = '$mentor/$mentorVerifyEmailSegment';
-  static const String mentorCohortsSegment = 'cohorts';
-  static const String mentorCohortDetailSegment = ':cohortId';
-  static const String mentorCohorts = '$mentor/$mentorCohortsSegment';
-
-  static String mentorCohortDetail(int cohortId) {
-    if (cohortId <= 0) {
-      throw ArgumentError.value(cohortId, 'cohortId', 'Must be positive');
-    }
-    return '$mentorCohorts/$cohortId';
-  }
 
   static const String learnerMentors = '/mentors';
   static const String learnerMentorPublicProfileSegment = ':mentorId';
@@ -146,6 +92,7 @@ abstract final class AppRoutes {
   }
 
   static const String learnerCohorts = '/cohorts';
+  static const String homework = '/homework';
   static const String learnerMyCourses = '/my-courses';
   static const String learnerCohortDetailSegment = ':courseId';
   static String learnerCohortDetail(int courseId) {
@@ -208,6 +155,7 @@ abstract final class AppRoutes {
   static const String textScanSegment = 'scan-text';
   static const String mockTestSegment = 'mock/:testId';
   static const String mockTestLibrarySegment = 'mock-library';
+  static const String practiceSetsSegment = 'practice-sets';
   static const String mockResultSegment = 'result';
   static const String mockDetailedReviewSegment = 'review';
   static const String dailyReview = '$practice/$reviewSegment';
@@ -225,6 +173,7 @@ abstract final class AppRoutes {
   static const String speechPractice = '$practice/$speechSegment';
   static const String textScan = '$practice/$textScanSegment';
   static const String mockTestLibrary = '$practice/$mockTestLibrarySegment';
+  static const String practiceSets = '$practice/$practiceSetsSegment';
   static String mockTest(String testId) =>
       '$practice/mock/${Uri.encodeComponent(testId)}';
   static String mockTestResult(String testId) => '${mockTest(testId)}/result';

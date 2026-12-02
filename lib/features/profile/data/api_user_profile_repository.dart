@@ -4,6 +4,7 @@ import 'package:rikipath_mobile/core/network/api_client.dart';
 import 'package:rikipath_mobile/features/profile/data/user_profile_api_paths.dart';
 import 'package:rikipath_mobile/features/profile/data/user_profile_dtos.dart';
 import 'package:rikipath_mobile/features/profile/data/user_profile_mapper.dart';
+import 'package:rikipath_mobile/features/profile/domain/learner_setup_state.dart';
 import 'package:rikipath_mobile/features/profile/domain/user_profile.dart';
 import 'package:rikipath_mobile/features/profile/domain/user_profile_repository.dart';
 
@@ -13,7 +14,8 @@ class ApiUserProfileRepository
         TargetExamDateProfileRepository,
         ClearTargetExamDateProfileRepository,
         StudyLevelProfileRepository,
-        AtomicLearningGoalProfileRepository {
+        AtomicLearningGoalProfileRepository,
+        LearnerSetupStateRepository {
   const ApiUserProfileRepository(this._apiClient);
 
   final ApiClient _apiClient;
@@ -153,6 +155,32 @@ class ApiUserProfileRepository
       data: request.toJson(),
     );
     return _readProfile(response.data);
+  }
+
+  @override
+  Future<LearnerSetupState> loadSetupState() async {
+    final response = await _apiClient.get<Object?>(
+      UserProfileApiPaths.setupState,
+    );
+    try {
+      return readLearnerSetupStateEnvelope(response.data);
+    } on FormatException {
+      throw const UnknownError(
+        message: 'The learner setup state response did not match the API contract.',
+      );
+    }
+  }
+
+  @override
+  Future<void> setRoadmapMode({required LearningMode mode}) async {
+    await _apiClient.put<Object?>(
+      UserProfileApiPaths.roadmapMode,
+      data: <String, Object?>{
+        'mode': mode == LearningMode.aiPersonalized
+            ? 'AI_PERSONALIZED'
+            : 'STANDARD',
+      },
+    );
   }
 
   UserProfile _readProfile(Object? body) {

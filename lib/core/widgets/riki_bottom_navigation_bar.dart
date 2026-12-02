@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
+import 'package:rikipath_mobile/core/widgets/riki_status_badge.dart';
 
 /// Backward-compatible alias preserved for existing Learner call sites/tests.
 typedef RikiBottomNavigationBar = SakuraBottomNavigation;
@@ -510,12 +511,14 @@ class RikiNavigationDestination {
     required this.icon,
     required this.selectedIcon,
     this.tooltip,
+    this.badgeCount = 0,
   });
 
   final String label;
   final IconData icon;
   final IconData selectedIcon;
   final String? tooltip;
+  final int badgeCount;
 }
 
 /// Individual navigation tab item containing the >=48dp touch area, inactive icon,
@@ -578,10 +581,27 @@ class _NavigationTabItem extends StatelessWidget {
                   child: iconOpacity > 0.01
                       ? Opacity(
                           opacity: iconOpacity,
-                          child: Icon(
-                            destination.icon,
-                            color: inactiveIconColor,
-                            size: largeText ? 18 : 20,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.center,
+                            children: [
+                              Icon(
+                                destination.icon,
+                                color: inactiveIconColor,
+                                size: largeText ? 18 : 20,
+                              ),
+                              if (destination.badgeCount > 0)
+                                Positioned(
+                                  top: -5,
+                                  right: -12,
+                                  child: Transform.scale(
+                                    scale: 0.78,
+                                    child: RikiCountBadge(
+                                      count: destination.badgeCount,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         )
                       : const SizedBox.shrink(),

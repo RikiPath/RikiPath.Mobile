@@ -8,8 +8,10 @@ import 'package:rikipath_mobile/core/errors/app_error_message.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/practice/application/daily_review_controller.dart';
+import 'package:rikipath_mobile/features/practice/application/srs_v2_controller.dart';
 import 'package:rikipath_mobile/features/practice/domain/daily_review.dart';
 import 'package:rikipath_mobile/features/practice/domain/review_quality.dart';
+import 'package:rikipath_mobile/features/practice/presentation/widgets/srs_v2_panels.dart';
 
 class DailyReviewScreen extends ConsumerWidget {
   const DailyReviewScreen({super.key});
@@ -35,18 +37,21 @@ class DailyReviewScreen extends ConsumerWidget {
             icon: const Icon(Icons.arrow_back),
           ),
         ),
-        body: practice.when(
-          loading: () =>
-              RikiFullScreenLoader(title: context.l10n.reviewLoadingTitle),
-          error: (_, _) => _ReviewError(
-            onRetry: ref.read(dailyReviewControllerProvider.notifier).retry,
-          ),
-          data: (state) => state.cards.isEmpty
-              ? const _ReviewEmpty()
-              : state.isComplete
-              ? _ReviewSummary(state: state)
-              : _ReviewCardView(state: state),
-        ),
+        body: ref.watch(srsV2RepositoryProvider) != null
+            ? const SrsV2WorkspaceView()
+            : practice.when(
+                loading: () => RikiFullScreenLoader(
+                  title: context.l10n.reviewLoadingTitle,
+                ),
+                error: (_, _) => _ReviewError(
+                  onRetry: ref.read(dailyReviewControllerProvider.notifier).retry,
+                ),
+                data: (state) => state.cards.isEmpty
+                    ? const _ReviewEmpty()
+                    : state.isComplete
+                    ? _ReviewSummary(state: state)
+                    : _ReviewCardView(state: state),
+              ),
       ),
     );
   }
@@ -398,6 +403,7 @@ String _contentTypeLabel(DailyReviewContentType contentType) =>
       DailyReviewContentType.vocabulary => 'Vocabulary',
       DailyReviewContentType.kanji => 'Kanji',
       DailyReviewContentType.grammar => 'Grammar',
+      DailyReviewContentType.custom => 'Custom',
     };
 
 class _ReviewEmpty extends StatelessWidget {

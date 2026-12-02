@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/core/network/safe_external_http_uri.dart';
 import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/study_cohort.dart';
+import 'package:rikipath_mobile/features/meeting/domain/meeting_models.dart';
 import 'package:rikipath_mobile/features/meeting/domain/upcoming_meeting.dart';
-import 'package:rikipath_mobile/features/mentor/domain/mentor_dashboard.dart';
 
 final meetingNowProvider = Provider<DateTime>((ref) => DateTime.now());
 

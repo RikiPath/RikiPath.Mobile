@@ -836,22 +836,45 @@ class _MockOrderingWidget extends StatelessWidget {
     return question.options.map((o) => o.content).toList();
   }
 
+  int? get _starSlotIndex {
+    final raw =
+        question.interactionData?['starIndex'] ??
+        question.interactionData?['starPosition'];
+    if (raw is num) {
+      final zeroBased = raw.toInt() - 1;
+      if (zeroBased >= 0) return zeroBased;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final remainingTokens = List<String>.from(_availableTokens);
     for (final token in currentSelection) {
       remainingTokens.remove(token);
     }
+    final starIndex = _starSlotIndex;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Thứ tự đã sắp xếp:',
-          style: AppTypography.badgeText.copyWith(
-            color: AppColors.brandPrimary,
-            fontWeight: FontWeight.w700,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Thứ tự đã sắp xếp:',
+                style: AppTypography.badgeText.copyWith(
+                  color: AppColors.brandPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (starIndex != null)
+              RikiStatusBadge(
+                label: '★ Vị trí số ${starIndex + 1}',
+                tone: RikiStatusTone.warning,
+              ),
+          ],
         ),
         const SizedBox(height: AppSpacing.space2),
         Container(
@@ -878,7 +901,17 @@ class _MockOrderingWidget extends StatelessWidget {
                   children: [
                     for (int i = 0; i < currentSelection.length; i++)
                       ActionChip(
-                        label: Text('${i + 1}. ${currentSelection[i]}'),
+                        backgroundColor: i == starIndex
+                            ? AppColors.warningBackground
+                            : null,
+                        side: i == starIndex
+                            ? const BorderSide(color: AppColors.warningBorder)
+                            : null,
+                        label: Text(
+                          i == starIndex
+                              ? '★ ${currentSelection[i]}'
+                              : '${i + 1}. ${currentSelection[i]}',
+                        ),
                         avatar: const Icon(Icons.close, size: 14),
                         onPressed: onChanged == null
                             ? null

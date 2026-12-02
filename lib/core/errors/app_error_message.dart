@@ -155,7 +155,7 @@ const Map<String, String> _codeMessages = {
       'Bạn đang có một yêu cầu chuyển lớp chờ duyệt.',
   // Homework (PR #70 + Cohort).
   'HOMEWORK_AI_DRAFT_UNAVAILABLE':
-      'Chưa tạo được gợi ý chấm bằng AI. Mentor có thể xem bài nộp và chấm trực tiếp.',
+      'Chưa tạo được gợi ý chấm bằng AI. Giáo viên có thể xem bài nộp và chấm trực tiếp.',
   'HOMEWORK_SUBMISSION_CHANGED':
       'Học viên vừa nộp phiên bản mới. Vui lòng tải lại trước khi công bố điểm.',
   'HOMEWORK_ALREADY_GRADED':
@@ -178,20 +178,20 @@ const Map<String, String> _codeMessages = {
   'COHORT_PAYMENT_PENDING':
       'Lớp đang có giao dịch chờ thanh toán. Vui lòng thử lại sau.',
   'COHORT_PAYMENT_REVIEW_OPEN':
-      'Lớp đang có giao dịch chờ Admin xem xét.',
+      'Lớp đang có giao dịch chờ Quản trị viên xem xét.',
   'COHORT_ALREADY_STARTED': 'Lớp đã bắt đầu nên không thể thay đổi lịch.',
   'COHORT_SCHEDULE_REQUEST_REASON_REQUIRED':
       'Vui lòng nhập lý do cho yêu cầu.',
   // Cohort reviews & complaints.
   'COHORT_REVIEW_NOT_ELIGIBLE':
-      'Bạn chỉ có thể đánh giá Mentor đã dạy bạn ít nhất một buổi.',
+      'Bạn chỉ có thể đánh giá Giáo viên đã dạy bạn ít nhất một buổi.',
   'COHORT_REVIEW_DUPLICATE':
-      'Bạn đã đánh giá Mentor này. Bạn có thể chỉnh sửa đánh giá hiện có.',
+      'Bạn đã đánh giá Giáo viên này. Bạn có thể chỉnh sửa đánh giá hiện có.',
   'COHORT_REVIEW_COMMENT_TOO_LONG':
       'Nội dung nhận xét vượt quá giới hạn ký tự cho phép.',
   'COMPLAINT_REFUND_REVIEW_NOT_ALLOWED':
       'Không thể gửi yêu cầu xem xét hoàn tiền cho trạng thái đơn hiện tại.',
-  'COMPLAINT_ALREADY_DECIDED': 'Khiếu nại này đã có quyết định từ Admin.',
+  'COMPLAINT_ALREADY_DECIDED': 'Khiếu nại này đã có quyết định từ Quản trị viên.',
   'COMPLAINT_EVIDENCE_INVALID':
       'Tệp minh chứng không hợp lệ (hỗ trợ PDF/PNG/JPG ≤10MB).',
   'COMPLAINT_MENTOR_RESPONSE_NOT_ALLOWED':

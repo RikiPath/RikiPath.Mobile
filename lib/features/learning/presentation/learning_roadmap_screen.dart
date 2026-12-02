@@ -6,16 +6,23 @@ import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/errors/api_error.dart';
 import 'package:rikipath_mobile/core/errors/app_error_message.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
+import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_loading.dart';
 import 'package:rikipath_mobile/features/learning/application/learning_path_controller.dart';
 import 'package:rikipath_mobile/features/learning/application/standard_roadmap_controller.dart';
 import 'package:rikipath_mobile/features/learning/domain/learning_path_repository.dart';
 import 'package:rikipath_mobile/features/learning/domain/recommended_learning_path.dart';
 import 'package:rikipath_mobile/features/learning/domain/standard_roadmap.dart';
+import 'package:rikipath_mobile/features/learning/domain/standard_roadmap_repository.dart';
+import 'package:rikipath_mobile/features/learning/presentation/widgets/adaptive_roadmap_sections.dart';
 import 'package:rikipath_mobile/features/learning/presentation/widgets/learning_header.dart';
 import 'package:rikipath_mobile/features/learning/presentation/widgets/learning_state_views.dart';
 import 'package:rikipath_mobile/features/learning/presentation/widgets/standard_roadmap_view.dart';
 import 'package:rikipath_mobile/features/placement_test/application/placement_test_controller.dart';
+import 'package:rikipath_mobile/features/placement_test/domain/placement_test_repository.dart';
+import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
+import 'package:rikipath_mobile/features/profile/domain/user_profile.dart';
+import 'package:rikipath_mobile/features/profile/domain/user_profile_repository.dart';
 
 class LearningRoadmapScreen extends ConsumerStatefulWidget {
   const LearningRoadmapScreen({this.aiOnly = false, super.key});
@@ -29,6 +36,8 @@ class LearningRoadmapScreen extends ConsumerStatefulWidget {
 
 class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
   bool _isPreparingPreview = false;
+  bool _isSwitchingMode = false;
+  LearningMode? _selectedMode;
   String? _previewError;
   int? _updatingDay;
   String? _dayError;
@@ -70,15 +79,65 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
         top: false,
         child: roadmapState.when(
           loading: () => const LearningLoadingView(),
-          error: (error, _) => LearningErrorView(
+          error: (error, _) {
+            final code = error is ApiError ? error.errorCode : null;
+            if (code == 'STUDY_LEVEL_REQUIRED') {
+              return _SetupRequiredRoadmapView(
+                title: 'Bắt đầu hành trình chinh phục JLPT',
+                description:
+                    'Thiết lập mục tiêu JLPT (N5–N2) và thời lượng học mỗi ngày trước khi mở lộ trình.',
+                primaryLabel: 'Đặt mục tiêu JLPT',
+                onPrimary: () =>
+                    context.push('${AppRoutes.onboarding}?from=roadmap'),
+              );
+            }
+            if (code == 'STANDARD_ROADMAP_PLACEMENT_REQUIRED' ||
+                code == 'PLACEMENT_IN_PROGRESS' ||
+                code == 'PLACEMENT_PENDING_SUBMISSION') {
+            return _SetupRequiredRoadmapView(
+              title: code == 'PLACEMENT_IN_PROGRESS'
+                  ? 'Hoàn tất bài đánh giá năng lực để mở lộ trình'
+                  : 'Chọn cách bắt đầu lộ trình JLPT của bạn',
+              description:
+                  'Làm bài đánh giá năng lực để mở khóa lộ trình cá nhân hóa AI, hoặc bỏ qua để học ngay theo lộ trình tiêu chuẩn.',
+              primaryLabel: code == 'PLACEMENT_IN_PROGRESS'
+                  ? 'Tiếp tục đánh giá năng lực'
+                  : 'Bắt đầu đánh giá năng lực',
+              onPrimary: () => context.push(AppRoutes.placementTest),
+              secondaryLabel: 'Bỏ qua và sử dụng lộ trình tiêu chuẩn',
+              onSecondary: () async {
+                final repo = ref.read(placementTestRepositoryProvider);
+                final roadmapRepo = ref.read(standardRoadmapRepositoryProvider);
+                if (repo is PlacementSkipRepository) {
+                  await (repo as PlacementSkipRepository).skip();
+                } else if (roadmapRepo is AdaptiveRoadmapRepository) {
+                  await (roadmapRepo as AdaptiveRoadmapRepository).activate();
+                }
+                ref.invalidate(placementTestStatusProvider);
+                ref.invalidate(learnerSetupStateProvider);
+                ref.invalidate(standardRoadmapProvider);
+              },
+            );
+          }
+          return LearningErrorView(
             onRetry: () => ref.invalidate(standardRoadmapProvider),
-          ),
-          data: (data) => StandardRoadmapView(
-            showStandard: !widget.aiOnly,
-            roadmap: data,
-            onOpenLesson: (lessonId) =>
-                context.push(AppRoutes.lesson(lessonId)),
-            onRefresh: () => _refresh(ref),
+          );
+        },
+        data: (data) => StandardRoadmapView(
+          showStandard:
+              !widget.aiOnly &&
+              (_selectedMode ?? data.learningMode) != LearningMode.aiPersonalized,
+          roadmap: data,
+          selectedMode: widget.aiOnly
+              ? LearningMode.aiPersonalized
+              : (_selectedMode ?? data.learningMode),
+          isSwitchingMode: _isSwitchingMode,
+          onSwitchMode: widget.aiOnly ? null : _switchMode,
+          onOpenCheckpoint: _openCheckpointSheet,
+          onShowAiHistory: _showAiHistorySheet,
+          onOpenLesson: (lessonId) =>
+              context.push(AppRoutes.lesson(lessonId)),
+          onRefresh: () => _refresh(ref),
             canGenerateAiPath: eligible,
             hasCompletedPlacement: placement?.hasCompletedPlacementTest == true,
             isGeneratingAiPath: pathState.isLoading || _isPreparingPreview,
@@ -116,6 +175,71 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
           subtitle: context.l10n.loadingOverlayCompletingSubtitle,
         ),
       ],
+    );
+  }
+
+  Future<void> _switchMode(LearningMode nextMode) async {
+    if (_isSwitchingMode) return;
+    setState(() {
+      _isSwitchingMode = true;
+      _selectedMode = nextMode;
+    });
+    try {
+      final profileRepo = ref.read(userProfileRepositoryProvider);
+      if (profileRepo is LearnerSetupStateRepository) {
+        await (profileRepo as LearnerSetupStateRepository).setRoadmapMode(
+          mode: nextMode,
+        );
+        ref.invalidate(userProfileControllerProvider);
+        ref.invalidate(learnerSetupStateProvider);
+        ref.invalidate(standardRoadmapProvider);
+      }
+      if (!mounted) return;
+      ref.read(rikiToastServiceProvider.notifier).success(
+            title: nextMode == LearningMode.aiPersonalized
+                ? 'Đã chuyển sang Lộ trình cá nhân hóa AI'
+                : 'Đã chuyển sang Lộ trình hệ thống đề xuất',
+          );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _selectedMode = null);
+      ref.read(rikiToastServiceProvider.notifier).error(
+            title: context.l10n.toastActionFailedTitle,
+            description: appErrorMessage(
+              error,
+              context.l10n,
+              fallback: 'Không thể chuyển chế độ lộ trình.',
+            ),
+          );
+    } finally {
+      if (mounted) setState(() => _isSwitchingMode = false);
+    }
+  }
+
+  Future<void> _openCheckpointSheet(RoadmapCheckpoint checkpoint) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => RoadmapCheckpointSheet(
+        checkpoint: checkpoint,
+        onCompleted: () {
+          ref.invalidate(standardRoadmapProvider);
+          ref.invalidate(learnerSetupStateProvider);
+        },
+      ),
+    );
+  }
+
+  Future<void> _showAiHistorySheet() async {
+    final repo = ref.read(learningPathRepositoryProvider);
+    if (repo is! LearningPathVersionRepository) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => AiRoadmapHistorySheet(
+        repository: repo as LearningPathVersionRepository,
+      ),
     );
   }
 
@@ -353,6 +477,120 @@ class _LearningPathPreviewDialogState
             child: Text(context.l10n.confirm),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SetupRequiredRoadmapView extends StatefulWidget {
+  const _SetupRequiredRoadmapView({
+    required this.title,
+    required this.description,
+    required this.primaryLabel,
+    required this.onPrimary,
+    this.secondaryLabel,
+    this.onSecondary,
+  });
+
+  final String title;
+  final String description;
+  final String primaryLabel;
+  final VoidCallback onPrimary;
+  final String? secondaryLabel;
+  final Future<void> Function()? onSecondary;
+
+  @override
+  State<_SetupRequiredRoadmapView> createState() =>
+      _SetupRequiredRoadmapViewState();
+}
+
+class _SetupRequiredRoadmapViewState extends State<_SetupRequiredRoadmapView> {
+  bool _busy = false;
+  String? _error;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.space5),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 460),
+          padding: const EdgeInsets.all(AppSpacing.space5),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(
+                Icons.route_rounded,
+                size: 40,
+                color: AppColors.primary,
+              ),
+              const SizedBox(height: AppSpacing.space3),
+              Text(
+                widget.title,
+                style: AppTypography.sectionTitle,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.space2),
+              Text(
+                widget.description,
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: AppSpacing.space3),
+                Text(
+                  _error!,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.error,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.space5),
+              FilledButton(
+                onPressed: _busy ? null : widget.onPrimary,
+                child: Text(widget.primaryLabel),
+              ),
+              if (widget.secondaryLabel != null &&
+                  widget.onSecondary != null) ...[
+                const SizedBox(height: AppSpacing.space2),
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          setState(() {
+                            _busy = true;
+                            _error = null;
+                          });
+                          try {
+                            await widget.onSecondary!();
+                          } catch (_) {
+                            if (mounted) {
+                              setState(() {
+                                _error =
+                                    'Chưa lưu được lựa chọn bỏ qua đánh giá năng lực. Vui lòng thử lại.';
+                              });
+                            }
+                          } finally {
+                            if (mounted) setState(() => _busy = false);
+                          }
+                        },
+                  child: Text(
+                    _busy ? 'Đang kích hoạt…' : widget.secondaryLabel!,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
