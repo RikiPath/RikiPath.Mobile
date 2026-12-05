@@ -10,6 +10,7 @@ export 'riki_card.dart';
 export 'riki_checkbox_row.dart';
 export 'riki_confirmation_dialog.dart';
 export 'riki_feature_visuals.dart';
+export 'riki_filter_dropdown.dart';
 export 'riki_progress_indicator.dart';
 export 'riki_language_switcher.dart';
 export 'riki_learner_header.dart';

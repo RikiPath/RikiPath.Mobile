@@ -82,7 +82,7 @@ class _CohortTransferSectionState extends ConsumerState<CohortTransferSection> {
       });
       ref.read(rikiToastServiceProvider.notifier).success(
         title: 'Đã gửi yêu cầu chuyển lớp',
-        description: 'Admin sẽ xem xét và thông báo kết quả cho bạn.',
+        description: 'Yêu cầu sẽ được xem xét và thông báo kết quả cho bạn.',
       );
     } catch (error) {
       if (!mounted) return;
@@ -152,7 +152,7 @@ class _CohortTransferSectionState extends ConsumerState<CohortTransferSection> {
           const SizedBox(height: 4),
           Text(
             'Mentor chính: ${course.mentorName.isEmpty ? 'Chưa phân công' : course.mentorName} · Lớp hiện tại #${course.cohortId}. '
-            'Admin xem xét sức chứa, lịch, cấp độ và chính sách; lịch sử điểm danh và BTVN được giữ nguyên.',
+            'Sức chứa, lịch học, cấp độ và chính sách sẽ được xem xét; lịch sử điểm danh và BTVN được giữ nguyên.',
             style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 4),
@@ -172,7 +172,7 @@ class _CohortTransferSectionState extends ConsumerState<CohortTransferSection> {
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Lớp muốn chuyển đến (không bắt buộc)'),
               items: [
-                const DropdownMenuItem<int?>(value: null, child: Text('Nhờ Admin chọn lớp phù hợp')),
+                const DropdownMenuItem<int?>(value: null, child: Text('Nhờ sắp xếp lớp phù hợp')),
                 for (final c in candidates)
                   DropdownMenuItem<int?>(
                     value: c.id,
@@ -261,7 +261,7 @@ class _CohortTransferSectionState extends ConsumerState<CohortTransferSection> {
                 ],
               ),
               Text(
-                '${r.sourceCohortName ?? '#${r.sourceCohortId}'} → ${r.targetCohortName ?? r.requestedTargetCohortName ?? 'Admin chọn lớp'}',
+                '${r.sourceCohortName ?? '#${r.sourceCohortId}'} → ${r.targetCohortName ?? r.requestedTargetCohortName ?? 'Chờ sắp xếp lớp phù hợp'}',
                 style: AppTypography.bodySmall,
               ),
               Text('Lý do: ${r.reason}', style: AppTypography.bodySmall),

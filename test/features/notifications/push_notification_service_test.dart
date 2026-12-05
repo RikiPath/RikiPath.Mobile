@@ -275,6 +275,33 @@ void main() {
           ),
           equals(AppRoutes.learnerCohortDetail(19)),
         );
+        expect(
+          service.resolveDeepLink(
+            PushNotificationPayload.fromMap({
+              'data': {'linkUrl': '/teacher-learning'},
+            }),
+            role: 'Learner',
+          ),
+          equals(AppRoutes.teacherLearning),
+        );
+        expect(
+          service.resolveDeepLink(
+            PushNotificationPayload.fromMap({
+              'data': {'linkUrl': '/mentors'},
+            }),
+            role: 'Learner',
+          ),
+          equals(AppRoutes.learnerMentors),
+        );
+        expect(
+          service.resolveDeepLink(
+            PushNotificationPayload.fromMap({
+              'data': {'linkUrl': '/mentors/12'},
+            }),
+            role: 'Learner',
+          ),
+          equals(AppRoutes.learnerMentorPublicProfile(12)),
+        );
       },
     );
 

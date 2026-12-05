@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
-import 'package:rikipath_mobile/core/localization/localization.dart';
-import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_scroll_scaffold.dart';
 import 'package:rikipath_mobile/features/analytics/application/analytics_controller.dart';
 import 'package:rikipath_mobile/features/analytics/domain/learner_analytics.dart';
@@ -18,10 +16,6 @@ import 'package:rikipath_mobile/features/home/presentation/widgets/home_header.d
 import 'package:rikipath_mobile/features/learning/application/learner_journey_controller.dart';
 import 'package:rikipath_mobile/features/learning/application/learning_controller.dart';
 import 'package:rikipath_mobile/features/learning/application/standard_roadmap_controller.dart';
-import 'package:rikipath_mobile/features/meeting/application/meeting_link_launcher.dart';
-import 'package:rikipath_mobile/features/meeting/application/upcoming_meeting_provider.dart';
-import 'package:rikipath_mobile/features/meeting/domain/meeting_native_rollout.dart';
-import 'package:rikipath_mobile/features/meeting/domain/meeting_room.dart';
 import 'package:rikipath_mobile/features/notifications/application/notification_controller.dart';
 import 'package:rikipath_mobile/features/practice/application/daily_review_controller.dart';
 
@@ -103,7 +97,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : null;
     final dailyReviewState = ref.watch(dailyReviewControllerProvider);
     final notificationState = ref.watch(notificationControllerProvider);
-    final upcomingMeetingState = ref.watch(upcomingMeetingProvider);
     final sidebarCounters = ref.watch(sidebarCountersProvider).value;
     final pendingMoment = _selectVisibleMoment(
       ref.watch(pendingLearningMomentsProvider).value,
@@ -132,7 +125,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           analyticsState: analyticsState,
           roadmapState: roadmapState,
           dailyReviewState: dailyReviewState,
-          upcomingMeetingState: upcomingMeetingState,
           srsDueCount: sidebarCounters?.srsDueCount ?? 0,
           homeworkPendingCount: sidebarCounters?.homeworkPendingCount ?? 0,
           pendingMoment: pendingMoment,
@@ -175,10 +167,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           onOpenAnalytics: () => context.push(AppRoutes.analytics),
           onOpenCalendarDate: (date) =>
               context.push(AppRoutes.calendarOn(date)),
-          onOpenMeeting: () => context.push(AppRoutes.learnerMyCourses),
-          onOpenMeetingDetail: (courseId) =>
-              context.push(AppRoutes.learnerCohortDetail(courseId)),
-          onJoinMeeting: (uri) => _openMeeting(ref, context, uri),
+          onOpenTeacherLearning: () => context.push(AppRoutes.teacherLearning),
           onOpenVocabulary: () => context.push(AppRoutes.vocabulary),
           onOpenGrammar: () => context.push(AppRoutes.grammar),
           onOpenWriting: () => context.push(AppRoutes.writingHiragana),
@@ -186,31 +175,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     );
   }
-}
-
-Future<void> _openMeeting(WidgetRef ref, BuildContext context, Uri uri) async {
-  final room = MeetingRoomReference.resolve(webUri: uri);
-  if (MeetingNativeRollout.isEnabled) {
-    if (room == null) {
-      ref
-          .read(rikiToastServiceProvider.notifier)
-          .error(
-            title: context.l10n.meetingOpenFailedTitle,
-            description: context.l10n.meetingLinkInvalid,
-          );
-      return;
-    }
-    await context.push(AppRoutes.meetingRoom(room.roomId), extra: room);
-    return;
-  }
-  final opened = await ref.read(meetingLinkLauncherProvider).open(uri);
-  if (opened || !context.mounted) return;
-  ref
-      .read(rikiToastServiceProvider.notifier)
-      .error(
-        title: context.l10n.meetingOpenFailedTitle,
-        description: context.l10n.meetingOpenFailedDescription,
-      );
 }
 
 Future<void> _refreshLiveData(WidgetRef ref) async {

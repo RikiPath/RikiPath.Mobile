@@ -252,9 +252,9 @@ class _CohortComplaintSectionState
                 contentPadding: EdgeInsets.zero,
                 value: _refundReview,
                 onChanged: (v) => _draftChanged(() => _refundReview = v),
-                title: const Text('Đề nghị Admin xem xét hoàn tiền'),
+                title: const Text('Đề nghị xem xét hoàn tiền'),
                 subtitle: const Text(
-                  'Admin sẽ kiểm tra giao dịch trước khi quyết định.',
+                  'Giao dịch sẽ được kiểm tra trước khi phản hồi quyết định.',
                 ),
               ),
             ),
@@ -339,7 +339,7 @@ class _CohortComplaintSectionState
                       ),
                     if (c.decision != null)
                       Text(
-                        'Kết luận của Admin: ${c.decision}',
+                        'Kết luận phản hồi: ${c.decision}',
                         style: AppTypography.bodySmall.copyWith(
                           fontWeight: FontWeight.w600,
                         ),

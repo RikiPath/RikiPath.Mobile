@@ -115,7 +115,7 @@ class _LearnerCohortDetailScreenState
   };
 
   static String _retakeStatusLabel(String status) => switch (status) {
-    'Pending' => 'Chờ Admin duyệt',
+    'Pending' => 'Đang chờ duyệt',
     'Approved' => 'Đã duyệt',
     'Rejected' => 'Bị từ chối',
     _ => status,
@@ -224,7 +224,7 @@ class _LearnerCohortDetailScreenState
       setState(() => _retakeEvidence = null);
       ref
           .read(rikiToastServiceProvider.notifier)
-          .success(title: 'Đã gửi yêu cầu hỗ trợ JLPT lên Admin.');
+          .success(title: 'Đã gửi yêu cầu hỗ trợ thi JLPT.');
     } on ConflictError {
       _triggerConflictLock();
     } catch (error) {
@@ -254,6 +254,7 @@ class _LearnerCohortDetailScreenState
             child: const Text('Đóng'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () => Navigator.of(ctx).pop(controller.text),
             child: const Text('Xác nhận hủy'),
           ),
@@ -356,7 +357,7 @@ class _LearnerCohortDetailScreenState
           const SizedBox(height: 8),
           Text(course.name, style: AppTypography.sectionTitle),
           Text(
-            'Mentor: ${course.mentorName}',
+            'Giáo viên: ${course.mentorName}',
             style: AppTypography.bodySmall,
           ),
           Text(
@@ -675,7 +676,7 @@ class _LearnerCohortDetailScreenState
                   ),
                   ElevatedButton(
                     onPressed: () => _submitRetake(course),
-                    child: const Text('Gửi Admin xét duyệt'),
+                    child: const Text('Gửi xét duyệt'),
                   ),
                 ],
               ),
@@ -687,7 +688,7 @@ class _LearnerCohortDetailScreenState
                 style: AppTypography.cardTitle,
               ),
               if (r.reason.isNotEmpty) Text('Tường trình: ${r.reason}'),
-              if (r.response != null) Text('Quyết định Admin: ${r.response!}'),
+              if (r.response != null) Text('Phản hồi xét duyệt: ${r.response!}'),
               if (r.mentorSupportPlan != null)
                 Container(
                   margin: const EdgeInsets.only(top: 6),

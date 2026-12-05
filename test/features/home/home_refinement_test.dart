@@ -233,11 +233,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(practiceCard, findsOneWidget);
 
-      // 3. Phòng họp fallback
-      final meetingCard = find.byKey(const ValueKey('home_meeting_fallback_card'));
-      await tester.scrollUntilVisible(meetingCard, 200);
+      // 3. Học cùng Giáo viên (replaces legacy Phòng họp fallback)
+      expect(
+        find.byKey(const ValueKey('home_meeting_fallback_card')),
+        findsNothing,
+      );
+      final teacherLearningCard = find.byKey(
+        const ValueKey('home_teacher_learning_card'),
+      );
+      await tester.scrollUntilVisible(teacherLearningCard, 200);
       await tester.pumpAndSettle();
-      expect(meetingCard, findsOneWidget);
+      expect(teacherLearningCard, findsOneWidget);
+      expect(find.text('Học cùng Giáo viên'), findsOneWidget);
 
       // 4. Sổ từ cá nhân
       final notebookCard = find.byKey(const ValueKey('home_notebook_shortcut'));

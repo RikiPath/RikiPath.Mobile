@@ -90,52 +90,37 @@ class NotificationsScreen extends ConsumerWidget {
                       AppSpacing.space4,
                       AppSpacing.space1,
                     ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _FilterChip(
-                              chipKey: const ValueKey<String>(
-                                'notif_filter_all',
-                              ),
-                              label: 'Tất cả',
-                              selected: data.filter == NotificationFilter.all,
-                              onSelected: () => ref
-                                  .read(notificationControllerProvider.notifier)
-                                  .setFilter(NotificationFilter.all),
-                            ),
-                            const SizedBox(width: AppSpacing.space2),
-                            _FilterChip(
-                              chipKey: const ValueKey<String>(
-                                'notif_filter_unread',
-                              ),
-                              label: data.unreadCount != null
-                                  ? 'Chưa đọc (${data.unreadCount})'
-                                  : 'Chưa đọc',
-                              selected: data.filter == NotificationFilter.unread,
-                              onSelected: () => ref
-                                  .read(notificationControllerProvider.notifier)
-                                  .setFilter(NotificationFilter.unread),
-                            ),
-                            const SizedBox(width: AppSpacing.space2),
-                            _FilterChip(
-                              chipKey: const ValueKey<String>(
-                                'notif_filter_actionable',
-                              ),
-                              label: data.actionableCount > 0
-                                  ? 'Cần xử lý (${data.actionableCount})'
-                                  : 'Cần xử lý',
-                              selected:
-                                  data.filter == NotificationFilter.actionable,
-                              onSelected: () => ref
-                                  .read(notificationControllerProvider.notifier)
-                                  .setFilter(NotificationFilter.actionable),
-                            ),
-                          ],
+                    child: RikiFilterDropdown<NotificationFilter>(
+                      key: const ValueKey<String>('notif_filter_dropdown'),
+                      label: 'Lọc thông báo',
+                      value: data.filter,
+                      isActive: data.filter != NotificationFilter.all,
+                      options: <RikiFilterOption<NotificationFilter>>[
+                        const RikiFilterOption<NotificationFilter>(
+                          key: ValueKey<String>('notif_filter_all'),
+                          value: NotificationFilter.all,
+                          label: 'Tất cả',
                         ),
-                      ),
+                        RikiFilterOption<NotificationFilter>(
+                          key: const ValueKey<String>('notif_filter_unread'),
+                          value: NotificationFilter.unread,
+                          label: data.unreadCount != null
+                              ? 'Chưa đọc (${data.unreadCount})'
+                              : 'Chưa đọc',
+                        ),
+                        RikiFilterOption<NotificationFilter>(
+                          key: const ValueKey<String>(
+                            'notif_filter_actionable',
+                          ),
+                          value: NotificationFilter.actionable,
+                          label: data.actionableCount > 0
+                              ? 'Cần xử lý (${data.actionableCount})'
+                              : 'Cần xử lý',
+                        ),
+                      ],
+                      onChanged: (next) => ref
+                          .read(notificationControllerProvider.notifier)
+                          .setFilter(next),
                     ),
                   ),
                 if (data.isUnreadCountUnavailable)
@@ -270,30 +255,6 @@ class NotificationsScreen extends ConsumerWidget {
     ref
         .read(rikiToastServiceProvider.notifier)
         .error(title: context.l10n.notificationsUpdateFailed);
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.chipKey,
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final ValueKey<String> chipKey;
-  final String label;
-  final bool selected;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return ChoiceChip(
-      key: chipKey,
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onSelected(),
-    );
   }
 }
 

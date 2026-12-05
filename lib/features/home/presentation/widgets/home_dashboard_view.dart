@@ -11,8 +11,6 @@ import 'package:rikipath_mobile/features/home/presentation/widgets/learning_mome
 import 'package:rikipath_mobile/features/learning/domain/learner_journey.dart';
 import 'package:rikipath_mobile/features/learning/domain/learning_snapshot.dart';
 import 'package:rikipath_mobile/features/learning/domain/standard_roadmap.dart';
-import 'package:rikipath_mobile/features/meeting/domain/upcoming_meeting.dart';
-import 'package:rikipath_mobile/features/meeting/presentation/meeting_home_section.dart';
 import 'package:rikipath_mobile/features/practice/application/daily_review_controller.dart';
 
 class HomeDashboardView extends StatelessWidget {
@@ -23,7 +21,6 @@ class HomeDashboardView extends StatelessWidget {
     required this.analyticsState,
     this.roadmapState,
     required this.dailyReviewState,
-    required this.upcomingMeetingState,
     required this.onRefreshLive,
     required this.onRetryHome,
     required this.onRetryLearning,
@@ -36,9 +33,7 @@ class HomeDashboardView extends StatelessWidget {
     required this.onOpenReview,
     required this.onOpenAnalytics,
     this.onOpenCalendarDate,
-    required this.onOpenMeeting,
-    required this.onOpenMeetingDetail,
-    required this.onJoinMeeting,
+    required this.onOpenTeacherLearning,
     this.onOpenVocabulary,
     this.onOpenGrammar,
     this.onOpenWriting,
@@ -56,7 +51,6 @@ class HomeDashboardView extends StatelessWidget {
   final AsyncValue<LearnerAnalytics> analyticsState;
   final AsyncValue<StandardRoadmap>? roadmapState;
   final AsyncValue<DailyReviewState> dailyReviewState;
-  final AsyncValue<UpcomingMeeting?> upcomingMeetingState;
   final Future<void> Function() onRefreshLive;
   final VoidCallback onRetryHome;
   final VoidCallback onRetryLearning;
@@ -69,9 +63,7 @@ class HomeDashboardView extends StatelessWidget {
   final VoidCallback onOpenReview;
   final VoidCallback onOpenAnalytics;
   final ValueChanged<DateTime>? onOpenCalendarDate;
-  final VoidCallback onOpenMeeting;
-  final ValueChanged<int> onOpenMeetingDetail;
-  final ValueChanged<Uri> onJoinMeeting;
+  final VoidCallback onOpenTeacherLearning;
   final VoidCallback? onOpenVocabulary;
   final VoidCallback? onOpenGrammar;
   final VoidCallback? onOpenWriting;
@@ -204,22 +196,26 @@ class HomeDashboardView extends StatelessWidget {
             child: _PracticeSections(
               dailyReviewState: dailyReviewState,
               srsDueCount: srsDueCount,
-              homeworkPendingCount: homeworkPendingCount,
               onOpenReview: onOpenReview,
               onOpenPractice: onOpenPractice,
-              onOpenMeeting: onOpenMeeting,
             ),
           ),
           const SizedBox(height: AppSpacing.space3),
 
-          // 8. Meeting section
+          // 8. Học cùng Giáo viên entry (replaces legacy Meeting Room card)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
-            child: MeetingHomeSection(
-              state: upcomingMeetingState,
-              onOpenMeeting: onOpenMeeting,
-              onOpenDetail: onOpenMeetingDetail,
-              onJoin: onJoinMeeting,
+            child: SakuraNavigationCard(
+              key: const ValueKey<String>('home_teacher_learning_card'),
+              icon3d: Sakura3DIconType.mentor,
+              fallbackIcon: Icons.school_outlined,
+              title: context.l10n.homeTeacherLearningTitle,
+              description: context.l10n.homeTeacherLearningDescription,
+              descriptionMaxLines: 2,
+              badge: homeworkPendingCount > 0
+                  ? RikiCountBadge(count: homeworkPendingCount)
+                  : null,
+              onTap: onOpenTeacherLearning,
             ),
           ),
           const SizedBox(height: AppSpacing.space3),
@@ -1169,17 +1165,13 @@ class _PracticeSections extends StatelessWidget {
     required this.dailyReviewState,
     required this.onOpenReview,
     required this.onOpenPractice,
-    required this.onOpenMeeting,
     this.srsDueCount = 0,
-    this.homeworkPendingCount = 0,
   });
 
   final AsyncValue<DailyReviewState> dailyReviewState;
   final VoidCallback onOpenReview;
   final VoidCallback onOpenPractice;
-  final VoidCallback onOpenMeeting;
   final int srsDueCount;
-  final int homeworkPendingCount;
 
   @override
   Widget build(BuildContext context) {
@@ -1220,16 +1212,6 @@ class _PracticeSections extends StatelessWidget {
         badge: reviewBadge,
         onTap: onOpenReview,
       ),
-      if (homeworkPendingCount > 0)
-        SakuraNavigationCard(
-          key: const ValueKey<String>('home_pending_homework_card'),
-          icon3d: Sakura3DIconType.notebook,
-          fallbackIcon: Icons.assignment_outlined,
-          title: 'Bài tập lớp học',
-          description: 'Hoàn thành bài tập được Giáo viên giao',
-          badge: RikiCountBadge(count: homeworkPendingCount),
-          onTap: onOpenMeeting,
-        ),
       SakuraNavigationCard(
         key: const ValueKey<String>('home_start_practice_card'),
         icon3d: Sakura3DIconType.mockExam,

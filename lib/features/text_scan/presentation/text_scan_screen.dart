@@ -381,7 +381,7 @@ class _TextScanFeedback extends StatelessWidget {
           RikiErrorBanner(
             title: context.l10n.textScanFailedTitle,
             message: state.subscriptionRequired
-                ? 'Bạn cần gói Luyện viết để sử dụng tính năng Quét chữ OCR.'
+                ? 'Bạn cần gói Luyện viết để sử dụng tính năng Quét chữ.'
                 : context.l10n.textScanProviderError,
           ),
           if (state.subscriptionRequired) ...[
@@ -463,7 +463,7 @@ class _AiQuotaAndHistoryBar extends ConsumerWidget {
           if (drafts.isNotEmpty) ...[
             if (badge != null) const SizedBox(height: AppSpacing.space2),
             Text(
-              'Bản nháp OCR gần đây',
+              'Bản nháp gần đây',
               style: AppTypography.caption.copyWith(
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w600,

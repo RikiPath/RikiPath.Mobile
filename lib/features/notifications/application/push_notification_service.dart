@@ -462,14 +462,32 @@ class PushNotificationService {
       final path = (parsed?.path ?? raw).trim();
       final lower = path.toLowerCase();
 
-      // Strictly block Mentor / Admin / Content Author destinations in Learner Mobile.
-      if (lower.startsWith('/mentor') ||
+      // Strictly block Mentor-role / Admin / Content Author destinations in Learner Mobile.
+      // Check '/mentor' and '/mentor/*' specifically so Learner '/mentors' stays allowed.
+      if (lower == '/mentor' ||
+          lower.startsWith('/mentor/') ||
           lower.startsWith('/admin') ||
           lower.startsWith('/content-author') ||
           lower.startsWith('/author')) {
         return AppRoutes.home;
       }
 
+      if (lower.startsWith('/teacher-learning') ||
+          lower.startsWith('/group-learning')) {
+        return AppRoutes.teacherLearning;
+      }
+      final learnerMentorMatch = RegExp(
+        r'^/mentors/(\d+)(?:/|$)',
+      ).firstMatch(lower);
+      if (learnerMentorMatch != null) {
+        final id = int.tryParse(learnerMentorMatch.group(1)!);
+        if (id != null && id > 0) {
+          return AppRoutes.learnerMentorPublicProfile(id);
+        }
+      }
+      if (lower == '/mentors' || lower.startsWith('/mentors/')) {
+        return AppRoutes.learnerMentors;
+      }
       if (lower.startsWith('/subscriptions') || lower.startsWith('/plans')) {
         return AppRoutes.profileSubscriptions;
       }

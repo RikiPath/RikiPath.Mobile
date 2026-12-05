@@ -319,9 +319,13 @@ void main() {
         expect(find.text('Gói Nền tảng Cũ'), findsOneWidget);
 
         await tester.ensureVisible(
-          find.byKey(const Key('sub_history_category_speaking')),
+          find.byKey(const Key('sub_history_category_filter')),
         );
-        await tester.tap(find.byKey(const Key('sub_history_category_speaking')));
+        await tester.tap(find.byKey(const Key('sub_history_category_filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('sub_history_category_speaking')).last,
+        );
         await tester.pumpAndSettle();
         expect(
           client.calls.any(

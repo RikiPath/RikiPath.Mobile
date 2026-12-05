@@ -11,6 +11,7 @@ import 'package:rikipath_mobile/features/auth/application/auth_session_controlle
 import 'package:rikipath_mobile/features/auth/domain/backend_user_role.dart';
 import 'package:rikipath_mobile/features/auth/presentation/widgets/auth_page.dart';
 import 'package:rikipath_mobile/features/meeting/application/meeting_join_intent_controller.dart';
+import 'package:rikipath_mobile/features/meeting/domain/meeting_native_rollout.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -48,17 +49,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
     if (!mounted) return;
     if (succeeded) {
-      final hasPendingMeeting = ref
-          .read(meetingJoinIntentControllerProvider)
-          .hasPendingTarget;
+      final intent = ref.read(meetingJoinIntentControllerProvider);
+      final pendingTarget = intent.target;
       final role = ref.read(authSessionControllerProvider).currentRole;
-      router.go(
-        hasPendingMeeting
-            ? AppRoutes.meetingJoin
-            : role == BackendUserRole.learner
-            ? AppRoutes.learnerStartup
-            : AppRoutes.unsupportedRole,
-      );
+      if (role != BackendUserRole.learner) {
+        router.go(AppRoutes.unsupportedRole);
+        return;
+      }
+      if (pendingTarget != null) {
+        ref.read(meetingJoinIntentControllerProvider.notifier).clear();
+        if (MeetingNativeRollout.isEnabled) {
+          router.go(
+            AppRoutes.meetingRoom(pendingTarget.roomId),
+            extra: pendingTarget.room,
+          );
+          return;
+        }
+        router.go(AppRoutes.teacherLearning);
+        return;
+      }
+      router.go(AppRoutes.learnerStartup);
     }
   }
 

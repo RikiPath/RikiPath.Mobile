@@ -46,6 +46,7 @@ import 'package:rikipath_mobile/features/practice/presentation/mock_test_result_
 import 'package:rikipath_mobile/features/practice/presentation/mock_test_screen.dart';
 import 'package:rikipath_mobile/features/speech/presentation/speech_to_text_screen.dart';
 import 'package:rikipath_mobile/features/subscriptions/presentation/subscriptions_screen.dart';
+import 'package:rikipath_mobile/features/teacher_learning/presentation/teacher_learning_overview_screen.dart';
 import 'package:rikipath_mobile/features/text_scan/presentation/text_scan_screen.dart';
 import 'package:rikipath_mobile/features/writing_practice/domain/writing_practice.dart';
 import 'package:rikipath_mobile/features/writing_practice/presentation/writing_practice_detail_screen.dart';
@@ -196,11 +197,17 @@ GoRouter createAppRouter({
               final room = extra is MeetingRoomReference
                   ? extra
                   : MeetingRoomReference.resolve(roomId: roomId);
-              if (room == null) return const MeetingJoinScreen();
+              if (room == null) {
+                return const TeacherLearningOverviewScreen();
+              }
               return MeetingRoomScreen(room: room);
             },
           ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.teacherLearning,
+        builder: (context, state) => const TeacherLearningOverviewScreen(),
       ),
       GoRoute(
         path: AppRoutes.learnerMentors,
@@ -681,6 +688,10 @@ String? _authenticatedRoleRedirect({
         isAuthRoute ||
         matchedLocation == AppRoutes.unsupportedRole) {
       return AppRoutes.learnerStartup;
+    }
+    if (matchedLocation == AppRoutes.meeting ||
+        matchedLocation == AppRoutes.meetingJoin) {
+      return AppRoutes.teacherLearning;
     }
     return null;
   }

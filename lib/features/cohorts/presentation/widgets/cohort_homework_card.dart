@@ -347,7 +347,7 @@ class _CohortHomeworkCardState extends ConsumerState<CohortHomeworkCard> {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                'Nhận xét Mentor (${hw.publishedGrade!.passed == true ? "Đạt" : "Chưa đạt"}${hw.publishedGrade!.score != null ? " · ${hw.publishedGrade!.score}/100" : ""}): ${hw.publishedGrade!.feedback}',
+                'Nhận xét Giáo viên (${hw.publishedGrade!.passed == true ? "Đạt" : "Chưa đạt"}${hw.publishedGrade!.score != null ? " · ${hw.publishedGrade!.score}/100" : ""}): ${hw.publishedGrade!.feedback}',
                 style: AppTypography.bodySmall,
               ),
             ),

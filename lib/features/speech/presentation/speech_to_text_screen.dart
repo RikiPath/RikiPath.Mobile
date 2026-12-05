@@ -226,32 +226,10 @@ class _SpeechToTextScreenState extends ConsumerState<SpeechToTextScreen>
                 color: AppColors.textSecondary,
               ),
             ),
-            const SizedBox(height: AppSpacing.space5),
-            RikiCard(
-              backgroundColor: AppColors.cardWarmWhite,
-              borderColor: AppColors.borderSubtlePink,
-              boxShadow: AppShadows.sakuraSubtle,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.l10n.speechSampleLabel,
-                    style: AppTypography.badgeText.copyWith(
-                      color: AppFeatureTones.speech.foreground,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.space2),
-                  Text(
-                    context.l10n.speechSampleSentence,
-                    style: AppTypography.cardTitle,
-                  ),
-                ],
-              ),
-            ),
             const SizedBox(height: AppSpacing.space4),
             const _SpeakingQuotaBadge(),
             _SpeechStatusBanner(status: state.status),
-            const SizedBox(height: AppSpacing.space4),
+            const SizedBox(height: AppSpacing.space2),
             RikiCard(
               backgroundColor: AppColors.cardWarmWhite,
               borderColor: AppColors.borderSubtlePink,
@@ -560,28 +538,37 @@ class _SpeechStatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (status) {
-      SpeechSessionStatus.permissionDenied => RikiWarningBanner(
-        title: context.l10n.speechPermissionTitle,
-        message: context.l10n.speechPermissionMessage,
-        icon: Icons.mic_off_outlined,
+      SpeechSessionStatus.permissionDenied => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.space2),
+        child: RikiWarningBanner(
+          title: context.l10n.speechPermissionTitle,
+          message: context.l10n.speechPermissionMessage,
+          icon: Icons.mic_off_outlined,
+        ),
       ),
-      SpeechSessionStatus.networkError => RikiErrorBanner(
-        title: context.l10n.speechNetworkTitle,
-        message: context.l10n.speechNetworkMessage,
+      SpeechSessionStatus.networkError => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.space2),
+        child: RikiErrorBanner(
+          title: context.l10n.speechNetworkTitle,
+          message: context.l10n.speechNetworkMessage,
+        ),
       ),
-      SpeechSessionStatus.providerError => RikiErrorBanner(
-        title: context.l10n.speechProviderTitle,
-        message: context.l10n.speechProviderMessage,
+      SpeechSessionStatus.providerError => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.space2),
+        child: RikiErrorBanner(
+          title: context.l10n.speechProviderTitle,
+          message: context.l10n.speechProviderMessage,
+        ),
       ),
-      SpeechSessionStatus.listening => RikiSuccessBanner(
-        title: context.l10n.speechListeningTitle,
-        message: context.l10n.speechListeningMessage,
-        icon: Icons.hearing_rounded,
+      SpeechSessionStatus.listening => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.space2),
+        child: RikiSuccessBanner(
+          title: context.l10n.speechListeningTitle,
+          message: context.l10n.speechListeningMessage,
+          icon: Icons.hearing_rounded,
+        ),
       ),
-      _ => RikiInfoBanner(
-        message: context.l10n.speechReadyMessage,
-        icon: Icons.record_voice_over_outlined,
-      ),
+      _ => const SizedBox.shrink(),
     };
   }
 }

@@ -577,17 +577,18 @@ void main() {
     expect(repo.cohortQueries.last['intensity'], isNull);
 
     await tester.tap(
-      find.byKey(const ValueKey('cohort_filter_intensity_Light')),
+      find.byKey(const Key('cohort_filter_intensity')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('cohort_filter_intensity_Light')).last,
     );
     await tester.pumpAndSettle();
     expect(repo.cohortQueries.last['intensity'], 'Light');
 
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('cohort_filter_weekday')),
-        matching: find.text('T4'),
-      ),
-    );
+    await tester.tap(find.byKey(const Key('cohort_filter_weekday')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('T4').last);
     await tester.pumpAndSettle();
     expect(repo.cohortQueries.last['weekday'], 3);
     expect(repo.cohortQueries.last['intensity'], 'Light');

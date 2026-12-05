@@ -43,29 +43,32 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.byKey(const ValueKey<String>('kanji_filter_n5')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey<String>('kanji_filter_n4')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey<String>('kanji_filter_n3')),
+      find.byKey(const ValueKey<String>('kanji_filter_dropdown')),
       findsOneWidget,
     );
     expect(
       find.byKey(const ValueKey<String>('kanji_fixture_label')),
       findsOneWidget,
     );
-    await tester.drag(
-      find.byKey(const ValueKey<String>('kanji_filter_loaded')),
-      const Offset(-500, 0),
+    await tester.tap(
+      find.byKey(const ValueKey<String>('kanji_filter_dropdown')),
     );
     await tester.pumpAndSettle();
     expect(
+      find.byKey(const ValueKey<String>('kanji_filter_n5')),
+      findsWidgets,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('kanji_filter_n4')),
+      findsWidgets,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('kanji_filter_n3')),
+      findsWidgets,
+    );
+    expect(
       find.byKey(const ValueKey<String>('kanji_filter_n2')),
-      findsOneWidget,
+      findsWidgets,
     );
     expect(
       find.byKey(const ValueKey<String>('kanji_filter_n1')),
@@ -92,7 +95,13 @@ void main() {
     await _pumpKanji(tester);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey<String>('kanji_filter_n4')));
+    await tester.tap(
+      find.byKey(const ValueKey<String>('kanji_filter_dropdown')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey<String>('kanji_filter_n4')).last,
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('会'), findsOneWidget);

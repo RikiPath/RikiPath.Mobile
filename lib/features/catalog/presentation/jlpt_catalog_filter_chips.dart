@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/jlpt_badge.dart';
+import 'package:rikipath_mobile/core/widgets/riki_filter_dropdown.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_loading.dart';
 import 'package:rikipath_mobile/features/catalog/domain/jlpt_level_catalog.dart';
 
@@ -63,69 +64,44 @@ class JlptCatalogFilterChips extends StatelessWidget {
             ),
           );
         }
-        return SizedBox(
+        return Padding(
           key: ValueKey<String>('${keyPrefix}_loaded'),
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
-            children: [
-              _LevelChip(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
+          child: RikiFilterDropdown<int?>(
+            key: ValueKey<String>('${keyPrefix}_dropdown'),
+            label: Localizations.localeOf(context).languageCode == 'ja'
+                ? 'JLPTレベル'
+                : 'Cấp độ JLPT',
+            value: selected?.id,
+            isActive: selected != null,
+            options: <RikiFilterOption<int?>>[
+              RikiFilterOption<int?>(
                 key: ValueKey<String>('${keyPrefix}_all'),
+                value: null,
                 label: context.l10n.all,
-                selected: selected == null,
-                onSelected: () => onSelected(null),
               ),
-              for (final level in supportedLevels) ...[
-                const SizedBox(width: AppSpacing.space2),
-                _LevelChip(
+              for (final level in supportedLevels)
+                RikiFilterOption<int?>(
                   key: ValueKey<String>(
                     '${keyPrefix}_${level.code.toLowerCase()}',
                   ),
+                  value: level.id,
                   label: includeJlptPrefix ? 'JLPT ${level.code}' : level.code,
-                  selected: selected?.id == level.id,
-                  onSelected: () => onSelected(level),
                 ),
-              ],
             ],
+            onChanged: (levelId) {
+              if (levelId == null) {
+                onSelected(null);
+                return;
+              }
+              final match = supportedLevels
+                  .where((item) => item.id == levelId)
+                  .firstOrNull;
+              onSelected(match);
+            },
           ),
         );
       },
-    );
-  }
-}
-
-class _LevelChip extends StatelessWidget {
-  const _LevelChip({
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-    super.key,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return FilterChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onSelected(),
-      showCheckmark: false,
-      selectedColor: const Color(0xFFFDEBF0),
-      backgroundColor: Colors.white,
-      side: BorderSide(
-        color: selected ? AppColors.brandPrimary : AppColors.jlptBadgeBorder,
-        width: selected ? 1.5 : 1.0,
-      ),
-      labelStyle: AppTypography.badgeText.copyWith(
-        color: selected
-            ? AppColors.brandPrimary
-            : AppColors.jlptN5Foreground,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-      ),
     );
   }
 }

@@ -27,6 +27,7 @@ class SakuraNavigationCard extends StatelessWidget {
     this.enabled = true,
     this.semanticLabel,
     this.iconExtent = 44.0,
+    this.descriptionMaxLines = 1,
     super.key,
   });
 
@@ -40,6 +41,7 @@ class SakuraNavigationCard extends StatelessWidget {
   final bool enabled;
   final String? semanticLabel;
   final double iconExtent;
+  final int descriptionMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +88,7 @@ class SakuraNavigationCard extends StatelessWidget {
         const SizedBox(height: 3),
         Text(
           description,
-          maxLines: 1,
+          maxLines: descriptionMaxLines,
           overflow: TextOverflow.ellipsis,
           style: AppTypography.bodySmall.copyWith(
             color: AppColors.textSecondary,

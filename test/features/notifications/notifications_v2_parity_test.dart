@@ -266,15 +266,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.byKey(const ValueKey<String>('notif_filter_all')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey<String>('notif_filter_unread')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey<String>('notif_filter_actionable')),
+          find.byKey(const ValueKey<String>('notif_filter_dropdown')),
           findsOneWidget,
         );
         expect(find.text('Cần xử lý'), findsWidgets);
@@ -307,7 +299,11 @@ void main() {
         );
 
         await tester.tap(
-          find.byKey(const ValueKey<String>('notif_filter_unread')),
+          find.byKey(const ValueKey<String>('notif_filter_dropdown')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey<String>('notif_filter_unread')).last,
         );
         await tester.pumpAndSettle();
         expect(

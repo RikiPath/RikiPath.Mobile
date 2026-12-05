@@ -21,6 +21,7 @@ import 'package:rikipath_mobile/features/learning/application/learning_path_cont
 import 'package:rikipath_mobile/features/learning/application/standard_roadmap_controller.dart';
 import 'package:rikipath_mobile/features/mock_test/application/mock_test_library_controller.dart';
 import 'package:rikipath_mobile/features/notebook/application/notebook_controller.dart';
+import 'package:rikipath_mobile/features/notebook/application/notebook_v3_controller.dart';
 import 'package:rikipath_mobile/features/notifications/application/notification_controller.dart';
 import 'package:rikipath_mobile/features/notifications/application/push_notification_service.dart';
 import 'package:rikipath_mobile/features/notifications/domain/legacy_notification_normalizer.dart';
@@ -55,6 +56,7 @@ class _RikiPathAppState extends ConsumerState<RikiPathApp> {
     ref.invalidate(standardRoadmapProvider);
     ref.invalidate(dailyReviewControllerProvider);
     ref.invalidate(notebookControllerProvider);
+    ref.invalidate(notebookV3ControllerProvider);
     ref.invalidate(learnerAnalyticsControllerProvider);
     ref.invalidate(learnerSkillMonthlyProvider);
     ref.invalidate(learnerStudyHistoryProvider);

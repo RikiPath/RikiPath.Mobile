@@ -312,6 +312,7 @@ class _AnimatedNotificationBellState extends State<AnimatedNotificationBell>
                   child: const SakuraColorfulIcon(
                     type: SakuraColorfulIconType.notifications,
                     size: 24,
+                    useEmoji: true,
                   ),
                 ),
                 if (hasUnread)

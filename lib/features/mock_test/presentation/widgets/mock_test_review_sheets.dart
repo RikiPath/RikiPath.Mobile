@@ -394,31 +394,27 @@ class _MockTestHistorySheetState extends ConsumerState<_MockTestHistorySheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (v2Repo != null) ...[
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: <(String?, String)>[
-                            (null, isJa ? 'すべて' : 'Tất cả'),
-                            ('MOCK_EXAM', isJa ? '模擬試験' : 'Thi thử JLPT'),
-                            ('PRACTICE_SET', isJa ? '練習セット' : 'Bộ luyện tập'),
-                          ]
-                              .map(
-                                (item) => Padding(
-                                  padding: const EdgeInsets.only(
-                                    right: AppSpacing.space2,
-                                  ),
-                                  child: ChoiceChip(
-                                    key: ValueKey<String>(
-                                      'mock_history_kind_${item.$1 ?? 'all'}',
-                                    ),
-                                    label: Text(item.$2),
-                                    selected: _selectedKind == item.$1,
-                                    onSelected: (_) => _selectKind(item.$1),
-                                  ),
+                      RikiFilterDropdown<String?>(
+                        key: const ValueKey<String>('mock_history_kind_filter'),
+                        label: isJa ? '種別' : 'Loại bài làm',
+                        value: _selectedKind,
+                        isActive: _selectedKind != null,
+                        options: <(String?, String)>[
+                          (null, isJa ? 'すべて' : 'Tất cả'),
+                          ('MOCK_EXAM', isJa ? '模擬試験' : 'Thi thử JLPT'),
+                          ('PRACTICE_SET', isJa ? '練習セット' : 'Bộ luyện tập'),
+                        ]
+                            .map(
+                              (item) => RikiFilterOption<String?>(
+                                key: ValueKey<String>(
+                                  'mock_history_kind_${item.$1 ?? 'all'}',
                                 ),
-                              )
-                              .toList(growable: false),
-                        ),
+                                value: item.$1,
+                                label: item.$2,
+                              ),
+                            )
+                            .toList(growable: false),
+                        onChanged: _selectKind,
                       ),
                       const SizedBox(height: AppSpacing.space3),
                     ],

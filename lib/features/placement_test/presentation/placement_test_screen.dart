@@ -252,6 +252,7 @@ class _PlacementIntroView extends ConsumerWidget {
                   const SakuraColorfulIcon(
                     type: SakuraColorfulIconType.placementTest,
                     size: 40,
+                    useEmoji: true,
                   ),
                   const SizedBox(width: AppSpacing.space3),
                   Expanded(

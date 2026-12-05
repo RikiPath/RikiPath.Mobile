@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
+import 'package:rikipath_mobile/app/router/navigation_helpers.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
@@ -45,6 +47,10 @@ class LearnerMentorProfileScreen extends ConsumerWidget {
       key: const Key('learner_mentor_profile_screen'),
       backgroundColor: AppColors.learnerBackground,
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => popOrGo(context, AppRoutes.learnerMentors),
+        ),
         title: const Text('Hồ sơ Giáo viên'),
         actions: const [
           Padding(
@@ -205,30 +211,44 @@ class LearnerMentorProfileScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.space4),
 
-              // Bento highlight row
+              // Bento highlight row (real teacher metrics when available)
               Row(
                 children: [
                   Expanded(
                     child: _BentoMetricTile(
-                      icon: Icons.timer_outlined,
-                      title: '90 phút',
-                      subtitle: 'Thời lượng buổi học',
+                      icon: Icons.star_outline_rounded,
+                      title: mentor.averageRating != null && mentor.reviewCount > 0
+                          ? '${mentor.averageRating!.toStringAsFixed(1)} ★'
+                          : 'Chưa có',
+                      subtitle: mentor.reviewCount > 0
+                          ? '${mentor.reviewCount} đánh giá'
+                          : 'Đánh giá học viên',
                     ),
                   ),
                   const SizedBox(width: AppSpacing.space2),
                   Expanded(
                     child: _BentoMetricTile(
-                      icon: Icons.people_outline,
-                      title: '1–4 học viên',
-                      subtitle: 'Lớp học nhóm cố định',
+                      icon: Icons.work_history_outlined,
+                      title: mentor.yearsOfExperience != null &&
+                              mentor.yearsOfExperience! > 0
+                          ? '${mentor.yearsOfExperience} năm'
+                          : '90 phút',
+                      subtitle: mentor.yearsOfExperience != null &&
+                              mentor.yearsOfExperience! > 0
+                          ? 'Kinh nghiệm giảng dạy'
+                          : 'Thời lượng buổi học',
                     ),
                   ),
                   const SizedBox(width: AppSpacing.space2),
                   Expanded(
                     child: _BentoMetricTile(
-                      icon: Icons.videocam_outlined,
-                      title: 'Trực tuyến',
-                      subtitle: 'Riki Classroom',
+                      icon: Icons.school_outlined,
+                      title: mentor.completedCohortCount > 0
+                          ? '${mentor.completedCohortCount} lớp'
+                          : 'Trực tuyến',
+                      subtitle: mentor.completedCohortCount > 0
+                          ? 'Lớp đã hoàn thành'
+                          : 'Riki Classroom',
                     ),
                   ),
                 ],
@@ -250,9 +270,11 @@ class LearnerMentorProfileScreen extends ConsumerWidget {
                           size: 20,
                         ),
                         SizedBox(width: AppSpacing.space2),
-                        Text(
-                          'Giới thiệu bản thân',
-                          style: AppTypography.cardTitle,
+                        Expanded(
+                          child: Text(
+                            'Giới thiệu bản thân',
+                            style: AppTypography.cardTitle,
+                          ),
                         ),
                       ],
                     ),
@@ -260,7 +282,7 @@ class LearnerMentorProfileScreen extends ConsumerWidget {
                     Text(
                       mentor.bio?.isNotEmpty == true
                           ? mentor.bio!
-                          : 'Cố vấn chưa cập nhật phần giới thiệu.',
+                          : 'Giáo viên chưa cập nhật phần giới thiệu.',
                       style: AppTypography.bodySmall.copyWith(
                         color: AppColors.textPrimary,
                         height: 1.5,
@@ -271,7 +293,7 @@ class LearnerMentorProfileScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.space4),
 
-              // Phương pháp hướng dẫn
+              // Nơi công tác / Phương pháp giảng dạy
               RikiCard(
                 borderColor: AppColors.border,
                 padding: const EdgeInsets.all(AppSpacing.space4),
@@ -286,9 +308,11 @@ class LearnerMentorProfileScreen extends ConsumerWidget {
                           size: 20,
                         ),
                         SizedBox(width: AppSpacing.space2),
-                        Text(
-                          'Phương pháp hướng dẫn',
-                          style: AppTypography.cardTitle,
+                        Expanded(
+                          child: Text(
+                            'Chuyên môn & giảng dạy',
+                            style: AppTypography.cardTitle,
+                          ),
                         ),
                       ],
                     ),
@@ -296,7 +320,7 @@ class LearnerMentorProfileScreen extends ConsumerWidget {
                     Text(
                       mentor.teachingMethod?.isNotEmpty == true
                           ? mentor.teachingMethod!
-                          : 'Cố vấn chưa cập nhật phương pháp hỗ trợ.',
+                          : 'Giáo viên chưa cập nhật thông tin giảng dạy.',
                       style: AppTypography.bodySmall.copyWith(
                         color: AppColors.textPrimary,
                         height: 1.6,
@@ -307,6 +331,8 @@ class LearnerMentorProfileScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.space4),
               _MentorPublishedCohortsSection(mentorId: mentorId),
+              const SizedBox(height: AppSpacing.space4),
+              _MentorPublicReviewsSection(mentorId: mentorId),
               const SizedBox(height: AppSpacing.space4),
 
               // Cấp độ hỗ trợ
@@ -443,7 +469,7 @@ class _MentorPublishedCohortsSection extends ConsumerWidget {
           const SizedBox(height: AppSpacing.space2),
           switch (cohorts) {
             AsyncData(:final value) when value.isEmpty => Text(
-              'Mentor chưa có lớp nhóm đang mở đăng ký.',
+              'Giáo viên chưa có lớp nhóm đang mở đăng ký.',
               style: AppTypography.bodySmall.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -490,6 +516,137 @@ class _MentorPublishedCohortsSection extends ConsumerWidget {
                   child: const Text('Thử lại'),
                 ),
               ],
+            ),
+            _ => const LinearProgressIndicator(),
+          },
+        ],
+      ),
+    );
+  }
+}
+
+class _MentorPublicReviewsSection extends ConsumerWidget {
+  const _MentorPublicReviewsSection({required this.mentorId});
+
+  final int mentorId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summaryAsync = ref.watch(
+      learnerMentorReviewSummaryProvider(mentorId),
+    );
+
+    return RikiCard(
+      key: const Key('mentor_profile_reviews_section'),
+      borderColor: AppColors.border,
+      padding: const EdgeInsets.all(AppSpacing.space4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Đánh giá từ học viên', style: AppTypography.cardTitle),
+          const SizedBox(height: AppSpacing.space2),
+          switch (summaryAsync) {
+            AsyncData(:final value) when !value.hasReviews => Text(
+              'Chưa có đánh giá công khai cho Giáo viên này.',
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            AsyncData(:final value) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.star_rounded,
+                      size: 20,
+                      color: AppColors.warning,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        '${value.averageRating.toStringAsFixed(1)}/5.0 · ${value.reviewCount} lượt đánh giá',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySmall.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (value.comments.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.space3),
+                  for (final comment in value.comments.take(5)) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(AppSpacing.space3),
+                      decoration: BoxDecoration(
+                        color: AppColors.cardWarmWhite,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.cardBorderMuted),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 15,
+                                color: AppColors.warning,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                '${comment.rating}/5',
+                                style: AppTypography.metadata.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.space2),
+                              Expanded(
+                                child: Text(
+                                  'Học viên lớp nhóm',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.metadata.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              if (comment.createdAtUtc != null) ...[
+                                const SizedBox(width: AppSpacing.space2),
+                                Text(
+                                  DateFormat(
+                                    'dd/MM/yyyy',
+                                  ).format(comment.createdAtUtc!.toLocal()),
+                                  style: AppTypography.metadata.copyWith(
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (comment.comment.trim().isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              comment.comment,
+                              style: AppTypography.bodySmall,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.space2),
+                  ],
+                ],
+              ],
+            ),
+            AsyncError() => Text(
+              'Chưa tải được đánh giá học viên lúc này.',
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
             _ => const LinearProgressIndicator(),
           },

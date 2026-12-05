@@ -216,8 +216,10 @@ void main() {
         expect(find.text('Bài tập Ngữ pháp N3'), findsOneWidget);
 
         await tester.tap(
-          find.byKey(const ValueKey<String>('homework_hub_filter_Graded')),
+          find.byKey(const ValueKey<String>('homework_hub_status_filter')),
         );
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Đã chấm').last);
         await tester.pumpAndSettle();
 
         expect(find.text('Bài tập Kanji N3'), findsNothing);

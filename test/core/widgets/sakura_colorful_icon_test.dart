@@ -19,32 +19,33 @@ void main() {
     expect(SakuraColorfulIconType.notifications.glyph, '🔔');
   });
 
-  testWidgets('utility registry renders crisp vector icons by default', (
+  testWidgets('utility registry keeps the approved colorful header glyphs', (
     tester,
   ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Row(
           children: [
-            SakuraColorfulIcon(type: SakuraColorfulIconType.streak),
-            SakuraColorfulIcon(type: SakuraColorfulIconType.notifications),
-            SakuraColorfulIcon(type: SakuraColorfulIconType.calendar),
+            SakuraColorfulIcon(
+              type: SakuraColorfulIconType.streak,
+              useEmoji: true,
+            ),
+            SakuraColorfulIcon(
+              type: SakuraColorfulIconType.notifications,
+              useEmoji: true,
+            ),
+            SakuraColorfulIcon(
+              type: SakuraColorfulIconType.calendar,
+              useEmoji: true,
+            ),
           ],
         ),
       ),
     );
 
-    expect(find.byType(SakuraColorfulIcon), findsNWidgets(3));
-    expect(
-      find.descendant(
-        of: find.byType(SakuraColorfulIcon),
-        matching: find.byType(CustomPaint),
-      ),
-      findsNWidgets(3),
-    );
-    expect(find.text('🔥'), findsNothing);
-    expect(find.text('🔔'), findsNothing);
-    expect(find.text('🗓️'), findsNothing);
+    expect(find.text('🔥'), findsOneWidget);
+    expect(find.text('🔔'), findsOneWidget);
+    expect(find.text('🗓️'), findsOneWidget);
   });
 
   testWidgets('decorative glyph remains fixed-size at large text scales', (

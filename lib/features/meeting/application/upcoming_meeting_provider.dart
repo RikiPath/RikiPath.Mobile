@@ -29,7 +29,9 @@ UpcomingMeeting? selectUpcomingCohortMeeting(
       continue;
     }
     for (final session in course.sessions) {
-      if (session.status != 'Scheduled') continue;
+      if (session.status != 'Scheduled' && session.status != 'InProgress') {
+        continue;
+      }
       final sessionEnd = session.scheduledAt.add(
         Duration(minutes: course.sessionMinutes > 0 ? course.sessionMinutes : 90),
       );

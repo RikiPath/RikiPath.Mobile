@@ -92,7 +92,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
       await Clipboard.setData(ClipboardData(text: url));
       toasts.info(
         title: 'Không mở được trình duyệt',
-        description: 'Đã sao chép liên kết thanh toán PayOS vào khay nhớ tạm.',
+        description: 'Đã sao chép liên kết thanh toán vào bộ nhớ tạm.',
       );
     }
   }
@@ -115,7 +115,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
     } catch (error) {
       if (!mounted) return;
       toasts.error(
-        title: 'Chưa tạo được đơn PayOS',
+        title: 'Chưa tạo được đơn thanh toán',
         description: appErrorMessage(error, context.l10n),
       );
     } finally {
@@ -307,6 +307,12 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
 
   Widget _buildPendingCard(SubscriptionCheckoutResult checkout) {
     final isPaid = _pendingStatus == 'Paid';
+    final statusLabel = switch (_pendingStatus?.toLowerCase()) {
+      'paid' => 'Đã thanh toán',
+      'failed' => 'Thất bại',
+      'cancelled' || 'canceled' => 'Đã hủy',
+      _ => 'Chờ thanh toán',
+    };
     return RikiCard(
       key: const Key('subscription_pending_card'),
       backgroundColor: AppColors.brandTint,
@@ -316,7 +322,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Đơn PayOS #${checkout.purchaseId} · ${_pendingStatus ?? 'Pending'}',
+            'Đơn thanh toán #${checkout.purchaseId} · $statusLabel',
             style: AppTypography.cardTitle,
           ),
           const SizedBox(height: 8),
@@ -329,7 +335,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                   onPressed: () => _openCheckoutUrl(checkout.checkoutUrl),
                   icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  label: const Text('Mở cổng PayOS'),
+                  label: const Text('Mở trang thanh toán'),
                 ),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
@@ -480,57 +486,61 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
         ],
       ),
       const SizedBox(height: AppSpacing.space2),
-      Wrap(
-        spacing: 8,
-        runSpacing: 6,
+      RikiFilterGrid(
         children: [
-          ChoiceChip(
-            key: const Key('sub_history_status_all'),
-            label: const Text('Tất cả'),
-            selected: _selectedStatus == null,
-            visualDensity: VisualDensity.compact,
-            onSelected: (_) => _applyHistoryFilter(clearStatus: true),
+          RikiFilterDropdown<String?>(
+            key: const Key('sub_history_status_filter'),
+            label: 'Trạng thái',
+            value: _selectedStatus,
+            isActive: _selectedStatus != null,
+            options: const <RikiFilterOption<String?>>[
+              RikiFilterOption<String?>(
+                key: Key('sub_history_status_all'),
+                value: null,
+                label: 'Tất cả',
+              ),
+              RikiFilterOption<String?>(
+                key: Key('sub_history_status_active'),
+                value: 'active',
+                label: 'Đang dùng',
+              ),
+              RikiFilterOption<String?>(
+                key: Key('sub_history_status_expired'),
+                value: 'expired',
+                label: 'Hết hạn',
+              ),
+            ],
+            onChanged: (next) => _applyHistoryFilter(
+              status: next,
+              clearStatus: next == null,
+            ),
           ),
-          ChoiceChip(
-            key: const Key('sub_history_status_active'),
-            label: const Text('Đang dùng'),
-            selected: _selectedStatus == 'active',
-            visualDensity: VisualDensity.compact,
-            onSelected: (_) => _applyHistoryFilter(status: 'active'),
-          ),
-          ChoiceChip(
-            key: const Key('sub_history_status_expired'),
-            label: const Text('Hết hạn'),
-            selected: _selectedStatus == 'expired',
-            visualDensity: VisualDensity.compact,
-            onSelected: (_) => _applyHistoryFilter(status: 'expired'),
-          ),
+          if (_historyCategories.isNotEmpty)
+            RikiFilterDropdown<String?>(
+              key: const Key('sub_history_category_filter'),
+              label: 'Loại gói',
+              value: _selectedCategory,
+              isActive: _selectedCategory != null,
+              options: <RikiFilterOption<String?>>[
+                const RikiFilterOption<String?>(
+                  key: Key('sub_history_category_all'),
+                  value: null,
+                  label: 'Tất cả loại',
+                ),
+                for (final category in _historyCategories)
+                  RikiFilterOption<String?>(
+                    key: ValueKey('sub_history_category_$category'),
+                    value: category,
+                    label: _historyCategoryLabel(category),
+                  ),
+              ],
+              onChanged: (next) => _applyHistoryFilter(
+                category: next,
+                clearCategory: next == null,
+              ),
+            ),
         ],
       ),
-      if (_historyCategories.isNotEmpty) ...[
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            ChoiceChip(
-              key: const Key('sub_history_category_all'),
-              label: const Text('Tất cả loại'),
-              selected: _selectedCategory == null,
-              visualDensity: VisualDensity.compact,
-              onSelected: (_) => _applyHistoryFilter(clearCategory: true),
-            ),
-            for (final category in _historyCategories)
-              ChoiceChip(
-                key: ValueKey('sub_history_category_$category'),
-                label: Text(_historyCategoryLabel(category)),
-                selected: _selectedCategory == category,
-                visualDensity: VisualDensity.compact,
-                onSelected: (_) => _applyHistoryFilter(category: category),
-              ),
-          ],
-        ),
-      ],
       const SizedBox(height: AppSpacing.space2),
       if (_historyLoading && !_historyLoadedOnce)
         const RikiSkeleton(height: 88)
@@ -694,8 +704,8 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
           RikiPrimaryButton(
             key: ValueKey('buy_subscription_${plan.id}'),
             label: _purchasingPlanId == plan.id
-                ? 'Đang tạo liên kết PayOS...'
-                : 'Mua gói qua PayOS',
+                ? 'Đang tạo liên kết thanh toán...'
+                : 'Mua gói ngay',
             onPressed: _purchasingPlanId == null
                 ? () => _startPurchase(plan)
                 : null,

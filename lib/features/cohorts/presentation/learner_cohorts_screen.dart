@@ -83,7 +83,7 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
               const SizedBox(height: 4),
               Text('Số chỗ còn lại: ${cohort.seatsAvailable}/${cohort.capacity}'),
               const SizedBox(height: 4),
-              Text('Mentor: ${cohort.mentorName}'),
+              Text('Giáo viên: ${cohort.mentorName}'),
               const SizedBox(height: 4),
               Text('Khai giảng: ${_formatDate(cohort.startsAt)}'),
               const SizedBox(height: 4),
@@ -127,6 +127,7 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
             child: const Text('Hủy'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
               byEntitlement
@@ -173,7 +174,7 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
         if (!launched && mounted) {
           await Clipboard.setData(ClipboardData(text: result.checkoutUrl!));
           toasts.info(
-            title: 'Đã sao chép liên kết PayOS',
+            title: 'Đã sao chép liên kết thanh toán',
             description:
                 'Chưa tự mở được trình duyệt. Bạn có thể tiếp tục thanh toán ngay trong chi tiết lớp.',
           );
@@ -226,7 +227,7 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
     ('18:00', '23:00', 'Tối (18h–23h)'),
   ];
 
-  /// Mentors seen across every load, so the Mentor chips stay available
+  /// Mentors seen across every load, so the Mentor options stay available
   /// after the list is narrowed by a server-side filter.
   final Map<int, String> _knownMentors = {};
 
@@ -234,135 +235,137 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
     ref.read(learnerCohortFilterProvider.notifier).setFilter(filter);
   }
 
-  Widget _chipRow({
-    required Key key,
-    required String label,
-    required List<Widget> chips,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: SingleChildScrollView(
-        key: key,
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 72,
-              child: Text(
-                label,
-                style: AppTypography.metadata.copyWith(
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            for (final chip in chips) ...[chip, const SizedBox(width: 6)],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _chip({
-    Key? key,
-    required String label,
-    required bool selected,
-    required VoidCallback onSelected,
-  }) {
-    return ChoiceChip(
-      key: key,
-      label: Text(label),
-      selected: selected,
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      onSelected: (_) => onSelected(),
-    );
-  }
-
   Widget _buildFilters(CohortDiscoveryFilter filter) {
     final mentors = _knownMentors.entries.toList()
       ..sort((a, b) => a.value.compareTo(b.value));
+    final currentTime = (filter.fromTime, filter.toTime);
+    final hasAnyFilter =
+        _selectedLevel != 'ALL' ||
+        filter.intensity != null ||
+        filter.weekday != null ||
+        filter.fromTime != null ||
+        filter.toTime != null ||
+        filter.mentorId != null;
+
     return Column(
       key: const Key('learner_cohort_filters'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _chipRow(
-          key: const Key('cohort_filter_level'),
-          label: 'Cấp độ',
-          chips: [
-            for (final level in ['ALL', 'N5', 'N4', 'N3', 'N2'])
-              _chip(
-                label: level == 'ALL' ? 'Tất cả' : level,
-                selected: _selectedLevel == level,
-                onSelected: () {
-                  setState(() => _selectedLevel = level);
-                  _setFilter(
-                    filter.copyWith(level: () => level == 'ALL' ? null : level),
-                  );
-                },
+        RikiFilterGrid(
+          children: [
+            RikiFilterDropdown<String>(
+              key: const Key('cohort_filter_level'),
+              label: 'Cấp độ',
+              value: _selectedLevel,
+              isActive: _selectedLevel != 'ALL',
+              options: [
+                for (final level in ['ALL', 'N5', 'N4', 'N3', 'N2'])
+                  RikiFilterOption<String>(
+                    key: ValueKey('cohort_filter_level_$level'),
+                    value: level,
+                    label: level == 'ALL' ? 'Tất cả' : level,
+                  ),
+              ],
+              onChanged: (level) {
+                setState(() => _selectedLevel = level);
+                _setFilter(
+                  filter.copyWith(level: () => level == 'ALL' ? null : level),
+                );
+              },
+            ),
+            RikiFilterDropdown<String?>(
+              key: const Key('cohort_filter_intensity'),
+              label: 'Cường độ',
+              value: filter.intensity,
+              isActive: filter.intensity != null,
+              options: [
+                for (final (value, label) in _intensityOptions)
+                  RikiFilterOption<String?>(
+                    key: ValueKey('cohort_filter_intensity_${value ?? 'all'}'),
+                    value: value,
+                    label: label,
+                  ),
+              ],
+              onChanged: (value) =>
+                  _setFilter(filter.copyWith(intensity: () => value)),
+            ),
+            RikiFilterDropdown<int?>(
+              key: const Key('cohort_filter_weekday'),
+              label: 'Ngày học',
+              value: filter.weekday,
+              isActive: filter.weekday != null,
+              options: [
+                for (final (value, label) in _weekdayOptions)
+                  RikiFilterOption<int?>(
+                    key: ValueKey(
+                      'cohort_filter_weekday_${value?.toString() ?? 'all'}',
+                    ),
+                    value: value,
+                    label: label,
+                  ),
+              ],
+              onChanged: (value) =>
+                  _setFilter(filter.copyWith(weekday: () => value)),
+            ),
+            RikiFilterDropdown<(String?, String?)>(
+              key: const Key('cohort_filter_time'),
+              label: 'Khung giờ',
+              value: currentTime,
+              isActive: filter.fromTime != null || filter.toTime != null,
+              options: [
+                for (final (from, to, label) in _timeOptions)
+                  RikiFilterOption<(String?, String?)>(
+                    key: ValueKey(
+                      'cohort_filter_time_${from ?? 'all'}_${to ?? 'all'}',
+                    ),
+                    value: (from, to),
+                    label: label,
+                  ),
+              ],
+              onChanged: (range) => _setFilter(
+                filter.copyWith(fromTime: () => range.$1, toTime: () => range.$2),
+              ),
+            ),
+            if (mentors.isNotEmpty)
+              RikiFilterDropdown<int?>(
+                key: const Key('cohort_filter_mentor'),
+                label: 'Giáo viên',
+                value: filter.mentorId,
+                isActive: filter.mentorId != null,
+                options: [
+                  const RikiFilterOption<int?>(
+                    key: ValueKey('cohort_filter_mentor_all'),
+                    value: null,
+                    label: 'Tất cả',
+                  ),
+                  for (final m in mentors)
+                    RikiFilterOption<int?>(
+                      key: ValueKey('cohort_filter_mentor_${m.key}'),
+                      value: m.key,
+                      label: m.value,
+                    ),
+                ],
+                onChanged: (value) =>
+                    _setFilter(filter.copyWith(mentorId: () => value)),
               ),
           ],
         ),
-        _chipRow(
-          key: const Key('cohort_filter_intensity'),
-          label: 'Cường độ',
-          chips: [
-            for (final (value, label) in _intensityOptions)
-              _chip(
-                key: ValueKey('cohort_filter_intensity_${value ?? 'all'}'),
-                label: label,
-                selected: filter.intensity == value,
-                onSelected: () =>
-                    _setFilter(filter.copyWith(intensity: () => value)),
+        if (hasAnyFilter)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const Key('cohort_filter_reset_button'),
+              onPressed: () {
+                setState(() => _selectedLevel = 'ALL');
+                _setFilter(const CohortDiscoveryFilter());
+              },
+              icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+              label: const Text('Đặt lại bộ lọc'),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: AppColors.brandPrimary,
               ),
-          ],
-        ),
-        _chipRow(
-          key: const Key('cohort_filter_weekday'),
-          label: 'Ngày học',
-          chips: [
-            for (final (value, label) in _weekdayOptions)
-              _chip(
-                label: label,
-                selected: filter.weekday == value,
-                onSelected: () =>
-                    _setFilter(filter.copyWith(weekday: () => value)),
-              ),
-          ],
-        ),
-        _chipRow(
-          key: const Key('cohort_filter_time'),
-          label: 'Khung giờ',
-          chips: [
-            for (final (from, to, label) in _timeOptions)
-              _chip(
-                label: label,
-                selected: filter.fromTime == from && filter.toTime == to,
-                onSelected: () => _setFilter(
-                  filter.copyWith(fromTime: () => from, toTime: () => to),
-                ),
-              ),
-          ],
-        ),
-        if (mentors.isNotEmpty)
-          _chipRow(
-            key: const Key('cohort_filter_mentor'),
-            label: 'Mentor',
-            chips: [
-              _chip(
-                label: 'Tất cả',
-                selected: filter.mentorId == null,
-                onSelected: () =>
-                    _setFilter(filter.copyWith(mentorId: () => null)),
-              ),
-              for (final m in mentors)
-                _chip(
-                  label: m.value,
-                  selected: filter.mentorId == m.key,
-                  onSelected: () =>
-                      _setFilter(filter.copyWith(mentorId: () => m.key)),
-                ),
-            ],
+            ),
           ),
       ],
     );
@@ -384,11 +387,11 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
       key: const Key('learner_cohorts_screen'),
       backgroundColor: AppColors.learnerBackground,
       appBar: AppBar(
-        title: const Text('Lớp ôn JLPT theo nhóm'),
+        title: const Text('Khám phá lớp học'),
         actions: [
           IconButton(
             key: const Key('learner_cohorts_to_mentors_btn'),
-            tooltip: 'Danh sách Mentor',
+            tooltip: 'Tìm Giáo viên',
             onPressed: () => context.push(AppRoutes.learnerMentors),
             icon: const Icon(Icons.person_search_outlined),
           ),
@@ -444,7 +447,7 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Quyền ghi danh lớp nhóm được Admin cấp theo từng khóa (${value.entitlements.where((e) => e.isUsable).length} quyền khả dụng).',
+                        'Quyền ghi danh lớp nhóm được cấp theo từng khóa (${value.entitlements.where((e) => e.isUsable).length} quyền khả dụng).',
                         style: AppTypography.bodySmall.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w600,
@@ -470,7 +473,7 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
                   controller: _searchController,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    hintText: 'Tìm theo tên lớp, Mentor hoặc lịch học...',
+                    hintText: 'Tìm theo tên lớp, Giáo viên hoặc lịch học...',
                     prefixIcon: const Icon(Icons.search),
                     filled: true,
                     fillColor: Colors.white,
@@ -625,9 +628,13 @@ class _CohortReviewSummaryLine extends ConsumerWidget {
         children: [
           const Icon(Icons.star_rounded, size: 16, color: AppColors.warning),
           const SizedBox(width: 2),
-          Text(
-            '${value.averageRating.toStringAsFixed(1)} · ${value.reviewCount} đánh giá lớp nhóm',
-            style: style,
+          Expanded(
+            child: Text(
+              '${value.averageRating.toStringAsFixed(1)} · ${value.reviewCount} đánh giá lớp nhóm',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
           ),
         ],
       ),

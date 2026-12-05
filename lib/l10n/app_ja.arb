@@ -1229,8 +1229,8 @@
   "learnerMentorConfirmTime": "予約希望日時",
   "learnerMentorConfirmPrice": "受講料",
   "learnerMentorConfirmNote": "選択した時間帯は仮選択です。決済完了後に自動で本予約が行われます。",
-  "learnerMentorPayWithPayOs": "PayOSで支払う",
-  "learnerMentorOpenPayOs": "PayOS決済ページを開く",
+  "learnerMentorPayWithPayOs": "支払いを続ける",
+  "learnerMentorOpenPayOs": "決済ページを開く",
   "learnerMentorBookingSuccess": "予約が完了しました！",
   "learnerMentorBookingSuccessDesc": "メンターとの1対1レッスンが正常に予約されました。",
   "learnerMentorSlotConflict": "この時間枠は先ほど他の受講生に予約されました。プランの購入は完了しており、受講枠は保持されています。別の時間帯をお選びください。",
@@ -1992,5 +1992,8 @@
   "srsV2ModeMixed": "ミックス",
   "practiceSetsTitle": "練習問題セット",
   "textScanTakePhoto": "カメラ撮影",
-  "aiCreditRemaining": "AI残り回数"
+  "aiCreditRemaining": "AI残り回数",
+  "homeTeacherLearningTitle": "講師と学ぶ",
+  "homeTeacherLearningDescription": "クラスを探して、学習スケジュールや宿題を管理します。",
+  "teacherLearningSubtitle": "グループクラス、宿題、スケジュール、講師検索をまとめて管理できます。"
 }

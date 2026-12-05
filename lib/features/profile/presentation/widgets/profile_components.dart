@@ -488,6 +488,9 @@ class _ProfileActionTileState extends State<ProfileActionTile> {
                         child: SakuraColorfulIcon(
                           type: widget.colorfulIcon!,
                           size: 34,
+                          useEmoji:
+                              widget.colorfulIcon !=
+                              SakuraColorfulIconType.logout,
                         ),
                       ),
                     )

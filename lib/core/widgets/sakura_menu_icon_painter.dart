@@ -422,55 +422,9 @@ class SakuraMenuIconPainter extends CustomPainter {
         rounded(8, 34, 32, 4, 2, blue);
         circle(24, 41, 3, coral);
       case SakuraColorfulIconType.streak:
-        final outerFlame = Path()
-          ..moveTo(25, 6)
-          ..cubicTo(32, 13, 37, 20, 37, 28)
-          ..cubicTo(37, 36, 31, 42, 24, 42)
-          ..cubicTo(17, 42, 11, 36, 11, 28)
-          ..cubicTo(11, 22, 15, 16, 19, 13)
-          ..cubicTo(18, 17, 20, 20, 22, 21)
-          ..cubicTo(21, 15, 22, 10, 25, 6)
-          ..close();
-        canvas.drawPath(outerFlame, fill(const Color(0xFFE05324)));
-        final innerFlame = Path()
-          ..moveTo(25, 20)
-          ..cubicTo(29, 24, 31, 28, 31, 32)
-          ..cubicTo(31, 36.5, 28, 39, 24, 39)
-          ..cubicTo(20, 39, 17, 36.5, 17, 32)
-          ..cubicTo(17, 28, 20, 24, 25, 20)
-          ..close();
-        canvas.drawPath(innerFlame, fill(gold));
       case SakuraColorfulIconType.trophy:
-        rounded(15, 38, 18, 4, 2, ink);
-        rounded(21, 31, 6, 8, 1.5, gold);
-        path([
-          const Offset(14, 10),
-          const Offset(34, 10),
-          const Offset(32, 25),
-          const Offset(24, 32),
-          const Offset(16, 25),
-        ], gold);
-        path(
-          [const Offset(14, 14), const Offset(8, 14), const Offset(10, 22), const Offset(15, 23)],
-          gold,
-          close: false,
-          width: 2.6,
-        );
-        path(
-          [const Offset(34, 14), const Offset(40, 14), const Offset(38, 22), const Offset(33, 23)],
-          gold,
-          close: false,
-          width: 2.6,
-        );
-        line(19, 17, 29, 17, cream, 2.2);
       case SakuraColorfulIconType.calendar:
-        rounded(7, 11, 34, 31, 5, cream);
-        rounded(7, 11, 34, 11, 5, coral);
-        line(16, 7, 16, 15, ink, 3);
-        line(32, 7, 32, 15, ink, 3);
-        rounded(14, 27, 6, 6, 1.5, coral);
-        rounded(23, 27, 6, 6, 1.5, blue);
-        rounded(32, 27, 5, 6, 1.5, teal);
+        break;
     }
     canvas.restore();
   }

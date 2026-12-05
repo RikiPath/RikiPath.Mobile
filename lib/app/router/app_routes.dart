@@ -73,6 +73,7 @@ abstract final class AppRoutes {
   }
 
   static const String placementTest = '/placement-test';
+  static const String teacherLearning = '/teacher-learning';
 
   static const String meeting = '/meeting';
   static const String meetingJoinSegment = 'join';

@@ -16,7 +16,6 @@ import 'package:rikipath_mobile/features/analytics/domain/learner_analytics.dart
 import 'package:rikipath_mobile/features/analytics/presentation/learner_analytics_screen.dart';
 import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
 import 'package:rikipath_mobile/features/cohorts/domain/study_cohort.dart';
-import 'package:rikipath_mobile/features/cohorts/presentation/learner_my_courses_screen.dart';
 import 'package:rikipath_mobile/features/home/application/home_controller.dart';
 import 'package:rikipath_mobile/features/home/data/fixture_home_repository.dart';
 import 'package:rikipath_mobile/features/home/domain/home_dashboard.dart';
@@ -33,6 +32,7 @@ import 'package:rikipath_mobile/features/notifications/domain/notification_repos
 import 'package:rikipath_mobile/features/practice/application/demo_practice_controller.dart';
 import 'package:rikipath_mobile/features/practice/domain/demo_practice.dart';
 import 'package:rikipath_mobile/features/practice/domain/practice_session_repository.dart';
+import 'package:rikipath_mobile/features/teacher_learning/presentation/teacher_learning_overview_screen.dart';
 
 import '../../support/test_auth_session.dart';
 
@@ -141,27 +141,34 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, AppRoutes.notebook);
   });
 
-  testWidgets('meeting shortcut opens the join screen directly', (
-    tester,
-  ) async {
-    await _pumpHome(tester);
-    await tester.pumpAndSettle();
+  testWidgets(
+    'teacher learning card replaces legacy meeting card and opens overview',
+    (tester) async {
+      await _pumpHome(tester);
+      await tester.pumpAndSettle();
 
-    final card = find.byKey(
-      const ValueKey<String>('home_meeting_fallback_card'),
-    );
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey<String>('home_notebook_shortcut')),
-      300,
-    );
-    await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('home_meeting_fallback_card')),
+        findsNothing,
+      );
 
-    expect(card.hitTestable(), findsOneWidget);
-    await tester.tap(card.hitTestable());
-    await tester.pumpAndSettle();
+      final card = find.byKey(
+        const ValueKey<String>('home_teacher_learning_card'),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey<String>('home_notebook_shortcut')),
+        300,
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byType(LearnerMyCoursesScreen), findsOneWidget);
-  });
+      expect(card.hitTestable(), findsOneWidget);
+      expect(find.text('Học cùng Giáo viên'), findsOneWidget);
+      await tester.tap(card.hitTestable());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TeacherLearningOverviewScreen), findsOneWidget);
+    },
+  );
 
   testWidgets('progress action opens the shared Analytics screen', (
     tester,

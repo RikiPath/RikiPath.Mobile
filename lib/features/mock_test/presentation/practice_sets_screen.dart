@@ -164,30 +164,30 @@ class _PracticeSetsScreenState extends ConsumerState<PracticeSetsScreen> {
             ),
           ),
           if (levels.isNotEmpty)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.space4,
-                vertical: AppSpacing.space1,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.space4,
+                0,
+                AppSpacing.space4,
+                AppSpacing.space2,
               ),
-              child: Row(
-                children: [
-                  FilterChip(
-                    selected: _selectedLevelId == null,
-                    label: Text(context.l10n.writingAll),
-                    onSelected: (_) => setState(() => _selectedLevelId = null),
+              child: RikiFilterDropdown<int?>(
+                key: const ValueKey<String>('practice_sets_level_filter'),
+                label: 'Cấp độ JLPT',
+                value: _selectedLevelId,
+                isActive: _selectedLevelId != null,
+                options: <RikiFilterOption<int?>>[
+                  RikiFilterOption<int?>(
+                    value: null,
+                    label: context.l10n.writingAll,
                   ),
-                  const SizedBox(width: AppSpacing.space2),
-                  for (final lvl in levels) ...[
-                    FilterChip(
-                      selected: _selectedLevelId == lvl.id,
-                      label: Text(lvl.level.label),
-                      onSelected: (_) =>
-                          setState(() => _selectedLevelId = lvl.id),
+                  for (final lvl in levels)
+                    RikiFilterOption<int?>(
+                      value: lvl.id,
+                      label: lvl.level.label,
                     ),
-                    const SizedBox(width: AppSpacing.space2),
-                  ],
                 ],
+                onChanged: (next) => setState(() => _selectedLevelId = next),
               ),
             ),
           Expanded(

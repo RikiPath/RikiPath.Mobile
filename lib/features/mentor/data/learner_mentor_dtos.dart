@@ -9,6 +9,14 @@ class BookableMentorDto {
     this.bio,
     this.jlptLevels = const [],
     this.teachingMethod,
+    this.jlptCertificate,
+    this.averageRating,
+    this.reviewCount = 0,
+    this.yearsOfExperience,
+    this.recruitingCohortCount = 0,
+    this.openRecruitingCohortCount = 0,
+    this.completedCohortCount = 0,
+    this.isBookable = true,
   });
 
   factory BookableMentorDto.fromJson(Map<String, Object?> json) {
@@ -36,6 +44,15 @@ class BookableMentorDto {
       teachingMethod:
           _optionalString(json, 'workplace') ??
           _optionalString(json, 'teachingMethod'),
+      jlptCertificate: _optionalString(json, 'jlptLevel'),
+      averageRating: _readDouble(json['averageRating']),
+      reviewCount: _readInt(json['reviewCount']) ?? 0,
+      yearsOfExperience: _readInt(json['yearsOfExperience']),
+      recruitingCohortCount: _readInt(json['recruitingCohortCount']) ?? 0,
+      openRecruitingCohortCount:
+          _readInt(json['openRecruitingCohortCount']) ?? 0,
+      completedCohortCount: _readInt(json['completedCohortCount']) ?? 0,
+      isBookable: json['isBookable'] is bool ? json['isBookable']! as bool : true,
     );
   }
 
@@ -46,6 +63,14 @@ class BookableMentorDto {
   final String? bio;
   final List<String> jlptLevels;
   final String? teachingMethod;
+  final String? jlptCertificate;
+  final double? averageRating;
+  final int reviewCount;
+  final int? yearsOfExperience;
+  final int recruitingCohortCount;
+  final int openRecruitingCohortCount;
+  final int completedCohortCount;
+  final bool isBookable;
 
   BookableMentor toDomain() => BookableMentor(
     id: id,
@@ -55,6 +80,14 @@ class BookableMentorDto {
     bio: bio,
     jlptLevels: jlptLevels,
     teachingMethod: teachingMethod,
+    jlptCertificate: jlptCertificate,
+    averageRating: averageRating,
+    reviewCount: reviewCount,
+    yearsOfExperience: yearsOfExperience,
+    recruitingCohortCount: recruitingCohortCount,
+    openRecruitingCohortCount: openRecruitingCohortCount,
+    completedCohortCount: completedCohortCount,
+    isBookable: isBookable,
   );
 }
 
@@ -116,6 +149,12 @@ int? _readInt(Object? value) {
   if (value is num && value.isFinite && value == value.truncateToDouble()) {
     return value.toInt();
   }
+  return null;
+}
+
+double? _readDouble(Object? value) {
+  if (value is num && value.isFinite) return value.toDouble();
+  if (value is String) return double.tryParse(value.trim());
   return null;
 }
 

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_router.dart';
@@ -17,7 +16,7 @@ import 'package:rikipath_mobile/features/meeting/application/meeting_join_intent
 import 'package:rikipath_mobile/features/meeting/application/meeting_link_launcher.dart';
 import 'package:rikipath_mobile/features/meeting/domain/meeting_join_target.dart';
 import 'package:rikipath_mobile/features/meeting/domain/meeting_native_rollout.dart';
-import 'package:rikipath_mobile/features/meeting/presentation/meeting_join_screen.dart';
+import 'package:rikipath_mobile/features/teacher_learning/presentation/teacher_learning_overview_screen.dart';
 
 import '../../support/test_auth_session.dart';
 
@@ -121,7 +120,24 @@ void main() {
       );
     });
 
-    testWidgets('pending target survives login and follows rollout policy', (
+    testWidgets('authenticated learner on legacy meeting routes redirects to Teacher Learning', (
+      tester,
+    ) async {
+      final harness = await _pumpMeetingApp(
+        tester,
+        initialLocation: AppRoutes.meeting,
+        authState: AuthSessionState.authenticated,
+      );
+      addTearDown(harness.dispose);
+
+      expect(find.byType(TeacherLearningOverviewScreen), findsOneWidget);
+
+      harness.router.go(AppRoutes.meetingJoin);
+      await tester.pumpAndSettle();
+      expect(find.byType(TeacherLearningOverviewScreen), findsOneWidget);
+    });
+
+    testWidgets('pending target survives login and opens room or teacher learning', (
       tester,
     ) async {
       final launcher = _RecordingLauncher();
@@ -147,24 +163,6 @@ void main() {
       final submit = find.byKey(const ValueKey<String>('login_submit_button'));
       await tester.ensureVisible(submit);
       await tester.tap(submit);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(MeetingJoinScreen), findsOneWidget);
-      expect(
-        harness.container
-            .read(meetingJoinIntentControllerProvider)
-            .target
-            ?.roomId,
-        roomId,
-      );
-      expect(
-        tester.widget<TextField>(_meetingLinkField).controller?.text,
-        roomId,
-      );
-
-      await tester.tap(
-        find.byKey(const ValueKey<String>('meeting_continue_button')),
-      );
       await tester.pump(const Duration(seconds: 1));
 
       if (MeetingNativeRollout.isEnabled) {
@@ -174,11 +172,7 @@ void main() {
         );
         expect(launcher.opened, isEmpty);
       } else {
-        expect(
-          find.byKey(const ValueKey<String>('native_meeting_room_screen')),
-          findsNothing,
-        );
-        expect(launcher.opened, <String>[trustedUrl]);
+        expect(find.byType(TeacherLearningOverviewScreen), findsOneWidget);
       }
       expect(
         harness.container.read(meetingJoinIntentControllerProvider).target,
@@ -193,6 +187,7 @@ void main() {
       final harness = await _pumpMeetingApp(
         tester,
         initialLocation: AppRoutes.meetingJoin,
+        authState: AuthSessionState.unauthenticated,
         launcher: launcher,
       );
       addTearDown(harness.dispose);
@@ -216,29 +211,17 @@ void main() {
     });
 
     testWidgets(
-      'trusted room URL follows native default and browser override',
+      'direct authorized room route renders native room controls and leave confirmation',
       (tester) async {
         final launcher = _RecordingLauncher();
         final harness = await _pumpMeetingApp(
           tester,
-          initialLocation: AppRoutes.meetingJoin,
+          initialLocation: AppRoutes.meetingRoom(roomId),
+          authState: AuthSessionState.authenticated,
           launcher: launcher,
+          settle: false,
         );
         addTearDown(harness.dispose);
-        await tester.enterText(_meetingLinkField, '$trustedUrl/');
-        await tester.tap(
-          find.byKey(const ValueKey<String>('meeting_continue_button')),
-        );
-        await tester.pump(const Duration(seconds: 1));
-
-        if (!MeetingNativeRollout.isEnabled) {
-          expect(
-            find.byKey(const ValueKey<String>('native_meeting_room_screen')),
-            findsNothing,
-          );
-          expect(launcher.opened, <String>[trustedUrl]);
-          return;
-        }
 
         expect(
           find.byKey(const ValueKey<String>('native_meeting_room_screen')),
@@ -307,74 +290,6 @@ void main() {
       },
     );
 
-    testWidgets('room UUID follows native default and browser override', (
-      tester,
-    ) async {
-      final launcher = _RecordingLauncher();
-      final harness = await _pumpMeetingApp(
-        tester,
-        initialLocation: AppRoutes.meetingJoin,
-        launcher: launcher,
-      );
-      addTearDown(harness.dispose);
-
-      await tester.enterText(_meetingLinkField, roomId);
-      await tester.tap(
-        find.byKey(const ValueKey<String>('meeting_continue_button')),
-      );
-      await tester.pump(const Duration(seconds: 1));
-
-      expect(
-        find.byKey(const ValueKey<String>('native_meeting_room_screen')),
-        MeetingNativeRollout.isEnabled ? findsOneWidget : findsNothing,
-      );
-      expect(
-        launcher.opened,
-        MeetingNativeRollout.isEnabled ? isEmpty : <String>[trustedUrl],
-      );
-    });
-
-    testWidgets('clipboard is read only after the explicit paste action', (
-      tester,
-    ) async {
-      var clipboardReads = 0;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.getData') {
-            clipboardReads += 1;
-            return <String, Object?>{'text': roomId};
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
-      final harness = await _pumpMeetingApp(
-        tester,
-        initialLocation: AppRoutes.meetingJoin,
-        authState: AuthSessionState.unauthenticated,
-      );
-      addTearDown(harness.dispose);
-
-      expect(tester.widget<TextField>(_meetingLinkField).controller?.text, '');
-      expect(clipboardReads, 0);
-      await tester.tap(
-        find.byKey(const ValueKey<String>('meeting_paste_button')),
-      );
-      await tester.pump();
-
-      expect(
-        tester.widget<TextField>(_meetingLinkField).controller?.text,
-        roomId,
-      );
-      expect(clipboardReads, 1);
-    });
-
     testWidgets('invalid and empty links never navigate or launch', (
       tester,
     ) async {
@@ -382,6 +297,7 @@ void main() {
       final harness = await _pumpMeetingApp(
         tester,
         initialLocation: AppRoutes.meetingJoin,
+        authState: AuthSessionState.unauthenticated,
         launcher: launcher,
       );
       addTearDown(harness.dispose);
@@ -472,6 +388,7 @@ Future<_MeetingHarness> _pumpMeetingApp(
   required String initialLocation,
   AuthSessionState authState = AuthSessionState.authenticated,
   MentorMeetingLinkLauncher? launcher,
+  bool settle = true,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -508,7 +425,11 @@ Future<_MeetingHarness> _pumpMeetingApp(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump(const Duration(seconds: 1));
+  }
   return _MeetingHarness(container, router, session);
 }
 

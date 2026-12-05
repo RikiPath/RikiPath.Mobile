@@ -3177,10 +3177,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get learnerMentorConfirmNote => '選択した時間帯は仮選択です。決済完了後に自動で本予約が行われます。';
 
   @override
-  String get learnerMentorPayWithPayOs => 'PayOSで支払う';
+  String get learnerMentorPayWithPayOs => '支払いを続ける';
 
   @override
-  String get learnerMentorOpenPayOs => 'PayOS決済ページを開く';
+  String get learnerMentorOpenPayOs => '決済ページを開く';
 
   @override
   String get learnerMentorBookingSuccess => '予約が完了しました！';
@@ -5036,4 +5036,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiCreditRemaining => 'AI残り回数';
+
+  @override
+  String get homeTeacherLearningTitle => '講師と学ぶ';
+
+  @override
+  String get homeTeacherLearningDescription => 'クラスを探して、学習スケジュールや宿題を管理します。';
+
+  @override
+  String get teacherLearningSubtitle => 'グループクラス、宿題、スケジュール、講師検索をまとめて管理できます。';
 }

@@ -106,6 +106,7 @@ class MeetingHomeSection extends StatelessWidget {
                 key: const ValueKey<String>('home_meeting_join_button'),
                 onPressed: () => onJoin(meeting.meetingUri),
                 style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 40),
                   backgroundColor: AppColors.brandPrimary,
                   foregroundColor: Colors.white,
                 ),

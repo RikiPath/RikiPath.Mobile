@@ -9391,6 +9391,24 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Lượt AI còn lại'**
   String get aiCreditRemaining;
+
+  /// No description provided for @homeTeacherLearningTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Học cùng Giáo viên'**
+  String get homeTeacherLearningTitle;
+
+  /// No description provided for @homeTeacherLearningDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khám phá lớp học, quản lý lịch học và kết nối với giáo viên.'**
+  String get homeTeacherLearningDescription;
+
+  /// No description provided for @teacherLearningSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quản lý lớp học nhóm, bài tập, lịch học và kết nối với giáo viên.'**
+  String get teacherLearningSubtitle;
 }
 
 class _AppLocalizationsDelegate

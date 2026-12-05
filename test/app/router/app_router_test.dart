@@ -54,6 +54,7 @@ void main() {
     expect(AppRoutes.unsupportedRole, '/auth/unsupported-role');
     expect(AppRoutes.learnerStartup, '/learner-startup');
     expect(AppRoutes.onboarding, '/onboarding');
+    expect(AppRoutes.teacherLearning, '/teacher-learning');
     expect(AppRoutes.meeting, '/meeting');
     expect(AppRoutes.meetingJoin, '/meeting/join');
     expect(AppRoutes.home, '/home');
@@ -483,6 +484,30 @@ void main() {
         matchedLocation: AppRoutes.verifyEmail,
       ),
       AppRoutes.learnerStartup,
+    );
+    expect(
+      authRouteRedirect(
+        authState: AuthSessionState.authenticated,
+        role: BackendUserRole.learner,
+        matchedLocation: AppRoutes.meeting,
+      ),
+      AppRoutes.teacherLearning,
+    );
+    expect(
+      authRouteRedirect(
+        authState: AuthSessionState.authenticated,
+        role: BackendUserRole.learner,
+        matchedLocation: AppRoutes.meetingJoin,
+      ),
+      AppRoutes.teacherLearning,
+    );
+    expect(
+      authRouteRedirect(
+        authState: AuthSessionState.authenticated,
+        role: BackendUserRole.learner,
+        matchedLocation: AppRoutes.meetingRoom('room-1'),
+      ),
+      isNull,
     );
     expect(
       authRouteRedirect(

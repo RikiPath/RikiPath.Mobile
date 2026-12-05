@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
+import 'package:rikipath_mobile/app/router/navigation_helpers.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
+import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
+import 'package:rikipath_mobile/features/cohorts/domain/cohort_operations.dart';
 import 'package:rikipath_mobile/features/mentor/application/learner_mentor_controller.dart';
 import 'package:rikipath_mobile/features/mentor/domain/learner_mentor_meeting.dart';
 
-/// Màn hình chọn Mentor cho lớp học nhóm (theo chuẩn Neo-Japoniste Sakura).
+/// Màn hình tìm kiếm Giáo viên cho lớp học nhóm (theo chuẩn Neo-Japoniste Sakura).
 class LearnerMentorDiscoveryScreen extends ConsumerStatefulWidget {
   const LearnerMentorDiscoveryScreen({
     this.planId = 0,
@@ -28,6 +31,7 @@ class _LearnerMentorDiscoveryScreenState
     extends ConsumerState<LearnerMentorDiscoveryScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _selectedFilter = 'all';
+  bool _onlyRecruiting = false;
 
   @override
   void dispose() {
@@ -43,6 +47,10 @@ class _LearnerMentorDiscoveryScreenState
       key: const Key('learner_mentor_discovery_screen'),
       backgroundColor: AppColors.learnerBackground,
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => popOrGo(context, AppRoutes.teacherLearning),
+        ),
         title: const Text('Tìm Giáo viên'),
         actions: const [
           Padding(
@@ -81,12 +89,21 @@ class _LearnerMentorDiscoveryScreenState
 
   Widget _buildBody(List<BookableMentor> allMentors) {
     final query = _searchController.text.trim().toLowerCase();
+    final hasRecruitingData = allMentors.any(
+      (m) => m.recruitingCohortCount > 0 || m.openRecruitingCohortCount > 0,
+    );
     final filtered = allMentors.where((mentor) {
       final matchesQuery =
           query.isEmpty ||
           mentor.name.toLowerCase().contains(query) ||
+          (mentor.headline?.toLowerCase().contains(query) ?? false) ||
           mentor.jlptLevels.any((l) => l.toLowerCase().contains(query));
       if (!matchesQuery) return false;
+      if (_onlyRecruiting &&
+          mentor.recruitingCohortCount <= 0 &&
+          mentor.openRecruitingCohortCount <= 0) {
+        return false;
+      }
 
       if (_selectedFilter == 'n5_n4') {
         return mentor.jlptLevels.any(
@@ -96,6 +113,8 @@ class _LearnerMentorDiscoveryScreenState
         return mentor.jlptLevels.any((l) => l.contains('N3'));
       } else if (_selectedFilter == 'n2') {
         return mentor.jlptLevels.any((l) => l.contains('N2'));
+      } else if (_selectedFilter == 'n1') {
+        return mentor.jlptLevels.any((l) => l.contains('N1'));
       }
       return true;
     }).toList();
@@ -116,7 +135,7 @@ class _LearnerMentorDiscoveryScreenState
                 controller: _searchController,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: 'Tìm theo tên Giáo viên...',
+                  hintText: 'Tìm theo tên hoặc chuyên môn Giáo viên...',
                   prefixIcon: const Icon(Icons.search, size: 22),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
@@ -129,28 +148,75 @@ class _LearnerMentorDiscoveryScreenState
                       : null,
                 ),
               ),
-              if (allMentors.any((mentor) => mentor.jlptLevels.isNotEmpty)) ...[
+              if (allMentors.any((mentor) => mentor.jlptLevels.isNotEmpty) ||
+                  hasRecruitingData) ...[
                 const SizedBox(height: AppSpacing.space3),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildFilterChip('all', 'Tất cả'),
-                      const SizedBox(width: AppSpacing.space2),
-                      _buildFilterChip('n5_n4', 'JLPT N5–N4'),
-                      const SizedBox(width: AppSpacing.space2),
-                      _buildFilterChip('n3', 'JLPT N3'),
-                      const SizedBox(width: AppSpacing.space2),
-                      _buildFilterChip('n2', 'JLPT N2'),
-                    ],
-                  ),
+                RikiFilterGrid(
+                  children: [
+                    RikiFilterDropdown<String>(
+                      key: const ValueKey<String>('mentor_filter_jlpt'),
+                      label: 'Trình độ JLPT',
+                      value: _selectedFilter,
+                      isActive: _selectedFilter != 'all',
+                      options: const <RikiFilterOption<String>>[
+                        RikiFilterOption<String>(
+                          key: ValueKey<String>('mentor_filter_level_all'),
+                          value: 'all',
+                          label: 'Tất cả',
+                        ),
+                        RikiFilterOption<String>(
+                          key: ValueKey<String>('mentor_filter_level_n5_n4'),
+                          value: 'n5_n4',
+                          label: 'JLPT N5–N4',
+                        ),
+                        RikiFilterOption<String>(
+                          key: ValueKey<String>('mentor_filter_level_n3'),
+                          value: 'n3',
+                          label: 'JLPT N3',
+                        ),
+                        RikiFilterOption<String>(
+                          key: ValueKey<String>('mentor_filter_level_n2'),
+                          value: 'n2',
+                          label: 'JLPT N2',
+                        ),
+                        RikiFilterOption<String>(
+                          key: ValueKey<String>('mentor_filter_level_n1'),
+                          value: 'n1',
+                          label: 'JLPT N1',
+                        ),
+                      ],
+                      onChanged: (next) =>
+                          setState(() => _selectedFilter = next),
+                    ),
+                    if (hasRecruitingData)
+                      RikiFilterDropdown<bool>(
+                        key: const ValueKey<String>(
+                          'mentor_filter_only_recruiting',
+                        ),
+                        label: 'Lớp học',
+                        value: _onlyRecruiting,
+                        isActive: _onlyRecruiting,
+                        options: const <RikiFilterOption<bool>>[
+                          RikiFilterOption<bool>(
+                            value: false,
+                            label: 'Tất cả giáo viên',
+                          ),
+                          RikiFilterOption<bool>(
+                            value: true,
+                            label: 'Có lớp đang mở',
+                          ),
+                        ],
+                        onChanged: (next) =>
+                            setState(() => _onlyRecruiting = next),
+                      ),
+                  ],
                 ),
               ],
             ],
           ),
         ),
 
-        // Danh sách Mentor
+        // Danh sách Giáo viên
         Expanded(
           child: RefreshIndicator(
             onRefresh: ref
@@ -183,31 +249,20 @@ class _LearnerMentorDiscoveryScreenState
                           AppRoutes.learnerMentorPublicProfile(mentor.id),
                           extra: widget.initialDate,
                         ),
-                        onSelectCohorts: () =>
-                            context.push(AppRoutes.learnerCohorts),
+                        onSelectCohorts: () {
+                          ref
+                              .read(learnerCohortFilterProvider.notifier)
+                              .setFilter(
+                                CohortDiscoveryFilter(mentorId: mentor.id),
+                              );
+                          context.push(AppRoutes.learnerCohorts);
+                        },
                       );
                     },
                   ),
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildFilterChip(String value, String label) {
-    final isSelected = _selectedFilter == value;
-    return ChoiceChip(
-      selected: isSelected,
-      label: Text(label),
-      onSelected: (_) => setState(() => _selectedFilter = value),
-      selectedColor: AppColors.brandTint,
-      labelStyle: TextStyle(
-        color: isSelected ? AppColors.brandPrimary : AppColors.textSecondary,
-        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-      ),
-      side: BorderSide(
-        color: isSelected ? AppColors.brandPrimary : AppColors.border,
-      ),
     );
   }
 }
@@ -281,7 +336,7 @@ class _MentorDiscoveryCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(AppRadius.pill),
                           ),
                           child: Text(
-                            'Cố vấn',
+                            'Giáo viên',
                             style: AppTypography.metadata.copyWith(
                               color: AppColors.brandPrimary,
                               fontWeight: FontWeight.w600,
@@ -300,14 +355,65 @@ class _MentorDiscoveryCard extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.space2),
                     ],
+                    if (mentor.averageRating != null ||
+                        mentor.yearsOfExperience != null ||
+                        mentor.recruitingCohortCount > 0 ||
+                        mentor.openRecruitingCohortCount > 0) ...[
+                      Wrap(
+                        spacing: AppSpacing.space2,
+                        runSpacing: AppSpacing.space1,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (mentor.averageRating != null &&
+                              mentor.reviewCount > 0)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.star_rounded,
+                                  size: 16,
+                                  color: AppColors.warning,
+                                ),
+                                const SizedBox(width: 2),
+                                Text(
+                                  '${mentor.averageRating!.toStringAsFixed(1)} (${mentor.reviewCount})',
+                                  style: AppTypography.metadata.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          if (mentor.yearsOfExperience != null &&
+                              mentor.yearsOfExperience! > 0)
+                            Text(
+                              '${mentor.yearsOfExperience} năm kinh nghiệm',
+                              style: AppTypography.metadata.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          if (mentor.openRecruitingCohortCount > 0)
+                            RikiStatusBadge(
+                              label:
+                                  '${mentor.openRecruitingCohortCount} lớp đang mở',
+                              tone: RikiStatusTone.success,
+                            )
+                          else if (mentor.recruitingCohortCount > 0)
+                            RikiStatusBadge(
+                              label:
+                                  '${mentor.recruitingCohortCount} lớp tuyển sinh',
+                              tone: RikiStatusTone.info,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.space2),
+                    ],
                     if (mentor.jlptLevels.isNotEmpty)
                       Wrap(
                         spacing: AppSpacing.space2,
                         runSpacing: AppSpacing.space1,
                         children: [
-                          for (final level in mentor.jlptLevels.where(
-                            (l) => !l.toUpperCase().contains('N1'),
-                          ))
+                          for (final level in mentor.jlptLevels)
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppSpacing.space2,
@@ -344,13 +450,21 @@ class _MentorDiscoveryCard extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: onViewProfile,
                   style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.space2,
+                    ),
                     foregroundColor: AppColors.textPrimary,
                     side: const BorderSide(color: AppColors.border),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppRadius.button),
                     ),
                   ),
-                  child: const Text('Xem hồ sơ'),
+                  child: const Text(
+                    'Xem hồ sơ',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.space3),
@@ -358,6 +472,10 @@ class _MentorDiscoveryCard extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: onSelectCohorts,
                   style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.space2,
+                    ),
                     backgroundColor: AppColors.brandPrimary,
                     foregroundColor: Colors.white,
                     elevation: 0,
@@ -365,7 +483,11 @@ class _MentorDiscoveryCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(AppRadius.button),
                     ),
                   ),
-                  child: const Text('Xem lớp nhóm'),
+                  child: const Text(
+                    'Xem lớp học',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ],

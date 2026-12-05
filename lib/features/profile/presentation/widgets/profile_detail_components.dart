@@ -777,7 +777,7 @@ class _ProfileIconBox extends StatelessWidget {
     required this.background,
     this.size = 42,
     this.colorfulIcon,
-    this.useEmoji = false,
+    this.useEmoji = true,
   });
 
   final IconData icon;

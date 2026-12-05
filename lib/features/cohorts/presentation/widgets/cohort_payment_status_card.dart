@@ -142,7 +142,7 @@ class _CohortPaymentStatusCardState
         ref.read(rikiToastServiceProvider.notifier).info(
           title: 'Đã sao chép liên kết thanh toán',
           description:
-              'Không thể tự mở trình duyệt. Hãy dán liên kết vào trình duyệt để hoàn tất PayOS.',
+              'Không thể tự mở trình duyệt. Hãy dán liên kết vào trình duyệt để hoàn tất thanh toán.',
         );
       }
     } catch (_) {
@@ -181,7 +181,7 @@ class _CohortPaymentStatusCardState
       builder: (ctx) => AlertDialog(
         title: const Text('Hủy giữ chỗ thanh toán?'),
         content: const Text(
-          'Chỗ trong lớp sẽ được giải phóng ngay. Nếu bạn đã chuyển khoản PayOS, hãy dùng "Kiểm tra thanh toán" thay vì hủy.',
+          'Chỗ trong lớp sẽ được giải phóng ngay. Nếu bạn đã chuyển khoản thành công, hãy dùng "Kiểm tra thanh toán" thay vì hủy.',
         ),
         actions: [
           TextButton(
@@ -189,6 +189,7 @@ class _CohortPaymentStatusCardState
             child: const Text('Giữ lại'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Hủy giữ chỗ'),
           ),
@@ -260,7 +261,7 @@ class _CohortPaymentStatusCardState
         color = AppColors.error;
       case 'PaidUnderReview':
         title = 'Đã nhận thanh toán';
-        body = 'Admin đang xử lý ghi danh.';
+        body = 'Đang xử lý xác nhận ghi danh.';
       default:
         return const SizedBox.shrink();
     }

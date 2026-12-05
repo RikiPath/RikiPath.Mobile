@@ -5313,4 +5313,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiCreditRemaining => 'Lượt AI còn lại';
+
+  @override
+  String get homeTeacherLearningTitle => 'Học cùng Giáo viên';
+
+  @override
+  String get homeTeacherLearningDescription =>
+      'Khám phá lớp học, quản lý lịch học và kết nối với giáo viên.';
+
+  @override
+  String get teacherLearningSubtitle =>
+      'Quản lý lớp học nhóm, bài tập, lịch học và kết nối với giáo viên.';
 }

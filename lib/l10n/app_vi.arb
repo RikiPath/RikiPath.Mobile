@@ -2750,5 +2750,8 @@
   "srsV2ModeMixed": "Kết hợp",
   "practiceSetsTitle": "Bộ bài luyện tập",
   "textScanTakePhoto": "Chụp ảnh",
-  "aiCreditRemaining": "Lượt AI còn lại"
+  "aiCreditRemaining": "Lượt AI còn lại",
+  "homeTeacherLearningTitle": "Học cùng Giáo viên",
+  "homeTeacherLearningDescription": "Khám phá lớp học, quản lý lịch học và kết nối với giáo viên.",
+  "teacherLearningSubtitle": "Quản lý lớp học nhóm, bài tập, lịch học và kết nối với giáo viên."
 }

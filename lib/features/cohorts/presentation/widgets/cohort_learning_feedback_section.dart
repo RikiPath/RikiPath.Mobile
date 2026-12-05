@@ -184,6 +184,9 @@ class _CohortLearningFeedbackSectionState
                   runSpacing: 8,
                   children: [
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                      ),
                       onPressed: () async {
                         final picked = await widget.pickEvidence();
                         if (picked != null && mounted) {

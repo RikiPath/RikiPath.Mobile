@@ -48,22 +48,28 @@ void main() {
       find.byKey(const ValueKey<String>('vocabulary_search_field')),
       findsOneWidget,
     );
-    expect(find.text('JLPT N5'), findsOneWidget);
-    expect(find.text('JLPT N4'), findsOneWidget);
-    expect(find.text('JLPT N3'), findsOneWidget);
-    await tester.drag(
-      find.byKey(const ValueKey<String>('vocabulary_filter_loaded')),
-      const Offset(-500, 0),
+    expect(
+      find.byKey(const ValueKey<String>('vocabulary_filter_dropdown')),
+      findsOneWidget,
     );
-    await tester.pumpAndSettle();
-    expect(find.text('JLPT N2'), findsOneWidget);
-    expect(find.text('JLPT N1'), findsNothing);
     expect(find.text('Nội dung bổ sung'), findsOneWidget);
 
     final navigation = tester.widget<RikiBottomNavigationBar>(
       find.byType(RikiBottomNavigationBar),
     );
     expect(navigation.selectedIndex, 1);
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('vocabulary_filter_dropdown')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('JLPT N5'), findsWidgets);
+    expect(find.text('JLPT N4'), findsWidgets);
+    expect(find.text('JLPT N3'), findsWidgets);
+    expect(find.text('JLPT N2'), findsWidgets);
+    expect(find.text('JLPT N1'), findsNothing);
+    await tester.tap(find.text('Tất cả').last);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('search submits a typed repository query', (tester) async {
@@ -88,8 +94,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(
-      find.byKey(const ValueKey<String>('vocabulary_filter_n5')),
+      find.byKey(const ValueKey<String>('vocabulary_filter_dropdown')),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('JLPT N5').last);
     await tester.pumpAndSettle();
 
     expect(find.text('学生'), findsOneWidget);

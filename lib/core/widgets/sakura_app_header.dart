@@ -103,6 +103,7 @@ class SakuraAppHeader extends ConsumerWidget implements PreferredSizeWidget {
                 const SakuraColorfulIcon(
                   type: SakuraColorfulIconType.streak,
                   size: 20,
+                  useEmoji: true,
                 ),
                 const SizedBox(width: AppSpacing.space1),
                 Text(
@@ -133,6 +134,7 @@ class SakuraAppHeader extends ConsumerWidget implements PreferredSizeWidget {
           icon: const SakuraColorfulIcon(
             type: SakuraColorfulIconType.calendar,
             size: 24,
+            useEmoji: true,
           ),
           tooltip: calendarTooltip,
           onPressed: handleCalendar,

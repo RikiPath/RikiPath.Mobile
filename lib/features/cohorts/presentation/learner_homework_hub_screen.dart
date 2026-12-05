@@ -26,6 +26,7 @@ class LearnerHomeworkHubScreen extends ConsumerStatefulWidget {
 class _LearnerHomeworkHubScreenState
     extends ConsumerState<LearnerHomeworkHubScreen> {
   String _filter = 'all';
+  String? _selectedCohortName;
   bool _readOnlyLocked = false;
 
   Future<({Uint8List bytes, String name, String mime})?> _pickDocument() async {
@@ -96,10 +97,14 @@ class _LearnerHomeworkHubScreenState
   List<CohortHomeworkAssignment> _applyFilter(
     List<CohortHomeworkAssignment> items,
   ) {
-    if (_filter == 'all') return items;
-    return items
-        .where((hw) => hw.status.toLowerCase() == _filter.toLowerCase())
-        .toList(growable: false);
+    return items.where((hw) {
+      if (_selectedCohortName != null &&
+          (hw.cohortName ?? '').trim() != _selectedCohortName) {
+        return false;
+      }
+      if (_filter == 'all') return true;
+      return hw.status.toLowerCase() == _filter.toLowerCase();
+    }).toList(growable: false);
   }
 
   @override
@@ -110,7 +115,7 @@ class _LearnerHomeworkHubScreenState
       canPop:
           GoRouter.maybeOf(context)?.canPop() ?? Navigator.of(context).canPop(),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) popOrGo(context, AppRoutes.home);
+        if (!didPop) popOrGo(context, AppRoutes.teacherLearning);
       },
       child: Scaffold(
         key: const ValueKey<String>('learner_homework_hub_screen'),
@@ -118,7 +123,7 @@ class _LearnerHomeworkHubScreenState
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
-            onPressed: () => popOrGo(context, AppRoutes.learnerMyCourses),
+            onPressed: () => popOrGo(context, AppRoutes.teacherLearning),
           ),
           title: const Text('Bài tập về nhà'),
         ),
@@ -143,6 +148,39 @@ class _LearnerHomeworkHubScreenState
                 ],
               ),
               data: (allItems) {
+                final cohortNames = allItems
+                    .map((hw) => hw.cohortName?.trim() ?? '')
+                    .where((name) => name.isNotEmpty)
+                    .toSet()
+                    .toList(growable: false)
+                  ..sort();
+                final effectiveCohortFilter =
+                    _selectedCohortName != null &&
+                        cohortNames.contains(_selectedCohortName)
+                    ? _selectedCohortName
+                    : null;
+                final cohortScoped = effectiveCohortFilter == null
+                    ? allItems
+                    : allItems
+                          .where(
+                            (hw) =>
+                                (hw.cohortName ?? '').trim() ==
+                                effectiveCohortFilter,
+                          )
+                          .toList(growable: false);
+                final assignedCount = cohortScoped
+                    .where((hw) => hw.status.toLowerCase() == 'assigned')
+                    .length;
+                final submittedCount = cohortScoped
+                    .where((hw) => hw.status.toLowerCase() == 'submitted')
+                    .length;
+                final gradedCount = cohortScoped
+                    .where((hw) => hw.status.toLowerCase() == 'graded')
+                    .length;
+                final overdueCount = cohortScoped
+                    .where((hw) => hw.status.toLowerCase() == 'overdue')
+                    .length;
+
                 final filtered = _applyFilter(allItems);
                 return ListView(
                   padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
@@ -155,32 +193,57 @@ class _LearnerHomeworkHubScreenState
                       ),
                       const SizedBox(height: AppSpacing.space3),
                     ],
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: <(String, String)>[
-                          ('all', 'Tất cả (${allItems.length})'),
-                          ('Assigned', 'Chưa nộp'),
-                          ('Submitted', 'Đã nộp'),
-                          ('Graded', 'Đã chấm'),
-                          ('Overdue', 'Quá hạn'),
-                        ]
-                            .map(
-                              (entry) => Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: ChoiceChip(
+                    RikiFilterGrid(
+                      children: [
+                        if (cohortNames.length > 1)
+                          RikiFilterDropdown<String?>(
+                            key: const ValueKey<String>(
+                              'homework_hub_cohort_filter',
+                            ),
+                            label: 'Lớp học',
+                            value: effectiveCohortFilter,
+                            isActive: effectiveCohortFilter != null,
+                            options: [
+                              const RikiFilterOption<String?>(
+                                value: null,
+                                label: 'Tất cả lớp',
+                              ),
+                              for (final name in cohortNames)
+                                RikiFilterOption<String?>(
+                                  value: name,
+                                  label: name,
+                                ),
+                            ],
+                            onChanged: (next) =>
+                                setState(() => _selectedCohortName = next),
+                          ),
+                        RikiFilterDropdown<String>(
+                          key: const ValueKey<String>(
+                            'homework_hub_status_filter',
+                          ),
+                          label: 'Trạng thái',
+                          value: _filter,
+                          isActive: _filter != 'all',
+                          options: <(String, String)>[
+                            ('all', 'Tất cả (${cohortScoped.length})'),
+                            ('Assigned', 'Chưa nộp ($assignedCount)'),
+                            ('Submitted', 'Đã nộp ($submittedCount)'),
+                            ('Graded', 'Đã chấm ($gradedCount)'),
+                            ('Overdue', 'Quá hạn ($overdueCount)'),
+                          ]
+                              .map(
+                                (entry) => RikiFilterOption<String>(
                                   key: ValueKey<String>(
                                     'homework_hub_filter_${entry.$1}',
                                   ),
-                                  label: Text(entry.$2),
-                                  selected: _filter == entry.$1,
-                                  onSelected: (_) =>
-                                      setState(() => _filter = entry.$1),
+                                  value: entry.$1,
+                                  label: entry.$2,
                                 ),
-                              ),
-                            )
-                            .toList(growable: false),
-                      ),
+                              )
+                              .toList(growable: false),
+                          onChanged: (next) => setState(() => _filter = next),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.space3),
                     if (filtered.isEmpty)
@@ -189,7 +252,7 @@ class _LearnerHomeworkHubScreenState
                         icon: Icons.assignment_turned_in_outlined,
                         title: 'Chưa có bài tập phù hợp',
                         message:
-                            'Các bài tập mới do Mentor giao sẽ hiển thị tại đây.',
+                            'Các bài tập mới do Giáo viên giao sẽ hiển thị tại đây.',
                       )
                     else
                       for (final hw in filtered) ...[
