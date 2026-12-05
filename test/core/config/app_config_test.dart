@@ -150,5 +150,117 @@ void main() {
       expect(config.apiBaseUrl.host, isNot('10.0.2.2'));
       expect(config.apiBaseUrl.host, isNot('localhost'));
     });
+
+    test('parseDotEnv ignores comments and blank lines and unquotes values', () {
+      final parsed = AppConfig.parseDotEnv('''
+# Comment
+APP_ENV=staging
+API_PROFILE="remote"
+API_BASE_URL='https://remote.example.com'
+
+SWAGGER_URL=https://remote.example.com/swagger/index.html
+ENABLE_API_LOGGING=false
+''');
+
+      expect(parsed['APP_ENV'], 'staging');
+      expect(parsed['API_PROFILE'], 'remote');
+      expect(parsed['API_BASE_URL'], 'https://remote.example.com');
+      expect(
+        parsed['SWAGGER_URL'],
+        'https://remote.example.com/swagger/index.html',
+      );
+      expect(parsed['ENABLE_API_LOGGING'], 'false');
+    });
+
+    test('plain run with .env resolves to remote server configured in .env', () {
+      const dotEnv = '''
+# Remote server default
+APP_ENV=staging
+API_PROFILE=remote
+API_BASE_URL=https://meetings-vessels-towards-reading.trycloudflare.com
+SWAGGER_URL=https://meetings-vessels-towards-reading.trycloudflare.com/swagger/index.html
+ENABLE_API_LOGGING=false
+PUBLIC_WEB_BASE_URL=http://10.0.2.2:5173
+''';
+
+      final config = AppConfig.resolve(
+        dartDefines: const {},
+        dotEnvContent: dotEnv,
+      );
+
+      expect(config.environment, AppEnv.staging);
+      expect(config.apiProfile, ApiProfile.remote);
+      expect(
+        config.apiBaseUrl,
+        Uri.parse('https://meetings-vessels-towards-reading.trycloudflare.com'),
+      );
+      expect(
+        config.swaggerUrl,
+        Uri.parse(
+          'https://meetings-vessels-towards-reading.trycloudflare.com/swagger/index.html',
+        ),
+      );
+      expect(config.enableApiLogging, isFalse);
+    });
+
+    test('--dart-define-from-file=.env.local overrides .env remote server', () {
+      const dotEnv = '''
+APP_ENV=staging
+API_PROFILE=remote
+API_BASE_URL=https://meetings-vessels-towards-reading.trycloudflare.com
+SWAGGER_URL=https://meetings-vessels-towards-reading.trycloudflare.com/swagger/index.html
+ENABLE_API_LOGGING=false
+''';
+
+      final config = AppConfig.resolve(
+        dartDefines: const {
+          'APP_ENV': 'development',
+          'API_PROFILE': 'local-emulator',
+          'API_BASE_URL': 'http://10.0.2.2:5265',
+          'SWAGGER_URL': 'http://10.0.2.2:5265/swagger/index.html',
+          'ENABLE_API_LOGGING': 'true',
+        },
+        dotEnvContent: dotEnv,
+      );
+
+      expect(config.environment, AppEnv.development);
+      expect(config.apiProfile, ApiProfile.localEmulator);
+      expect(config.apiBaseUrl, Uri.parse('http://10.0.2.2:5265'));
+      expect(config.enableApiLogging, isTrue);
+    });
+
+    test(
+      'partial --dart-define switching API_PROFILE to local-emulator ignores remote .env URLs',
+      () {
+        const dotEnv = '''
+APP_ENV=staging
+API_PROFILE=remote
+API_BASE_URL=https://meetings-vessels-towards-reading.trycloudflare.com
+SWAGGER_URL=https://meetings-vessels-towards-reading.trycloudflare.com/swagger/index.html
+ENABLE_API_LOGGING=false
+''';
+
+        final config = AppConfig.resolve(
+          dartDefines: const {'API_PROFILE': 'local-emulator'},
+          dotEnvContent: dotEnv,
+        );
+
+        expect(config.environment, AppEnv.development);
+        expect(config.apiProfile, ApiProfile.localEmulator);
+        expect(config.apiBaseUrl, Uri.parse('http://10.0.2.2:5265'));
+        expect(config.enableApiLogging, isTrue);
+      },
+    );
+
+    test('missing .env falls back cleanly to local-emulator defaults', () {
+      final config = AppConfig.resolve(
+        dartDefines: const {},
+        dotEnvContent: null,
+      );
+
+      expect(config.environment, AppEnv.development);
+      expect(config.apiProfile, ApiProfile.localEmulator);
+      expect(config.apiBaseUrl, Uri.parse('http://10.0.2.2:5265'));
+    });
   });
 }

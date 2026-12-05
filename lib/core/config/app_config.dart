@@ -40,14 +40,18 @@ class AppConfig {
     required this.enableApiLogging,
   });
 
-  factory AppConfig.fromEnvironment() {
+  factory AppConfig.fromEnvironment() => AppConfig.fromEnvironmentAndDotEnv(null);
+
+  /// Resolves config with explicit `--dart-define` / `--dart-define-from-file`
+  /// values taking precedence over bundled `.env` values and built-in defaults.
+  factory AppConfig.fromEnvironmentAndDotEnv(String? dotEnvContent) {
     const environmentValue = String.fromEnvironment(
       'APP_ENV',
-      defaultValue: defaultDevelopmentEnvironment,
+      defaultValue: _undefinedDartDefine,
     );
     const apiProfileValue = String.fromEnvironment(
       'API_PROFILE',
-      defaultValue: 'local-emulator',
+      defaultValue: _undefinedDartDefine,
     );
     const apiBaseUrlValue = String.fromEnvironment(
       'API_BASE_URL',
@@ -61,24 +65,115 @@ class AppConfig {
       'ENABLE_API_LOGGING',
       defaultValue: _undefinedDartDefine,
     );
-    final apiProfile = ApiProfile.parse(apiProfileValue);
+
+    return resolve(
+      dartDefines: {
+        if (environmentValue != _undefinedDartDefine)
+          'APP_ENV': environmentValue,
+        if (apiProfileValue != _undefinedDartDefine)
+          'API_PROFILE': apiProfileValue,
+        if (apiBaseUrlValue != _undefinedDartDefine)
+          'API_BASE_URL': apiBaseUrlValue,
+        if (swaggerUrlValue != _undefinedDartDefine)
+          'SWAGGER_URL': swaggerUrlValue,
+        if (apiLoggingValue != _undefinedDartDefine)
+          'ENABLE_API_LOGGING': apiLoggingValue,
+      },
+      dotEnvContent: dotEnvContent,
+    );
+  }
+
+  /// Parses simple `KEY=VALUE` `.env` text, ignoring blank lines and `#` comments.
+  static Map<String, String> parseDotEnv(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const {};
+    final values = <String, String>{};
+    for (final line in raw.split(RegExp(r'\r\n|\n|\r'))) {
+      final trimmed = line.trim();
+      if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
+      final eqIndex = trimmed.indexOf('=');
+      if (eqIndex <= 0) continue;
+      final key = trimmed.substring(0, eqIndex).trim();
+      var value = trimmed.substring(eqIndex + 1).trim();
+      if (value.length >= 2 &&
+          ((value.startsWith('"') && value.endsWith('"')) ||
+              (value.startsWith("'") && value.endsWith("'")))) {
+        value = value.substring(1, value.length - 1);
+      }
+      if (key.isNotEmpty) {
+        values[key] = value;
+      }
+    }
+    return values;
+  }
+
+  /// Resolves [AppConfig] using `--dart-define` values first, then `.env`
+  /// entries, then profile defaults. Prevents profile mismatch if `--dart-define`
+  /// switches `API_PROFILE` away from `.env`.
+  static AppConfig resolve({
+    required Map<String, String?> dartDefines,
+    String? dotEnvContent,
+  }) {
+    final dotEnv = parseDotEnv(dotEnvContent);
+
+    String? pickDefine(String key) {
+      final raw = dartDefines[key]?.trim();
+      if (raw == null || raw.isEmpty || raw == _undefinedDartDefine) {
+        return null;
+      }
+      return raw;
+    }
+
+    String? pickDotEnv(String key) {
+      final raw = dotEnv[key]?.trim();
+      return (raw == null || raw.isEmpty) ? null : raw;
+    }
+
+    final defineProfileRaw = pickDefine('API_PROFILE');
+    final dotEnvProfileRaw = pickDotEnv('API_PROFILE');
+    final profileSwitchedByDefine =
+        defineProfileRaw != null &&
+        dotEnvProfileRaw != null &&
+        defineProfileRaw.toLowerCase() != dotEnvProfileRaw.toLowerCase();
+
+    final apiProfileRaw =
+        defineProfileRaw ?? dotEnvProfileRaw ?? 'local-emulator';
+    final apiProfile = ApiProfile.parse(apiProfileRaw);
+
+    final environmentRaw =
+        pickDefine('APP_ENV') ??
+        (profileSwitchedByDefine
+            ? defaultDevelopmentEnvironment
+            : (pickDotEnv('APP_ENV') ?? defaultDevelopmentEnvironment));
+
+    String resolveValue(
+      String key, {
+      String localDefault = '',
+      String remoteDefault = '',
+    }) {
+      final defined = pickDefine(key);
+      if (defined != null) return defined;
+      if (!profileSwitchedByDefine) {
+        final fromEnv = pickDotEnv(key);
+        if (fromEnv != null) return fromEnv;
+      }
+      return apiProfile == ApiProfile.localEmulator
+          ? localDefault
+          : remoteDefault;
+    }
 
     return AppConfig.fromValues({
-      'APP_ENV': environmentValue,
-      'API_PROFILE': apiProfileValue,
-      'API_BASE_URL': _resolveDartDefine(
-        apiBaseUrlValue,
-        apiProfile: apiProfile,
+      'APP_ENV': environmentRaw,
+      'API_PROFILE': apiProfileRaw,
+      'API_BASE_URL': resolveValue(
+        'API_BASE_URL',
         localDefault: localEmulatorApiBaseUrl,
       ),
-      'SWAGGER_URL': _resolveDartDefine(
-        swaggerUrlValue,
-        apiProfile: apiProfile,
+      'SWAGGER_URL': resolveValue(
+        'SWAGGER_URL',
         localDefault: localEmulatorSwaggerUrl,
       ),
-      'ENABLE_API_LOGGING': _resolveDartDefine(
-        apiLoggingValue,
-        apiProfile: apiProfile,
+      'ENABLE_API_LOGGING': resolveValue(
+        'ENABLE_API_LOGGING',
         localDefault: localEmulatorApiLogging,
         remoteDefault: remoteApiLogging,
       ),
@@ -168,18 +263,6 @@ class AppConfig {
 
   bool get shouldLogApi =>
       environment == AppEnv.development && enableApiLogging;
-
-  static String _resolveDartDefine(
-    String value, {
-    required ApiProfile apiProfile,
-    String localDefault = '',
-    String remoteDefault = '',
-  }) {
-    if (value != _undefinedDartDefine) return value;
-    return apiProfile == ApiProfile.localEmulator
-        ? localDefault
-        : remoteDefault;
-  }
 
   static String _configuredValue(
     Map<String, String> values,

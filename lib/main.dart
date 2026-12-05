@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/app/app.dart';
 import 'package:rikipath_mobile/core/config/app_config.dart';
@@ -9,7 +10,17 @@ Object? firebaseInitializationError;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final appConfig = AppConfig.fromEnvironment();
+  String? dotEnvContent;
+  try {
+    dotEnvContent = await rootBundle.loadString('.env');
+  } catch (_) {
+    dotEnvContent = null;
+  }
+  final appConfig = AppConfig.fromEnvironmentAndDotEnv(dotEnvContent);
+  debugPrint(
+    '[AppConfig] env=${appConfig.environment.name} '
+    'profile=${appConfig.apiProfile.name} baseUrl=${appConfig.apiBaseUrl}',
+  );
 
   try {
     if (Firebase.apps.isEmpty) {
