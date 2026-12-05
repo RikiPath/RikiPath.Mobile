@@ -3441,10 +3441,11 @@ class $$VocabularyListsTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (personalVocabularyEntriesRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       VocabularyList,
                       $VocabularyListsTable,
-                      PersonalVocabularyEntry
+                      PersonalVocabularyEntry,
+                      $PersonalVocabularyEntriesTable
                     >(
                       currentTable: table,
                       referencedTable: $$VocabularyListsTableReferences
@@ -3455,8 +3456,8 @@ class $$VocabularyListsTableTableManager
                             table,
                             p0,
                           ).personalVocabularyEntriesRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.listId == item.id),
+                      currentColumn: 'id',
+                      referencedColumn: 'list_id',
                       typedResults: items,
                     ),
                 ];
@@ -4259,10 +4260,11 @@ class $$PersonalVocabularyEntriesTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (reviewQueueItemsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           PersonalVocabularyEntry,
                           $PersonalVocabularyEntriesTable,
-                          ReviewQueueItem
+                          ReviewQueueItem,
+                          $ReviewQueueItemsTable
                         >(
                           currentTable: table,
                           referencedTable:
@@ -4274,17 +4276,16 @@ class $$PersonalVocabularyEntriesTableTableManager
                                 table,
                                 p0,
                               ).reviewQueueItemsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.vocabularyId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'vocabulary_id',
                           typedResults: items,
                         ),
                       if (reviewLogsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           PersonalVocabularyEntry,
                           $PersonalVocabularyEntriesTable,
-                          ReviewLog
+                          ReviewLog,
+                          $ReviewLogsTable
                         >(
                           currentTable: table,
                           referencedTable:
@@ -4296,10 +4297,8 @@ class $$PersonalVocabularyEntriesTableTableManager
                                 table,
                                 p0,
                               ).reviewLogsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.vocabularyId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'vocabulary_id',
                           typedResults: items,
                         ),
                     ];

@@ -31,7 +31,7 @@ abstract final class NotebookV3Mapper {
   static NotebookFolderTree folderFromJson(Map<String, Object?> json) {
     final rawFiles = _objectList(json['files']);
     return NotebookFolderTree(
-      id: readRequiredPositiveInt(json, 'id'),
+      id: readIntOrZero(json, 'id'),
       name: readStringOrEmpty(json, 'name'),
       isDefault: readBoolOrFalse(json, 'isDefault'),
       sortOrder: readIntOrZero(json, 'sortOrder'),
@@ -60,6 +60,7 @@ abstract final class NotebookV3Mapper {
       revision: readIntOrZero(json, 'revision'),
       pageCount: readIntOrZero(json, 'pageCount'),
       savedItemCount: readIntOrZero(json, 'savedItemCount'),
+      modifiedDate: readOptionalTimestamp(json, 'modifiedDate')?.value,
       pages: rawPages.map(pageSummaryFromJson).toList(growable: false),
     );
   }
@@ -152,13 +153,20 @@ abstract final class NotebookV3Mapper {
       meaning: readStringOrEmpty(json, 'meaning'),
       note: readOptionalString(json, 'note'),
       highlightColor: readOptionalString(json, 'highlightColor'),
+      sourceType: readOptionalString(json, 'sourceType'),
+      sourceId: readOptionalInt(json, 'sourceId'),
+      sourcePath: readOptionalString(json, 'sourcePath'),
       sourceTitle: readOptionalString(json, 'sourceTitle'),
       contextSnippet: readOptionalString(json, 'contextSnippet'),
       exampleSentence: readOptionalString(json, 'exampleSentence'),
       exampleMeaning: readOptionalString(json, 'exampleMeaning'),
       tags: tags,
       isFavorite: readBoolOrFalse(json, 'isFavorite'),
+      revision: readIntOrZero(json, 'revision') > 0
+          ? readIntOrZero(json, 'revision')
+          : 1,
       addedAt: readOptionalTimestamp(json, 'addedAt')?.value,
+      modifiedDate: readOptionalTimestamp(json, 'modifiedDate')?.value,
     );
   }
 

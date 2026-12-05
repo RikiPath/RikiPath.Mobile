@@ -25,14 +25,35 @@ class NotebookScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(notebookControllerProvider);
-    final controller = ref.read(notebookControllerProvider.notifier);
+    final supportsV3 = ref.watch(notebookV3RepositoryProvider) != null;
     final analyticsState = ref.watch(learnerAnalyticsControllerProvider);
     final notificationState = ref.watch(notificationControllerProvider);
     final analytics = analyticsState.value;
     final liveStreak = analytics?.isAvailable(AnalyticsSection.streak) == true
         ? analytics?.streakDays
         : null;
+
+    final Widget body;
+    if (supportsV3) {
+      body = const NotebookV3WorkspaceView();
+    } else {
+      final state = ref.watch(notebookControllerProvider);
+      final controller = ref.read(notebookControllerProvider.notifier);
+      body = state.when(
+        loading: NotebookLoadingView.new,
+        error: (_, _) => NotebookErrorView(onRetry: controller.retry),
+        data: (data) => NotebookView(
+          state: data,
+          onDismissMutationError: controller.clearMutationError,
+          onCreateCollection: () =>
+              _createCollection(context, ref, controller),
+          onOpenCollection: (collection) {
+            unawaited(controller.selectCollection(collection));
+            context.push(AppRoutes.notebookCollection(collection.routeKey));
+          },
+        ),
+      );
+    }
 
     return SakuraScrollScaffold(
       backgroundColor: AppColors.learnerBackground,
@@ -44,26 +65,7 @@ class NotebookScreen extends ConsumerWidget {
         onNotificationsPressed: () => context.push(AppRoutes.notifications),
         onCalendarPressed: () => context.push(AppRoutes.calendar),
       ),
-      body: state.when(
-        loading: NotebookLoadingView.new,
-        error: (_, _) => NotebookErrorView(onRetry: controller.retry),
-        data: (data) {
-          final collectionsBody = NotebookView(
-            state: data,
-            onDismissMutationError: controller.clearMutationError,
-            onCreateCollection: () =>
-                _createCollection(context, ref, controller),
-            onOpenCollection: (collection) {
-              unawaited(controller.selectCollection(collection));
-              context.push(AppRoutes.notebookCollection(collection.routeKey));
-            },
-          );
-          if (ref.watch(notebookV3RepositoryProvider) == null) {
-            return collectionsBody;
-          }
-          return NotebookV3WorkspaceView(collectionsBody: collectionsBody);
-        },
-      ),
+      body: body,
     );
   }
 

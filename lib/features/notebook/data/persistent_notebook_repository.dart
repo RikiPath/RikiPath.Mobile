@@ -439,6 +439,72 @@ class PersistentNotebookRepository
   }
 
   @override
+  Future<NotebookSavedItem> addSavedItem({
+    int learnerNoteId = 0,
+    int? notebookPageId,
+    required String word,
+    String? reading,
+    required String meaning,
+    String? note,
+    String itemKind = 'manual',
+    String? highlightColor,
+    String? exampleSentence,
+    bool enrollSrs = false,
+  }) async {
+    await _ownerUserId();
+    return _remoteV3.addSavedItem(
+      learnerNoteId: learnerNoteId,
+      notebookPageId: notebookPageId,
+      word: word,
+      reading: reading,
+      meaning: meaning,
+      note: note,
+      itemKind: itemKind,
+      highlightColor: highlightColor,
+      exampleSentence: exampleSentence,
+      enrollSrs: enrollSrs,
+    );
+  }
+
+  @override
+  Future<NotebookSavedItem> updateEntry(
+    int noteEntryId, {
+    int? notebookPageId,
+    int? learnerNoteId,
+    String? word,
+    String? reading,
+    String? meaning,
+    String? note,
+    String? itemKind,
+    String? highlightColor,
+    String? exampleSentence,
+    bool? isFavorite,
+    int? expectedRevision,
+  }) async {
+    await _ownerUserId();
+    return _remoteV3.updateEntry(
+      noteEntryId,
+      notebookPageId: notebookPageId,
+      learnerNoteId: learnerNoteId,
+      word: word,
+      reading: reading,
+      meaning: meaning,
+      note: note,
+      itemKind: itemKind,
+      highlightColor: highlightColor,
+      exampleSentence: exampleSentence,
+      isFavorite: isFavorite,
+      expectedRevision: expectedRevision,
+    );
+  }
+
+  @override
+  Future<void> deleteEntry(int noteEntryId) async {
+    await _ownerUserId();
+    await _remoteV3.deleteEntry(noteEntryId);
+  }
+
+  @override
   Future<NotebookSavedItem> quickSave({
     int? notebookPageId,
     required String text,

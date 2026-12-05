@@ -423,6 +423,82 @@ class ApiNotebookRepository
   }
 
   @override
+  Future<NotebookSavedItem> addSavedItem({
+    int learnerNoteId = 0,
+    int? notebookPageId,
+    required String word,
+    String? reading,
+    required String meaning,
+    String? note,
+    String itemKind = 'manual',
+    String? highlightColor,
+    String? exampleSentence,
+    bool enrollSrs = false,
+  }) async {
+    final response = await _apiClient.post<Object?>(
+      NotebookV3ApiPaths.entries,
+      data: <String, Object?>{
+        'learnerNoteId': learnerNoteId,
+        if (notebookPageId != null && notebookPageId > 0)
+          'notebookPageId': notebookPageId,
+        'word': word.trim(),
+        if (_optionalText(reading) != null) 'reading': _optionalText(reading),
+        'meaning': meaning.trim(),
+        if (_optionalText(note) != null) 'note': _optionalText(note),
+        'itemKind': itemKind,
+        if (_optionalText(highlightColor) != null)
+          'highlightColor': _optionalText(highlightColor),
+        if (_optionalText(exampleSentence) != null)
+          'exampleSentence': _optionalText(exampleSentence),
+        'enrollSrs': enrollSrs,
+      },
+    );
+    return NotebookV3Mapper.readSavedItemEnvelope(response.data);
+  }
+
+  @override
+  Future<NotebookSavedItem> updateEntry(
+    int noteEntryId, {
+    int? notebookPageId,
+    int? learnerNoteId,
+    String? word,
+    String? reading,
+    String? meaning,
+    String? note,
+    String? itemKind,
+    String? highlightColor,
+    String? exampleSentence,
+    bool? isFavorite,
+    int? expectedRevision,
+  }) async {
+    final response = await _apiClient.put<Object?>(
+      NotebookV3ApiPaths.entry(noteEntryId),
+      data: <String, Object?>{
+        if (notebookPageId != null && notebookPageId > 0)
+          'notebookPageId': notebookPageId,
+        if (learnerNoteId != null && learnerNoteId > 0)
+          'learnerNoteId': learnerNoteId,
+        if (word != null) 'word': word.trim(),
+        if (reading != null) 'reading': reading.trim(),
+        if (meaning != null) 'meaning': meaning.trim(),
+        if (note != null) 'note': note.trim(),
+        if (_optionalText(itemKind) != null)
+          'itemKind': _optionalText(itemKind),
+        if (highlightColor != null) 'highlightColor': highlightColor.trim(),
+        if (exampleSentence != null) 'exampleSentence': exampleSentence.trim(),
+        'isFavorite': ?isFavorite,
+        'expectedRevision': ?expectedRevision,
+      },
+    );
+    return NotebookV3Mapper.readSavedItemEnvelope(response.data);
+  }
+
+  @override
+  Future<void> deleteEntry(int noteEntryId) async {
+    await _apiClient.delete<Object?>(NotebookV3ApiPaths.entry(noteEntryId));
+  }
+
+  @override
   Future<NotebookSavedItem> quickSave({
     int? notebookPageId,
     required String text,

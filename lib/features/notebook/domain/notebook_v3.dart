@@ -2,6 +2,44 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+enum NotebookV3ViewKind { page, file, folder, allItems, favorites }
+
+@immutable
+class NotebookV3Selection {
+  const NotebookV3Selection({required this.view, this.id});
+
+  const NotebookV3Selection.allItems()
+      : view = NotebookV3ViewKind.allItems,
+        id = null;
+
+  const NotebookV3Selection.favorites()
+      : view = NotebookV3ViewKind.favorites,
+        id = null;
+
+  const NotebookV3Selection.folder(int folderId)
+      : view = NotebookV3ViewKind.folder,
+        id = folderId;
+
+  const NotebookV3Selection.file(int fileId)
+      : view = NotebookV3ViewKind.file,
+        id = fileId;
+
+  const NotebookV3Selection.page(int pageId)
+      : view = NotebookV3ViewKind.page,
+        id = pageId;
+
+  final NotebookV3ViewKind view;
+  final int? id;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NotebookV3Selection && view == other.view && id == other.id;
+
+  @override
+  int get hashCode => Object.hash(view, id);
+}
+
 @immutable
 class NotebookV3Stats {
   const NotebookV3Stats({
@@ -59,22 +97,28 @@ class NotebookPageSummary {
 
   NotebookPageSummary copyWith({
     String? title,
+    int? fileId,
+    String? fileName,
     bool? isFavorite,
     int? revision,
+    int? savedItemCount,
+    int? checklistTotalCount,
+    int? checklistCompletedCount,
   }) {
     return NotebookPageSummary(
       id: id,
-      fileId: fileId,
-      fileName: fileName,
+      fileId: fileId ?? this.fileId,
+      fileName: fileName ?? this.fileName,
       folderId: folderId,
       folderName: folderName,
       title: title ?? this.title,
       excerpt: excerpt,
-      checklistTotalCount: checklistTotalCount,
-      checklistCompletedCount: checklistCompletedCount,
+      checklistTotalCount: checklistTotalCount ?? this.checklistTotalCount,
+      checklistCompletedCount:
+          checklistCompletedCount ?? this.checklistCompletedCount,
       isFavorite: isFavorite ?? this.isFavorite,
       isDefault: isDefault,
-      savedItemCount: savedItemCount,
+      savedItemCount: savedItemCount ?? this.savedItemCount,
       sortOrder: sortOrder,
       revision: revision ?? this.revision,
       createdDate: createdDate,
@@ -104,13 +148,18 @@ class NotebookSavedItem {
     this.reading,
     this.note,
     this.highlightColor,
+    this.sourceType,
+    this.sourceId,
+    this.sourcePath,
     this.sourceTitle,
     this.contextSnippet,
     this.exampleSentence,
     this.exampleMeaning,
     this.tags = const <String>[],
     this.isFavorite = false,
+    this.revision = 1,
     this.addedAt,
+    this.modifiedDate,
   });
 
   final int noteEntryId;
@@ -131,15 +180,21 @@ class NotebookSavedItem {
   final String meaning;
   final String? note;
   final String? highlightColor;
+  final String? sourceType;
+  final int? sourceId;
+  final String? sourcePath;
   final String? sourceTitle;
   final String? contextSnippet;
   final String? exampleSentence;
   final String? exampleMeaning;
   final List<String> tags;
   final bool isFavorite;
+  final int revision;
   final DateTime? addedAt;
+  final DateTime? modifiedDate;
 
   bool get isEnrolledInSrs => reviewCardId != null && reviewCardId! > 0;
+  bool get isBankLinked => vocabularyId != null || kanjiId != null;
 }
 
 @immutable
@@ -200,6 +255,7 @@ class NotebookFileTree {
     this.revision = 0,
     this.pageCount = 0,
     this.savedItemCount = 0,
+    this.modifiedDate,
     this.pages = const <NotebookPageSummary>[],
   });
 
@@ -213,6 +269,7 @@ class NotebookFileTree {
   final int revision;
   final int pageCount;
   final int savedItemCount;
+  final DateTime? modifiedDate;
   final List<NotebookPageSummary> pages;
 }
 
@@ -288,57 +345,313 @@ class NotebookSearchResult {
   final int totalSavedItems;
 }
 
-/// Converts plain paragraphs into the structured Notebook V3 `ContentJson` schema.
+@immutable
+class NotebookRichRun {
+  const NotebookRichRun({
+    required this.text,
+    this.bold = false,
+    this.italic = false,
+    this.highlight,
+  });
+
+  final String text;
+  final bool bold;
+  final bool italic;
+  final String? highlight;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'text': text,
+    if (bold) 'bold': true,
+    if (italic) 'italic': true,
+    if (highlight != null && highlight!.isNotEmpty) 'highlight': highlight,
+  };
+}
+
+@immutable
+class NotebookRichBlock {
+  const NotebookRichBlock({
+    required this.id,
+    required this.type,
+    this.level = 2,
+    this.checked = false,
+    this.runs = const <NotebookRichRun>[],
+  });
+
+  final String id;
+  final String type;
+  final int level;
+  final bool checked;
+  final List<NotebookRichRun> runs;
+
+  String get plainText => runs.map((r) => r.text).join();
+
+  NotebookRichBlock copyWith({
+    String? type,
+    int? level,
+    bool? checked,
+    List<NotebookRichRun>? runs,
+  }) {
+    return NotebookRichBlock(
+      id: id,
+      type: type ?? this.type,
+      level: level ?? this.level,
+      checked: checked ?? this.checked,
+      runs: runs ?? this.runs,
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'type': type,
+    if (type == 'heading') 'level': level.clamp(1, 3),
+    if (type == 'checklist_item') 'checked': checked,
+    'runs': runs.map((r) => r.toJson()).toList(growable: false),
+  };
+}
+
+@immutable
+class NotebookRichDocument {
+  const NotebookRichDocument({this.blocks = const <NotebookRichBlock>[]});
+
+  final List<NotebookRichBlock> blocks;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': 'doc',
+    'version': 1,
+    'blocks': blocks.map((b) => b.toJson()).toList(growable: false),
+  };
+}
+
+/// Converts between plain/markdown-like text and Backend/Web's canonical
+/// Notebook V3 `ContentJson` AST schema (`NotebookDocumentHelper.cs` & `notebookModel.js`).
 abstract final class NotebookContentDocument {
-  static String encodeParagraphs(String text) {
-    final lines = text
-        .split('\n')
-        .map((line) => line.trimRight())
-        .where((line) => line.isNotEmpty)
-        .toList(growable: false);
-    final blocks = <Map<String, Object?>>[
-      for (final line in lines)
-        if (line.startsWith('- [ ] ') || line.startsWith('- [x] '))
-          <String, Object?>{
-            'type': 'checklist',
-            'checked': line.startsWith('- [x] '),
-            'text': line.substring(6).trim(),
+  static const Set<String> _allowedTypes = <String>{
+    'paragraph',
+    'heading',
+    'bullet_item',
+    'ordered_item',
+    'checklist_item',
+    'quote',
+  };
+
+  static final RegExp _orderedPrefix = RegExp(r'^\d+\.\s+');
+
+  static NotebookRichDocument parseDocument(
+    String rawJsonOrText, {
+    String fallbackPlainText = '',
+  }) {
+    final trimmed = rawJsonOrText.trim();
+    if (trimmed.isEmpty) {
+      return _parsePlainLines(fallbackPlainText);
+    }
+
+    if (trimmed.startsWith('{')) {
+      try {
+        final decoded = jsonDecode(trimmed);
+        if (decoded is Map<Object?, Object?>) {
+          final blocksRaw = decoded['blocks'];
+          if (blocksRaw is List<Object?>) {
+            final blocks = <NotebookRichBlock>[];
+            for (var i = 0; i < blocksRaw.length && blocks.length < 500; i++) {
+              final rawBlock = blocksRaw[i];
+              if (rawBlock is! Map<Object?, Object?>) continue;
+              final parsed = _parseBlock(rawBlock, i + 1);
+              blocks.add(parsed);
+            }
+            if (blocks.isNotEmpty) {
+              return NotebookRichDocument(blocks: blocks);
+            }
+            if (fallbackPlainText.trim().isNotEmpty) {
+              return _parsePlainLines(fallbackPlainText);
+            }
+            return const NotebookRichDocument();
           }
-        else if (line.startsWith('# '))
-          <String, Object?>{'type': 'heading', 'text': line.substring(2).trim()}
-        else
-          <String, Object?>{'type': 'paragraph', 'text': line},
-    ];
-    return jsonEncode(<String, Object?>{
-      'type': 'doc',
-      'version': 1,
-      'blocks': blocks,
-    });
+        }
+      } catch (_) {
+        // Fall through to plain-text parsing below.
+      }
+    }
+
+    return _parsePlainLines(rawJsonOrText);
+  }
+
+  static NotebookRichBlock _parseBlock(
+    Map<Object?, Object?> rawBlock,
+    int fallbackIndex,
+  ) {
+    final rawType = rawBlock['type']?.toString().trim().toLowerCase() ?? 'paragraph';
+    final normalizedType = rawType == 'checklist' ? 'checklist_item' : rawType;
+    final type = _allowedTypes.contains(normalizedType)
+        ? normalizedType
+        : 'paragraph';
+
+    final rawId = rawBlock['id']?.toString().trim() ?? '';
+    final id = rawId.isNotEmpty ? rawId : 'b$fallbackIndex';
+
+    final runs = <NotebookRichRun>[];
+    final runsRaw = rawBlock['runs'];
+    if (runsRaw is List<Object?>) {
+      for (final rawRun in runsRaw) {
+        if (rawRun is! Map<Object?, Object?>) continue;
+        final text = rawRun['text']?.toString() ?? '';
+        if (text.isEmpty) continue;
+        final highlightRaw = rawRun['highlight'];
+        final highlight = highlightRaw == true
+            ? 'yellow'
+            : (highlightRaw is String && highlightRaw.trim().isNotEmpty
+                ? highlightRaw.trim().toLowerCase()
+                : null);
+        runs.add(
+          NotebookRichRun(
+            text: text,
+            bold: rawRun['bold'] == true,
+            italic: rawRun['italic'] == true,
+            highlight: highlight,
+          ),
+        );
+      }
+    } else if (rawBlock['text'] is String) {
+      final text = (rawBlock['text'] as String);
+      if (text.isNotEmpty) {
+        runs.add(NotebookRichRun(text: text));
+      }
+    }
+
+    final levelRaw = rawBlock['level'];
+    final parsedLevel = levelRaw is num ? levelRaw.toInt() : 2;
+    return NotebookRichBlock(
+      id: id,
+      type: type,
+      level: parsedLevel.clamp(1, 3),
+      checked: rawBlock['checked'] == true,
+      runs: runs,
+    );
+  }
+
+  static NotebookRichDocument _parsePlainLines(String rawText) {
+    final normalized = rawText.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    if (normalized.trim().isEmpty) {
+      return const NotebookRichDocument();
+    }
+    final lines = normalized.split('\n');
+    final blocks = <NotebookRichBlock>[];
+    for (var i = 0; i < lines.length && blocks.length < 500; i++) {
+      final line = lines[i].trimRight();
+      final id = 'b${i + 1}';
+      var type = 'paragraph';
+      var level = 2;
+      var checked = false;
+      var content = line;
+
+      if (line.startsWith('### ')) {
+        type = 'heading';
+        level = 3;
+        content = line.substring(4);
+      } else if (line.startsWith('## ')) {
+        type = 'heading';
+        level = 2;
+        content = line.substring(3);
+      } else if (line.startsWith('# ')) {
+        type = 'heading';
+        level = 1;
+        content = line.substring(2);
+      } else if (line.startsWith('- [x] ') ||
+          line.startsWith('- [X] ') ||
+          line.startsWith('[x] ') ||
+          line.startsWith('[X] ')) {
+        type = 'checklist_item';
+        checked = true;
+        content = line.startsWith('- ') ? line.substring(6) : line.substring(4);
+      } else if (line.startsWith('- [ ] ') || line.startsWith('[ ] ')) {
+        type = 'checklist_item';
+        checked = false;
+        content = line.startsWith('- ') ? line.substring(6) : line.substring(4);
+      } else if (line.startsWith('- ') || line.startsWith('* ')) {
+        type = 'bullet_item';
+        content = line.substring(2);
+      } else if (_orderedPrefix.hasMatch(line)) {
+        type = 'ordered_item';
+        content = line.replaceFirst(_orderedPrefix, '');
+      } else if (line.startsWith('> ')) {
+        type = 'quote';
+        content = line.substring(2);
+      }
+
+      blocks.add(
+        NotebookRichBlock(
+          id: id,
+          type: type,
+          level: level,
+          checked: checked,
+          runs: content.isNotEmpty
+              ? <NotebookRichRun>[NotebookRichRun(text: content)]
+              : const <NotebookRichRun>[],
+        ),
+      );
+    }
+    return NotebookRichDocument(blocks: blocks);
+  }
+
+  static String encodeDocument(NotebookRichDocument document) =>
+      jsonEncode(document.toJson());
+
+  static String encodeParagraphs(String text) =>
+      encodeDocument(_parsePlainLines(text));
+
+  static String documentToEditableText(NotebookRichDocument doc) {
+    final lines = <String>[];
+    var orderedNumber = 0;
+    for (final block in doc.blocks) {
+      final text = block.plainText;
+      if (block.type == 'ordered_item') {
+        orderedNumber += 1;
+        lines.add('$orderedNumber. $text');
+        continue;
+      }
+      orderedNumber = 0;
+      switch (block.type) {
+        case 'heading':
+          final hashes = '#' * block.level.clamp(1, 3);
+          lines.add('$hashes $text');
+        case 'checklist_item':
+          lines.add('${block.checked ? '- [x] ' : '- [ ] '}$text');
+        case 'bullet_item':
+          lines.add('- $text');
+        case 'quote':
+          lines.add('> $text');
+        default:
+          lines.add(text);
+      }
+    }
+    return lines.join('\n').trimRight();
   }
 
   static String extractPlainText(NotebookPageDetail detail) {
+    final parsed = parseDocument(
+      detail.contentJson,
+      fallbackPlainText: detail.contentPlainText,
+    );
+    if (parsed.blocks.isNotEmpty) {
+      return documentToEditableText(parsed);
+    }
     if (detail.contentPlainText.trim().isNotEmpty) {
       return detail.contentPlainText;
     }
-    try {
-      final decoded = jsonDecode(detail.contentJson);
-      if (decoded is Map<String, Object?>) {
-        final blocks = decoded['blocks'];
-        if (blocks is List<Object?>) {
-          final lines = <String>[];
-          for (final block in blocks) {
-            if (block is Map<Object?, Object?>) {
-              final text = block['text']?.toString().trim();
-              if (text != null && text.isNotEmpty) {
-                lines.add(text);
-              }
-            }
-          }
-          if (lines.isNotEmpty) return lines.join('\n');
-        }
-      }
-    } catch (_) {}
     return '';
+  }
+
+  static ({int total, int completed}) countChecklist(
+    NotebookRichDocument doc,
+  ) {
+    var total = 0;
+    var completed = 0;
+    for (final block in doc.blocks) {
+      if (block.type == 'checklist_item') {
+        total += 1;
+        if (block.checked) completed += 1;
+      }
+    }
+    return (total: total, completed: completed);
   }
 }
 
@@ -409,6 +722,36 @@ abstract interface class NotebookV3Repository {
   });
 
   Future<NotebookSearchResult> searchAll(String query, {int limit = 20});
+
+  Future<NotebookSavedItem> addSavedItem({
+    int learnerNoteId = 0,
+    int? notebookPageId,
+    required String word,
+    String? reading,
+    required String meaning,
+    String? note,
+    String itemKind = 'manual',
+    String? highlightColor,
+    String? exampleSentence,
+    bool enrollSrs = false,
+  });
+
+  Future<NotebookSavedItem> updateEntry(
+    int noteEntryId, {
+    int? notebookPageId,
+    int? learnerNoteId,
+    String? word,
+    String? reading,
+    String? meaning,
+    String? note,
+    String? itemKind,
+    String? highlightColor,
+    String? exampleSentence,
+    bool? isFavorite,
+    int? expectedRevision,
+  });
+
+  Future<void> deleteEntry(int noteEntryId);
 
   Future<NotebookSavedItem> quickSave({
     int? notebookPageId,
