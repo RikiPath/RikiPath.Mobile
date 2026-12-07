@@ -68,11 +68,21 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
     String? aiBadgeStatus(ResolvedFeatureAccess resolved) {
       if (resolved.isUnknown) return null;
       if (resolved.isDisabled) return 'Tạm ngừng';
-      if (resolved.isTestFree) return 'Miễn phí';
-      if (!resolved.allowed) return 'Chưa mở khóa';
+      if (!resolved.allowed) return 'Chưa có lượt AI';
       final cost = resolved.creditCost > 0 ? resolved.creditCost : 1;
       return '$cost lượt AI';
     }
+
+    final writingLocked = !writingAccess.isUnknown && !writingAccess.allowed;
+    final speakingLocked = !speakingAccess.isUnknown && !speakingAccess.allowed;
+    const defaultNoAiCreditReason =
+        'Bạn chưa có lượt AI nào. Mua gói lượt AI để sử dụng tính năng này.';
+    final writingLockReason = writingAccess.isDisabled
+        ? (writingAccess.lockReason ?? 'Tính năng đang tạm ngừng cung cấp.')
+        : (writingAccess.lockReason ?? defaultNoAiCreditReason);
+    final speakingLockReason = speakingAccess.isDisabled
+        ? (speakingAccess.lockReason ?? 'Tính năng đang tạm ngừng cung cấp.')
+        : (speakingAccess.lockReason ?? defaultNoAiCreditReason);
 
     final analytics = analyticsState.value;
     final liveStreak = analytics?.isAvailable(AnalyticsSection.streak) == true
@@ -199,9 +209,6 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                               children: [
                                 _AiPracticeSummaryBar(
                                   access: access,
-                                  isTestFree:
-                                      writingAccess.isTestFree &&
-                                      speakingAccess.isTestFree,
                                   isJa: isJa,
                                   onManagePlan: () => context.push(
                                     AppRoutes.profileSubscriptions,
@@ -219,8 +226,28 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                                       context.l10n.essayWritingDescription,
                                   tone: AppFeatureTones.writing,
                                   status: aiBadgeStatus(writingAccess),
-                                  onPressed: () =>
-                                      context.push(AppRoutes.essayWriting),
+                                  locked: writingLocked,
+                                  lockTooltip: writingLocked
+                                      ? writingLockReason
+                                      : null,
+                                  onPressed: writingLocked
+                                      ? () => showFeatureUnlockDialog(
+                                          context: context,
+                                          featureLabel:
+                                              context.l10n.essayWritingTitle,
+                                          isCreditLock:
+                                              !writingAccess.isDisabled,
+                                          isDisabled: writingAccess.isDisabled,
+                                          disabledMessage:
+                                              writingAccess.lockReason,
+                                          featureIcon: Icons.edit_note_outlined,
+                                          onBuyPlan: () => context.push(
+                                            AppRoutes.profileSubscriptions,
+                                          ),
+                                        )
+                                      : () => context.push(
+                                          AppRoutes.essayWriting,
+                                        ),
                                 ),
                                 const SizedBox(height: AppSpacing.space3),
                                 _PracticeEntryCard(
@@ -234,8 +261,29 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                                       context.l10n.practiceSpeechDescription,
                                   tone: AppFeatureTones.speech,
                                   status: aiBadgeStatus(speakingAccess),
-                                  onPressed: () =>
-                                      context.push(AppRoutes.speechPractice),
+                                  locked: speakingLocked,
+                                  lockTooltip: speakingLocked
+                                      ? speakingLockReason
+                                      : null,
+                                  onPressed: speakingLocked
+                                      ? () => showFeatureUnlockDialog(
+                                          context: context,
+                                          featureLabel:
+                                              context.l10n.practiceSpeechTitle,
+                                          isCreditLock:
+                                              !speakingAccess.isDisabled,
+                                          isDisabled: speakingAccess.isDisabled,
+                                          disabledMessage:
+                                              speakingAccess.lockReason,
+                                          featureIcon:
+                                              Icons.record_voice_over_outlined,
+                                          onBuyPlan: () => context.push(
+                                            AppRoutes.profileSubscriptions,
+                                          ),
+                                        )
+                                      : () => context.push(
+                                          AppRoutes.speechPractice,
+                                        ),
                                 ),
                                 const SizedBox(height: AppSpacing.space3),
                                 _PracticeEntryCard(
@@ -248,7 +296,7 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                                   description:
                                       context.l10n.practiceTextScanDescription,
                                   tone: AppFeatureTones.textScan,
-                                  status: aiBadgeStatus(textScanAccess),
+                                  status: textScanAccess.isDisabled ? 'Tạm ngừng' : 'Miễn phí',
                                   onPressed: () =>
                                       context.push(AppRoutes.textScan),
                                 ),
@@ -410,13 +458,11 @@ class _PracticeTabSwitcher extends StatelessWidget {
 class _AiPracticeSummaryBar extends StatelessWidget {
   const _AiPracticeSummaryBar({
     required this.access,
-    required this.isTestFree,
     required this.isJa,
     required this.onManagePlan,
   });
 
   final StudyAccessStatus? access;
-  final bool isTestFree;
   final bool isJa;
   final VoidCallback onManagePlan;
 
@@ -431,8 +477,6 @@ class _AiPracticeSummaryBar extends StatelessWidget {
                     access!.writingUsesRemaining));
     final badgeText = access == null
         ? (isJa ? 'AIクレジット対象機能' : 'Sử dụng lượt AI theo gói học')
-        : isTestFree
-        ? 'Đang mở trải nghiệm miễn phí'
         : 'Lượt AI còn lại: $aiRemaining';
 
     return RikiCard(
@@ -556,6 +600,8 @@ class _PracticeEntryCard extends StatelessWidget {
     required this.tone,
     required this.onPressed,
     this.status,
+    this.locked = false,
+    this.lockTooltip,
     super.key,
   });
 
@@ -565,15 +611,19 @@ class _PracticeEntryCard extends StatelessWidget {
   final String description;
   final RikiFeatureTone tone;
   final String? status;
+  final bool locked;
+  final String? lockTooltip;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final stackStatus = MediaQuery.textScalerOf(context).scale(1) >= 1.8;
     final statusLabel = status;
-    return RikiCard(
+    final card = RikiCard(
       onTap: onPressed,
-      backgroundColor: AppColors.cardWarmWhite,
+      backgroundColor: locked
+          ? AppColors.cardWarmWhite.withValues(alpha: 0.72)
+          : AppColors.cardWarmWhite,
       borderColor: AppColors.cardBorderMuted,
       boxShadow: AppShadows.sakuraSubtle,
       padding: const EdgeInsets.symmetric(
@@ -583,7 +633,10 @@ class _PracticeEntryCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          RikiFeatureIcon(icon: icon, icon3d: icon3d, tone: tone),
+          Opacity(
+            opacity: locked ? 0.55 : 1,
+            child: RikiFeatureIcon(icon: icon, icon3d: icon3d, tone: tone),
+          ),
           const SizedBox(width: AppSpacing.space3),
           Expanded(
             child: Column(
@@ -597,7 +650,9 @@ class _PracticeEntryCard extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.cardTitle,
+                        style: AppTypography.cardTitle.copyWith(
+                          color: locked ? AppColors.textSecondary : null,
+                        ),
                       ),
                     ),
                     if (!stackStatus && statusLabel != null) ...[
@@ -627,9 +682,17 @@ class _PracticeEntryCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.space2),
-          const Icon(Icons.chevron_right, color: AppColors.textMuted),
+          Icon(
+            locked ? Icons.lock_outline_rounded : Icons.chevron_right,
+            size: locked ? 18 : 24,
+            color: AppColors.textMuted,
+          ),
         ],
       ),
     );
+    if (locked && lockTooltip != null) {
+      return RikiArrowTooltip(message: lockTooltip!, child: card);
+    }
+    return card;
   }
 }

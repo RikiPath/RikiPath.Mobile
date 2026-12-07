@@ -50,6 +50,47 @@ void main() {
     },
   );
 
+  test(
+    'omits certificateLevelId when learner has no selected JLPT goal',
+    () async {
+      late RequestOptions captured;
+      final dio = Dio(BaseOptions(baseUrl: 'https://qa.example'));
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            captured = options;
+            handler.resolve(
+              Response<Object?>(
+                requestOptions: options,
+                statusCode: 200,
+                data: <String, Object?>{
+                  'isSuccess': true,
+                  'result': <String, Object?>{
+                    'submissionId': 993,
+                    'type': 'Writing',
+                    'grading': null,
+                    'gradingNote': null,
+                  },
+                },
+              ),
+            );
+          },
+        ),
+      );
+
+      final result = await ApiEssayWritingRepository(
+        ApiClient(dio, const ApiErrorMapper()),
+      ).submit(textContent: ' 日本語を勉強します。 ');
+
+      expect(captured.path, '/api/PracticeSubmission/submit');
+      expect(captured.data, <String, Object?>{
+        'type': 'Writing',
+        'textContent': '日本語を勉強します。',
+      });
+      expect(result.submissionId, 993);
+    },
+  );
+
   test('maps actual Backend feedback and corrections', () {
     final result = parseEssayWritingResult(<String, Object?>{
       'result': <String, Object?>{

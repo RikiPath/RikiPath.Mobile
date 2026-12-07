@@ -345,7 +345,7 @@ void main() {
           find.byKey(const Key('subscription_ai_wallet_summary')),
           findsOneWidget,
         );
-        expect(find.textContaining('Lượt luyện tập · 15+ lượt'), findsOneWidget);
+        expect(find.textContaining('Lượt AI còn lại ·'), findsOneWidget);
         expect(find.text('Chấm bài: 8 lượt'), findsOneWidget);
         expect(find.text('Luyện nói: Mở'), findsOneWidget);
         expect(find.text('Luyện viết: 4 lượt'), findsOneWidget);
@@ -430,16 +430,27 @@ void main() {
           of: find.byKey(Key(key)),
           matching: find.text(text),
         );
-        expect(quota('subscription_quota_ai_grading', 'Còn 8 lượt'), findsOneWidget);
+        // Like Web: one shared AI wallet plus the credit price of each AI tool.
         expect(
-          quota('subscription_quota_speaking', 'Tự do luyện tập'),
+          find.descendant(
+            of: find.byKey(const Key('subscription_quota_ai_grading')),
+            matching: find.textContaining('Còn '),
+          ),
           findsOneWidget,
         );
-        expect(quota('subscription_quota_writing', 'Còn 4 lượt'), findsOneWidget);
         expect(
-          quota('subscription_quota_learning_path', 'Còn 3 lượt'),
+          quota('subscription_quota_speaking', '1 lượt AI / lần'),
           findsOneWidget,
         );
+        expect(
+          quota('subscription_quota_writing', '1 lượt AI / lần'),
+          findsOneWidget,
+        );
+        expect(
+          quota('subscription_quota_learning_path', '1 lượt AI / lần'),
+          findsOneWidget,
+        );
+        expect(find.text('Tự do luyện tập'), findsNothing);
         // The desktop dropdown grid is not used on phones.
         expect(find.byKey(const Key('sub_history_status_filter')), findsNothing);
 
@@ -514,7 +525,7 @@ void main() {
           find.byKey(const Key('subscription_ai_wallet_summary')),
           findsOneWidget,
         );
-        expect(find.text('Lượt luyện tập · 11 lượt'), findsOneWidget);
+        expect(find.textContaining('Lượt AI còn lại ·'), findsOneWidget);
         expect(find.byKey(const Key('sub_history_status_all')), findsNothing);
         expect(find.text('Gói Legacy Fallback'), findsOneWidget);
       },

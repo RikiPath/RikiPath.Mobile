@@ -8,7 +8,7 @@ class ApiEssayWritingRepository implements EssayWritingRepository {
 
   @override
   Future<EssayWritingResult> submit({
-    required int certificateLevelId,
+    int? certificateLevelId,
     required String textContent,
   }) async {
     final response = await _client.post<Object?>(
@@ -16,7 +16,8 @@ class ApiEssayWritingRepository implements EssayWritingRepository {
       data: <String, Object?>{
         'type': 'Writing',
         'textContent': textContent.trim(),
-        'certificateLevelId': certificateLevelId,
+        if (certificateLevelId != null && certificateLevelId > 0)
+          'certificateLevelId': certificateLevelId,
       },
     );
     return parseEssayWritingResult(response.data);

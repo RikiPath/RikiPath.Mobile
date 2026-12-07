@@ -615,7 +615,6 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
 
   Widget _buildMobileAccess(StudyAccessStatus access) {
     final totalLimitedCredits = _totalLimitedCredits(access);
-    final hasUnlimitedPool = access.speaking || access.writing;
     final expiresAt = access.selfStudyExpiresAt;
     final unlimited = StudentDisplayFormatters.isUnlimitedExpiry(expiresAt);
     final days = access.selfStudyDaysRemaining;
@@ -723,9 +722,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
                   border: Border.all(color: AppColors.brandBorder),
                 ),
                 child: Text(
-                  hasUnlimitedPool
-                      ? 'Lượt luyện tập · $totalLimitedCredits+ lượt'
-                      : 'Lượt luyện tập · $totalLimitedCredits lượt',
+                  'Lượt AI còn lại · $totalLimitedCredits lượt AI',
                   style: AppTypography.metadata.copyWith(
                     color: AppColors.brandPrimaryPressed,
                     fontWeight: FontWeight.w700,
@@ -743,32 +740,26 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
             _QuotaTile(
               key: const Key('subscription_quota_ai_grading'),
               icon: Icons.fact_check_outlined,
-              title: 'Chấm bài AI',
-              value: 'Còn ${access.aiGradingUsesRemaining} lượt',
+              title: 'Lượt AI dùng chung',
+              value: 'Còn $totalLimitedCredits lượt',
             ),
             _QuotaTile(
               key: const Key('subscription_quota_speaking'),
               icon: Icons.record_voice_over_outlined,
-              title: 'Luyện nói',
-              value: access.speaking
-                  ? 'Tự do luyện tập'
-                  : 'Còn ${access.speakingUsesRemaining} lượt',
-              unlimited: access.speaking,
+              title: 'Luyện nói AI',
+              value: '${_aiCost(access, 'speaking')} lượt AI / lần',
             ),
             _QuotaTile(
               key: const Key('subscription_quota_writing'),
               icon: Icons.edit_note_rounded,
-              title: 'Luyện viết',
-              value: access.writing
-                  ? 'Tự do luyện tập'
-                  : 'Còn ${access.writingUsesRemaining} lượt',
-              unlimited: access.writing,
+              title: 'Luyện viết AI',
+              value: '${_aiCost(access, 'writing')} lượt AI / lần',
             ),
             _QuotaTile(
               key: const Key('subscription_quota_learning_path'),
               icon: Icons.alt_route_rounded,
-              title: 'Gợi ý lộ trình',
-              value: 'Còn ${access.learningPathUsesRemaining} lượt',
+              title: 'Gợi ý lộ trình AI',
+              value: '${_aiCost(access, 'learning_path')} lượt AI / lần',
             ),
           ],
         ),
@@ -1077,13 +1068,17 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
     );
   }
 
+  /// Like Web's unified AI wallet: one shared balance for speaking, writing,
+  /// AI explanations and learning paths.
   static int _totalLimitedCredits(StudyAccessStatus access) =>
       access.unifiedAiUsesRemaining > 0
       ? access.unifiedAiUsesRemaining
-      : access.aiGradingUsesRemaining +
-            (access.speaking ? 0 : access.speakingUsesRemaining) +
-            (access.writing ? 0 : access.writingUsesRemaining) +
-            access.learningPathUsesRemaining;
+      : access.aiGradingUsesRemaining;
+
+  static int _aiCost(StudyAccessStatus access, String key) {
+    final cost = access.aiFeatureCosts[key] ?? 1;
+    return cost > 0 ? cost : 1;
+  }
 
   static ({String label, RikiStatusTone tone}) _historyStatus(
     PurchasedSubscriptionRecord p,
@@ -1168,13 +1163,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
   }
 
   Widget _buildAccessCard(StudyAccessStatus access) {
-    final totalLimitedCredits = access.unifiedAiUsesRemaining > 0
-        ? access.unifiedAiUsesRemaining
-        : access.aiGradingUsesRemaining +
-              (access.speaking ? 0 : access.speakingUsesRemaining) +
-              (access.writing ? 0 : access.writingUsesRemaining) +
-              access.learningPathUsesRemaining;
-    final hasUnlimitedPool = access.speaking || access.writing;
+    final totalLimitedCredits = _totalLimitedCredits(access);
 
     return RikiCard(
       key: const Key('subscription_access_card'),
@@ -1208,9 +1197,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
                   border: Border.all(color: AppColors.brandBorder),
                 ),
                 child: Text(
-                  hasUnlimitedPool
-                      ? 'Lượt luyện tập · $totalLimitedCredits+ lượt'
-                      : 'Lượt luyện tập · $totalLimitedCredits lượt',
+                  'Lượt AI còn lại · $totalLimitedCredits lượt AI',
                   style: AppTypography.metadata.copyWith(
                     color: AppColors.brandPrimary,
                     fontWeight: FontWeight.w700,
@@ -1493,7 +1480,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
                         StudentDisplayFormatters.isUnlimitedExpiry(p.endDate)
                             ? StudentDisplayFormatters.unlimitedExpiryLabel
                             : 'Hạn dùng ${StudentDisplayFormatters.formatStudentExpiryDate(p.endDate, format: _subDateFmt)}',
-                      'Lượt luyện tập còn: ${p.aiUsesRemaining}',
+                      'Còn ${p.aiUsesRemaining} lượt AI',
                     ].join(' · '),
                     style: AppTypography.metadata.copyWith(
                       color: AppColors.textSecondary,
@@ -1671,14 +1658,12 @@ class _QuotaTile extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.value,
-    this.unlimited = false,
     super.key,
   });
 
   final IconData icon;
   final String title;
   final String value;
-  final bool unlimited;
 
   @override
   Widget build(BuildContext context) {
@@ -1714,7 +1699,7 @@ class _QuotaTile extends StatelessWidget {
             value,
             style: AppTypography.bodyMedium.copyWith(
               fontWeight: FontWeight.w700,
-              color: unlimited ? AppColors.success : AppColors.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
         ],

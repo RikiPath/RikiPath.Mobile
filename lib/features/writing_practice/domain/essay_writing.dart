@@ -52,7 +52,7 @@ class EssayCorrection {
 
 abstract interface class EssayWritingRepository {
   Future<EssayWritingResult> submit({
-    required int certificateLevelId,
+    int? certificateLevelId,
     required String textContent,
   });
 }

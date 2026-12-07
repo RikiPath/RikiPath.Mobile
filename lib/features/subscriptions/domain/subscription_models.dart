@@ -122,16 +122,14 @@ ResolvedFeatureAccess resolveFeatureAccess(
       .firstOrNull;
   if (feature != null) {
     final isDisabled = feature.accessMode.trim().toUpperCase() == 'DISABLED';
-    final isTestFree =
-        !isDisabled && feature.accessSource.trim().toUpperCase() == 'TEST_FREE';
     final cost = feature.creditCost > 0
         ? feature.creditCost
         : (creditKey != null ? (access.aiFeatureCosts[creditKey] ?? 0) : 0);
     return ResolvedFeatureAccess(
-      allowed: !isDisabled && (feature.allowed || isTestFree),
+      allowed: !isDisabled && feature.allowed,
       isDisabled: isDisabled,
-      isTestFree: isTestFree,
-      requiresCredit: feature.requiresCredit && !isTestFree,
+      isTestFree: false,
+      requiresCredit: feature.requiresCredit,
       creditsRemaining: feature.creditsRemaining,
       creditCost: cost,
       lockReason: feature.lockReason,

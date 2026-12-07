@@ -69,11 +69,35 @@ class ApiSubscriptionRepository
               for (final item in rawFeatures)
                 if (item is String && item.trim().isNotEmpty)
                   item.trim()
+                // Like Web: features free for every account and the AI question
+                // explanation add-on are not plan benefits.
                 else if (item is Map &&
+                    item['accessMode']?.toString().toUpperCase() != 'FREE' &&
+                    item['code']?.toString().toUpperCase() !=
+                        'AI_MOCK_EXPLANATION' &&
                     (item['name'] ?? item['title']) != null &&
                     (item['name'] ?? item['title']).toString().trim().isNotEmpty)
                   (item['name'] ?? item['title']).toString().trim(),
           ];
+          // Like Web: topic learning is unlocked together with the JLPT lesson
+          // library, but has no feature row of its own.
+          final lessonsIndex = rawFeatures is Iterable
+              ? features.indexOf(
+                  rawFeatures
+                          .whereType<Map>()
+                          .where(
+                            (f) =>
+                                f['code']?.toString().toUpperCase() ==
+                                'LESSONS_CONTENT',
+                          )
+                          .map((f) => (f['name'] ?? '').toString().trim())
+                          .firstOrNull ??
+                      '',
+                )
+              : -1;
+          if (lessonsIndex >= 0 && !features.contains('Học theo chủ đề')) {
+            features.insert(lessonsIndex + 1, 'Học theo chủ đề');
+          }
           return SubscriptionPlanOffer(
             id: _int(m['id']),
             name: m['name']?.toString() ?? '',

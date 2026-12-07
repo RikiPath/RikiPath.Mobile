@@ -66,6 +66,21 @@ class _TextScanScreenState extends ConsumerState<TextScanScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(textScanControllerProvider);
     final controller = ref.read(textScanControllerProvider.notifier);
+    final writingAccess = _hasTextScanApiClient(ref)
+        ? ref.watch(studyAccessProvider).whenOrNull(
+                data: (access) => resolveFeatureAccess(
+                  access,
+                  'AI_WRITING',
+                  creditKey: 'writing',
+                ),
+              ) ??
+              ResolvedFeatureAccess.unknown
+        : ResolvedFeatureAccess.unknown;
+    final writingLocked = !writingAccess.isUnknown && !writingAccess.allowed;
+    final writingLockReason = writingAccess.isDisabled
+        ? (writingAccess.lockReason ?? 'Tính năng đang tạm ngừng cung cấp.')
+        : (writingAccess.lockReason ??
+              'Bạn chưa có lượt AI nào. Mua gói lượt AI để sử dụng tính năng này.');
     ref.listen(textScanControllerProvider, (previous, next) {
       if (next.status == TextScanStatus.completed &&
           previous?.status != TextScanStatus.completed) {
@@ -185,22 +200,54 @@ class _TextScanScreenState extends ConsumerState<TextScanScreen> {
                               _savingDraft ? 'Đang lưu...' : 'Lưu bản nháp',
                             ),
                           ),
-                          FilledButton.tonalIcon(
-                            key: const ValueKey<String>(
-                              'text_scan_open_essay_button',
+                          if (writingLocked)
+                            RikiArrowTooltip(
+                              message: writingLockReason,
+                              child: FilledButton.tonalIcon(
+                                key: const ValueKey<String>(
+                                  'text_scan_open_essay_button',
+                                ),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 42),
+                                ),
+                                onPressed: () => showFeatureUnlockDialog(
+                                  context: context,
+                                  featureLabel: context.l10n.essayWritingTitle,
+                                  isCreditLock: !writingAccess.isDisabled,
+                                  isDisabled: writingAccess.isDisabled,
+                                  disabledMessage: writingAccess.lockReason,
+                                  featureIcon: Icons.edit_note_outlined,
+                                  onBuyPlan: () => context.push(
+                                    AppRoutes.profileSubscriptions,
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Đưa sang viết bài'),
+                              ),
+                            )
+                          else
+                            FilledButton.tonalIcon(
+                              key: const ValueKey<String>(
+                                'text_scan_open_essay_button',
+                              ),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 42),
+                              ),
+                              onPressed: () {
+                                ref
+                                    .read(essayWritingDraftProvider.notifier)
+                                    .state = _textController.text.trim();
+                                context.push(AppRoutes.essayWriting);
+                              },
+                              icon: const Icon(
+                                Icons.edit_note_rounded,
+                                size: 18,
+                              ),
+                              label: const Text('Đưa sang viết bài'),
                             ),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 42),
-                            ),
-                            onPressed: () {
-                              ref
-                                  .read(essayWritingDraftProvider.notifier)
-                                  .state = _textController.text.trim();
-                              context.push(AppRoutes.essayWriting);
-                            },
-                            icon: const Icon(Icons.edit_note_rounded, size: 18),
-                            label: const Text('Đưa sang viết bài'),
-                          ),
                         ],
                       ),
                     ],
@@ -449,8 +496,7 @@ class _AiQuotaAndHistoryBar extends ConsumerWidget {
             onViewPlans: () => context.push(AppRoutes.profileSubscriptions),
           );
         }
-        if (!resolved.isTestFree &&
-            !resolved.allowed &&
+        if (!resolved.allowed &&
             !access.writing &&
             access.writingUsesRemaining <= 0 &&
             access.unifiedAiUsesRemaining <= 0) {
@@ -468,8 +514,7 @@ class _AiQuotaAndHistoryBar extends ConsumerWidget {
             : (access.unifiedAiUsesRemaining > 0
                   ? access.unifiedAiUsesRemaining
                   : access.writingUsesRemaining);
-        final isUnlimited =
-            resolved.isTestFree || access.writing || !resolved.requiresCredit;
+        final isUnlimited = access.writing || !resolved.requiresCredit;
         return RikiStatusBadge(
           key: const ValueKey<String>('text_scan_quota_badge'),
           label: isUnlimited
