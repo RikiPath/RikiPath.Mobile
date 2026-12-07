@@ -198,7 +198,6 @@ class _ProfileSuccessViewState extends ConsumerState<_ProfileSuccessView>
               ProfileActionTile(
                 key: const ValueKey<String>('profile_jlpt_goal_action'),
                 icon: Icons.track_changes_outlined,
-                icon3d: Sakura3DIconType.roadmap,
                 colorfulIcon: SakuraColorfulIconType.learningGoal,
                 title: l10n.jlptGoalSettings,
                 subtitle: l10n.jlptGoalSettingsSubtitle,
@@ -235,7 +234,6 @@ class _ProfileSuccessViewState extends ConsumerState<_ProfileSuccessView>
               ProfileActionTile(
                 key: const ValueKey<String>('profile_placement_test_action'),
                 icon: Icons.assignment_turned_in_outlined,
-                icon3d: Sakura3DIconType.mockExam,
                 colorfulIcon: SakuraColorfulIconType.placementTest,
                 title: l10n.onboardingPlacementAction,
                 subtitle: l10n.profilePlacementSubtitle,
@@ -244,7 +242,6 @@ class _ProfileSuccessViewState extends ConsumerState<_ProfileSuccessView>
               ProfileActionTile(
                 key: const ValueKey<String>('profile_progress_action'),
                 icon: Icons.insights_outlined,
-                icon3d: Sakura3DIconType.achievement,
                 colorfulIcon: SakuraColorfulIconType.learningProgress,
                 title: l10n.progressAndHistory,
                 subtitle: l10n.profileProgressSubtitle,
@@ -279,8 +276,8 @@ class _ProfileSuccessViewState extends ConsumerState<_ProfileSuccessView>
               ProfileActionTile(
                 key: const ValueKey<String>('profile_subscriptions_action'),
                 icon: Icons.workspace_premium_outlined,
-                title: 'Gói tự học & Lượt AI',
-                subtitle: 'Xem lượt AI còn lại, gia hạn hoặc mua gói học',
+                title: 'Gói học & Quyền lợi',
+                subtitle: 'Xem quyền lợi gói học, gia hạn hoặc đăng ký mới',
                 onTap: () => context.push(AppRoutes.profileSubscriptions),
               ),
               ProfileActionTile(

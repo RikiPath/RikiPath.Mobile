@@ -72,15 +72,44 @@ void main() {
     expect(error, isA<NetworkError>());
   });
 
-  test('connection reset or DNS failure maps to NetworkError', () {
+  test('connection reset or DNS failure maps to distinct NetworkError reasons', () {
     const mapper = ApiErrorMapper();
-    final exception = DioException(
+    final dnsFailure = DioException(
       requestOptions: RequestOptions(path: '/api/UserProfile/me'),
       type: DioExceptionType.unknown,
-      error: const SocketException('Connection reset'),
+      error: const SocketException('Failed host lookup'),
+    );
+    final refusedFailure = DioException(
+      requestOptions: RequestOptions(path: '/api/UserProfile/me'),
+      type: DioExceptionType.connectionError,
+      error: const SocketException('Connection refused'),
     );
 
-    expect(mapper.fromDioException(exception), isA<NetworkError>());
+    final mappedDns = mapper.fromDioException(dnsFailure);
+    final mappedRefused = mapper.fromDioException(refusedFailure);
+    expect(mappedDns, isA<NetworkError>());
+    expect((mappedDns as NetworkError).reason, NetworkFailureReason.noInternet);
+    expect(mappedRefused, isA<NetworkError>());
+    expect(
+      (mappedRefused as NetworkError).reason,
+      NetworkFailureReason.serverUnreachable,
+    );
+  });
+
+  test('HTML 200 proxy response maps to serverUnreachable NetworkError', () async {
+    final client = ApiClient(
+      Dio()..httpClientAdapter = _HtmlAdapter(),
+      const ApiErrorMapper(),
+    );
+
+    await expectLater(
+      client.post<Object?>('/api/Auth/login'),
+      throwsA(
+        isA<NetworkError>()
+            .having((e) => e.reason, 'reason', NetworkFailureReason.serverUnreachable)
+            .having((e) => e.errorCode, 'errorCode', 'UNEXPECTED_HTML_RESPONSE'),
+      ),
+    );
   });
 
   test('Bearer attachment is restricted to the configured API origin', () {
@@ -292,6 +321,26 @@ void main() {
     expect(error.toString(), isNot(contains('traceId')));
     expect(error.toString(), isNot(contains('secret-diagnostic-id')));
   });
+}
+
+class _HtmlAdapter implements HttpClientAdapter {
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      '<!DOCTYPE html><html><body>Cloudflare Error</body></html>',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+      },
+    );
+  }
 }
 
 class _StatusAdapter implements HttpClientAdapter {

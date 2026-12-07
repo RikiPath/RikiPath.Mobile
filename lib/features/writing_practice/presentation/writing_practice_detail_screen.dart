@@ -352,7 +352,7 @@ class _WritingPracticeSessionState
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.auto_fix_high_outlined, size: 18),
-              label: const Text('Nhận dạng nét vẽ AI'),
+              label: const Text('Nhận dạng nét viết'),
             ),
           ),
           if (_recognitionError != null) ...[

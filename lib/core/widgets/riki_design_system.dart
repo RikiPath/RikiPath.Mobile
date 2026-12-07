@@ -1,5 +1,6 @@
 export 'animated_notification_bell.dart';
 export 'app_section_card.dart';
+export 'feature_locked_view.dart';
 export 'jlpt_badge.dart';
 export 'riki_auth_header.dart';
 export 'riki_banner.dart';
@@ -34,3 +35,4 @@ export 'sakura_motivation_banner.dart';
 export 'sakura_motifs.dart';
 export 'sakura_navigation_card.dart';
 export 'sakura_progress_ring.dart';
+export 'riki_mobile_primitives.dart';

@@ -18,6 +18,20 @@ abstract class RikiPathNavigationConfiguration {
   List<RikiNavigationDestination> destinations(AppLocalizations l10n);
 
   bool containsRoute(String location) => routes.contains(location);
+
+  /// When `true`, the bottom navigation is shown only on the root tab routes
+  /// and hidden on every nested detail route (which owns a back button).
+  bool get showsNavigationOnlyOnRootRoutes => false;
+
+  /// Whether the bottom navigation should be visible at [location].
+  bool showsNavigationAt(String? location) {
+    if (!showsNavigationOnlyOnRootRoutes || location == null) return true;
+    var normalized = location;
+    while (normalized.length > 1 && normalized.endsWith('/')) {
+      normalized = normalized.substring(0, normalized.length - 1);
+    }
+    return routes.contains(normalized);
+  }
 }
 
 /// Learner 5-tab navigation configuration (Trang chủ, Học tập, Luyện tập, Sổ tay, Cá nhân).
@@ -75,6 +89,9 @@ class LearnerNavigationConfiguration extends RikiPathNavigationConfiguration {
 
   @override
   Key? get bottomNavigationKey => const Key('learner_bottom_navigation_bar');
+
+  @override
+  bool get showsNavigationOnlyOnRootRoutes => true;
 
   @override
   List<RikiNavigationDestination> destinations(AppLocalizations l10n) =>

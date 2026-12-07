@@ -32,6 +32,7 @@ import 'package:rikipath_mobile/features/learning/presentation/learn_screen.dart
 import 'package:rikipath_mobile/features/learning/presentation/lesson_catalog_screen.dart';
 import 'package:rikipath_mobile/features/learning/presentation/learning_roadmap_screen.dart';
 import 'package:rikipath_mobile/features/learning/presentation/lesson_screen.dart';
+import 'package:rikipath_mobile/features/learning/presentation/roadmap_stage_detail_screen.dart';
 import 'package:rikipath_mobile/features/mock_test/presentation/practice_screen.dart';
 import 'package:rikipath_mobile/features/mock_test/presentation/mock_test_library_screen.dart';
 import 'package:rikipath_mobile/features/mock_test/presentation/practice_sets_screen.dart';
@@ -288,7 +289,10 @@ GoRouter createAppRouter({
       StatefulShellRoute(
         navigatorContainerBuilder: sakuraShellBranchContainerBuilder,
         builder: (context, state, navigationShell) {
-          return MainShell(navigationShell: navigationShell);
+          return MainShell(
+            navigationShell: navigationShell,
+            currentLocation: state.uri.path,
+          );
         },
         branches: [
           StatefulShellBranch(
@@ -310,6 +314,26 @@ GoRouter createAppRouter({
                     builder: (context, state) => LearningRoadmapScreen(
                       aiOnly: state.uri.queryParameters['mode'] == 'ai',
                     ),
+                  ),
+                  GoRoute(
+                    path: AppRoutes.learnRoadmapStageSegment,
+                    builder: (context, state) {
+                      final stageId = int.tryParse(
+                        state.pathParameters['stageId'] ?? '',
+                      );
+                      return RoadmapStageDetailScreen(stageId: stageId ?? 0);
+                    },
+                  ),
+                  GoRoute(
+                    path: AppRoutes.learnPersonalizedPhaseSegment,
+                    builder: (context, state) {
+                      final phaseIdx = int.tryParse(
+                        state.pathParameters['phaseIndex'] ?? '',
+                      );
+                      return RoadmapStageDetailScreen(
+                        phaseIndex: phaseIdx ?? 0,
+                      );
+                    },
                   ),
                   GoRoute(
                     path: AppRoutes.lessonCatalogSegment,
@@ -387,6 +411,10 @@ GoRouter createAppRouter({
                     path: AppRoutes.lessonSegment,
                     builder: (context, state) => LessonScreen(
                       lessonId: state.pathParameters['lessonId']!,
+                      sourceMode: state.uri.queryParameters['from'],
+                      stageId: int.tryParse(
+                        state.uri.queryParameters['stageId'] ?? '',
+                      ),
                     ),
                   ),
                 ],
@@ -562,10 +590,19 @@ GoRouter createAppRouter({
                   ),
                   GoRoute(
                     path: AppRoutes.profileSubscriptionsSegment,
-                    pageBuilder: (context, state) => _profileDetailPage(
-                      state: state,
-                      child: const SubscriptionsScreen(),
-                    ),
+                    pageBuilder: (context, state) {
+                      final purchaseId = int.tryParse(
+                        state.uri.queryParameters['purchaseId'] ?? '',
+                      );
+                      final result = state.uri.queryParameters['result'];
+                      return _profileDetailPage(
+                        state: state,
+                        child: SubscriptionsScreen(
+                          initialPurchaseId: purchaseId,
+                          initialResult: result,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -727,9 +764,18 @@ String? resolvePaymentDeepLinkRoute(
 
   if (role != BackendUserRole.learner) return AppRoutes.unsupportedRole;
 
+  final isSuccessReturn =
+      host == 'payment-success' || path == '/payment-success';
   final purchaseId = int.tryParse(uri.queryParameters['purchaseId'] ?? '');
   if (purchaseId != null && purchaseId > 0) {
-    return AppRoutes.profileSubscriptions;
+    final resultFlag = isSuccessReturn ? 'success' : 'cancel';
+    return Uri(
+      path: AppRoutes.profileSubscriptions,
+      queryParameters: <String, String>{
+        'purchaseId': '$purchaseId',
+        'result': resultFlag,
+      },
+    ).toString();
   }
   final courseId = int.tryParse(uri.queryParameters['courseId'] ?? '');
   if (courseId != null && courseId > 0) {

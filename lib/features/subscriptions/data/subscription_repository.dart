@@ -63,6 +63,17 @@ class ApiSubscriptionRepository
         .whereType<Map>()
         .map((raw) {
           final m = raw.map((k, v) => MapEntry(k.toString(), v));
+          final rawFeatures = m['features'];
+          final features = <String>[
+            if (rawFeatures is Iterable)
+              for (final item in rawFeatures)
+                if (item is String && item.trim().isNotEmpty)
+                  item.trim()
+                else if (item is Map &&
+                    (item['name'] ?? item['title']) != null &&
+                    (item['name'] ?? item['title']).toString().trim().isNotEmpty)
+                  (item['name'] ?? item['title']).toString().trim(),
+          ];
           return SubscriptionPlanOffer(
             id: _int(m['id']),
             name: m['name']?.toString() ?? '',
@@ -72,6 +83,8 @@ class ApiSubscriptionRepository
             aiUses: _int(m['aiUses'] ?? m['aiGradingQuota']),
             isPopular: m['isPopular'] == true,
             kind: m['kind']?.toString() ?? 'self_study',
+            features: List<String>.unmodifiable(features),
+            sortOrder: _int(m['sortOrder']),
           );
         })
         .toList();
@@ -88,6 +101,26 @@ class ApiSubscriptionRepository
               .map(_purchaseFromMap)
               .toList(growable: false)
         : const <PurchasedSubscriptionRecord>[];
+    final rawFeatures = m['features'];
+    final features = rawFeatures is Iterable
+        ? rawFeatures
+              .whereType<Map>()
+              .map(_featureFromMap)
+              .toList(growable: false)
+        : const <FeatureEntitlement>[];
+    final rawLegacy = m['legacyAiBalances'];
+    final legacyBalances = rawLegacy is Iterable
+        ? rawLegacy
+              .whereType<Map>()
+              .map(_legacyFromMap)
+              .toList(growable: false)
+        : const <LegacyAiBalance>[];
+    final rawCosts = m['aiFeatureCosts'];
+    final featureCosts = <String, int>{
+      if (rawCosts is Map)
+        for (final entry in rawCosts.entries)
+          if (entry.value is num) entry.key.toString(): (entry.value as num).toInt(),
+    };
 
     return StudyAccessStatus(
       active: m['active'] == true,
@@ -103,6 +136,42 @@ class ApiSubscriptionRepository
           ? (m['selfStudyDaysRemaining'] as num).toInt()
           : null,
       purchases: purchases,
+      unifiedAiUsesRemaining: _int(m['unifiedAiUsesRemaining']),
+      features: features,
+      legacyAiBalances: legacyBalances,
+      aiFeatureCosts: featureCosts,
+    );
+  }
+
+  static FeatureEntitlement _featureFromMap(Map raw) {
+    final f = raw.map((k, v) => MapEntry(k.toString(), v));
+    final rawRoutes = f['routes'];
+    return FeatureEntitlement(
+      code: f['code']?.toString() ?? '',
+      name: f['name']?.toString() ?? '',
+      allowed: f['allowed'] == true,
+      accessMode: f['accessMode']?.toString() ?? 'PLAN_REQUIRED',
+      accessSource: f['accessSource']?.toString() ?? '',
+      isCoreFree: f['isCoreFree'] == true,
+      requiresCredit: f['requiresCredit'] == true,
+      creditsRemaining: _int(f['creditsRemaining']),
+      creditCost: _int(f['creditCost']),
+      lockReason: f['lockReason']?.toString(),
+      unlockPath: f['unlockPath']?.toString(),
+      grantedByPlanName: f['grantedByPlanName']?.toString(),
+      routes: rawRoutes is Iterable
+          ? rawRoutes.map((e) => e.toString()).toList(growable: false)
+          : const <String>[],
+    );
+  }
+
+  static LegacyAiBalance _legacyFromMap(Map raw) {
+    final l = raw.map((k, v) => MapEntry(k.toString(), v));
+    return LegacyAiBalance(
+      category: l['category']?.toString() ?? '',
+      label: l['label']?.toString() ?? '',
+      remaining: _int(l['remaining']),
+      earliestExpiryUtc: _date(l['earliestExpiryUtc']),
     );
   }
 
@@ -115,10 +184,13 @@ class ApiSubscriptionRepository
       amountPaid: _double(p['amountPaid']),
       startDate: _date(p['startDate']),
       endDate: _date(p['endDate']),
+      purchasedAt: _date(p['purchasedAt']),
       active: p['active'] == true,
       aiUsesRemaining: _int(p['aiUsesRemaining']),
-      status: p['status']?.toString(),
-      category: p['category']?.toString(),
+      status: (p['paymentStatus'] ?? p['status'])?.toString(),
+      category: (p['kind'] ?? p['category'])?.toString(),
+      durationDays: p['durationDays'] is num ? (p['durationDays'] as num).toInt() : null,
+      aiUsesGranted: p['aiUsesGranted'] is num ? (p['aiUsesGranted'] as num).toInt() : null,
     );
   }
 
@@ -172,6 +244,8 @@ class ApiSubscriptionRepository
     return SubscriptionCheckoutResult(
       purchaseId: _int(m['purchaseId']),
       checkoutUrl: m['checkoutUrl']?.toString() ?? '',
+      expiresAt: _date(m['expiresAt']),
+      resumed: m['resumed'] == true,
     );
   }
 

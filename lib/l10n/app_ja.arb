@@ -48,7 +48,7 @@
   "navigationHome": "ホーム",
   "navigationLearn": "学習",
   "navigationPractice": "練習",
-  "navigationNotebook": "単語帳",
+  "navigationNotebook": "ノート",
   "navigationProfile": "マイページ",
   "splashTagline": "日本語学習 • JLPT対策",
   "authPromotion": "自分に合った日本語学習プラン",
@@ -542,7 +542,7 @@
   "generateLearningPath": "個別学習プランを作成",
   "regenerateLearningPath": "学習プランを再作成",
   "learningPathPreviewTitle": "学習プランのプレビュー",
-  "learningPathPreviewVersion": "バージョン{version}は確認後にのみ現在の計画と置き換わります。学習履歴は保持されます。",
+  "learningPathPreviewVersion": "新しい学習プラン（#{version}）は確認後にのみ現在の計画と置き換わります。学習履歴は保持されます。",
   "@learningPathPreviewVersion": {
     "placeholders": {
       "version": {
@@ -664,7 +664,7 @@
   "lessonProgressTitle": "レッスンの進捗",
   "completedUpper": "100% 完了",
   "learningProgressValue": "{percentage}% • 学習中",
-  "notebookShort": "単語帳",
+  "notebookShort": "ノート",
   "processingSemantics": "処理中",
   "jlptLevelSemantics": "JLPTレベル {level}",
   "vocabularyLoadMoreFailed": "語彙を追加で読み込めませんでした。もう一度お試しください。",
@@ -1103,7 +1103,10 @@
   "homeDailyMotivation": "毎日の学習",
   "homeDailyMotivationSubtitle": "一歩ずつの積み重ねで、JLPT合格へ。",
   "homeTargetGoalTitle": "JLPT目標",
-  "commonErrorNetwork": "RikiPathに接続できません。通信環境を確認して再試行してください。",
+  "commonErrorNetwork": "現在サーバーに接続できません。",
+  "commonErrorNoInternet": "インターネット接続を確認してください。",
+  "commonErrorServerUnreachable": "現在サーバーに接続できません。",
+  "commonErrorTimeout": "接続がタイムアウトしました。もう一度お試しください。",
   "commonErrorUnauthorized": "セッションの有効期限が切れました。再度ログインしてください。",
   "commonErrorForbidden": "この操作を行う権限がありません。",
   "commonErrorNotFound": "この内容は現在利用できません。",
@@ -1580,7 +1583,7 @@
   "pathKeepsProgress": "完了したレッスン、単語帳、学習履歴は保持されます。",
   "pathHistoryTitle": "プラン履歴",
   "pathNoHistory": "確定したプランはまだありません。",
-  "pathVersionLabel": "バージョン {version}",
+  "pathVersionLabel": "学習プラン #{version}",
   "@pathVersionLabel": {
     "placeholders": {
       "version": {
@@ -1974,11 +1977,11 @@
   "srsAddToReview": "SRSに追加",
   "srsAddedToReview": "SRS登録済み",
   "srsEnrollFailed": "SRSカードを追加できませんでした。",
-  "notebookV3WorkspaceTab": "ノートV3",
+  "notebookV3WorkspaceTab": "すべて",
   "notebookV3FavoritesTab": "お気に入り",
   "notebookV3SavedTab": "保存済み",
   "notebookV3CollectionsTab": "単語帳",
-  "notebookV3QuickSave": "クイック保存",
+  "notebookV3QuickSave": "クイックメモ",
   "notebookV3SearchHint": "フォルダ・ページ・保存項目を検索",
   "notebookV3NewFolder": "新規フォルダ",
   "notebookV3NewFile": "新規ファイル",

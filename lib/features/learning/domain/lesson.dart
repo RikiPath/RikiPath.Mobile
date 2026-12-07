@@ -53,6 +53,8 @@ class Lesson {
     required this.completionXp,
     required this.masteryItems,
     required this.mediaSource,
+    this.audioUrl,
+    this.imageUrl,
     this.attachmentUrl,
     this.lockedReason,
     this.prerequisite,
@@ -87,6 +89,8 @@ class Lesson {
   final int completionXp;
   final List<LessonMasteryItem> masteryItems;
   final LessonMediaSource mediaSource;
+  final Uri? audioUrl;
+  final Uri? imageUrl;
   final Uri? attachmentUrl;
   final String? lockedReason;
   final LessonPrerequisite? prerequisite;
@@ -146,6 +150,8 @@ class Lesson {
       completionXp: completionXp,
       masteryItems: masteryItems,
       mediaSource: mediaSource,
+      audioUrl: audioUrl,
+      imageUrl: imageUrl,
       attachmentUrl: attachmentUrl,
       lockedReason: clearLockedReason ? null : lockedReason,
       prerequisite: clearPrerequisite
@@ -201,6 +207,7 @@ class LessonVocabularyItem {
     this.exampleSentence,
     this.exampleSentenceMeaning,
     this.audioUrl,
+    this.imageUrl,
   });
 
   final int? vocabularyId;
@@ -211,6 +218,7 @@ class LessonVocabularyItem {
   final String? exampleSentence;
   final String? exampleSentenceMeaning;
   final Uri? audioUrl;
+  final Uri? imageUrl;
 
   LessonVocabularyItem copyWith({bool? isSaved}) {
     return LessonVocabularyItem(
@@ -222,6 +230,7 @@ class LessonVocabularyItem {
       exampleSentence: exampleSentence,
       exampleSentenceMeaning: exampleSentenceMeaning,
       audioUrl: audioUrl,
+      imageUrl: imageUrl,
     );
   }
 }
@@ -239,6 +248,7 @@ class LessonKanjiItem {
     this.strokeCount = 0,
     this.strokeOrderImageUrl,
     this.audioUrl,
+    this.imageUrl,
   });
 
   final int kanjiId;
@@ -251,6 +261,7 @@ class LessonKanjiItem {
   final int strokeCount;
   final Uri? strokeOrderImageUrl;
   final Uri? audioUrl;
+  final Uri? imageUrl;
 
   LessonKanjiItem copyWith({bool? isSaved}) => LessonKanjiItem(
     kanjiId: kanjiId,
@@ -263,6 +274,7 @@ class LessonKanjiItem {
     strokeCount: strokeCount,
     strokeOrderImageUrl: strokeOrderImageUrl,
     audioUrl: audioUrl,
+    imageUrl: imageUrl,
   );
 }
 
@@ -273,18 +285,22 @@ class LessonRelatedGrammar {
     required this.number,
     required this.title,
     required this.description,
+    this.structure,
     this.isSaved = false,
     this.exampleSentence,
     this.exampleSentenceMeaning,
+    this.imageUrl,
   });
 
   final int? grammarPatternId;
   final int number;
   final String title;
   final String description;
+  final String? structure;
   final bool isSaved;
   final String? exampleSentence;
   final String? exampleSentenceMeaning;
+  final Uri? imageUrl;
 
   LessonRelatedGrammar copyWith({bool? isSaved}) {
     return LessonRelatedGrammar(
@@ -292,9 +308,11 @@ class LessonRelatedGrammar {
       number: number,
       title: title,
       description: description,
+      structure: structure,
       isSaved: isSaved ?? this.isSaved,
       exampleSentence: exampleSentence,
       exampleSentenceMeaning: exampleSentenceMeaning,
+      imageUrl: imageUrl,
     );
   }
 }

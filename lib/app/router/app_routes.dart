@@ -117,6 +117,8 @@ abstract final class AppRoutes {
   static const String notifications = '/notifications';
   static const String learn = '/learn';
   static const String learnRoadmapSegment = 'roadmap';
+  static const String learnRoadmapStageSegment = 'roadmap/stage/:stageId';
+  static const String learnPersonalizedPhaseSegment = 'roadmap/phase/:phaseIndex';
   static const String lessonCatalogSegment = 'lessons';
   static const String learnProgressSegment = 'progress';
   static const String sharedBankSegment = 'library';
@@ -128,6 +130,10 @@ abstract final class AppRoutes {
   static const String grammarDetailSegment = 'grammar/:entryKey';
   static const String lessonSegment = 'lesson/:lessonId';
   static const String learnRoadmap = '$learn/$learnRoadmapSegment';
+  static String learnRoadmapStage(int stageId) =>
+      '$learn/roadmap/stage/$stageId';
+  static String learnPersonalizedPhase(int phaseIndex) =>
+      '$learn/roadmap/phase/$phaseIndex';
   static const String lessonCatalog = '$learn/$lessonCatalogSegment';
   static const String learnProgress = '$learn/$learnProgressSegment';
   static const String sharedBank = '$learn/$sharedBankSegment';
@@ -140,8 +146,16 @@ abstract final class AppRoutes {
   static const String grammar = '$learn/$grammarSegment';
   static String grammarDetail(String entryKey) =>
       '$learn/grammar/${Uri.encodeComponent(entryKey)}';
-  static String lesson(String lessonId) =>
-      '$learn/lesson/${Uri.encodeComponent(lessonId)}';
+  static String lesson(String lessonId, {String? from, int? stageId}) {
+    final path = '$learn/lesson/${Uri.encodeComponent(lessonId)}';
+    final query = <String, String>{
+      if (from != null && from.isNotEmpty) 'from': from,
+      if (stageId != null && stageId > 0) 'stageId': '$stageId',
+    };
+    return query.isEmpty
+        ? path
+        : Uri(path: path, queryParameters: query).toString();
+  }
   static const String practice = '/practice';
   static const String reviewSegment = 'review';
   static const String writingSegment = 'writing';

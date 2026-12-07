@@ -80,6 +80,7 @@ class LessonVocabularyDto {
     required this.exampleSentence,
     required this.exampleSentenceMeaning,
     required this.audioUrl,
+    this.imageUrl,
   });
 
   factory LessonVocabularyDto.fromJson(Map<String, Object?> json) =>
@@ -91,6 +92,7 @@ class LessonVocabularyDto {
         exampleSentence: _optionalString(json, 'exampleSentence'),
         exampleSentenceMeaning: _optionalString(json, 'exampleSentenceMeaning'),
         audioUrl: _optionalUri(json, 'audioUrl'),
+        imageUrl: _optionalUri(json, 'imageUrl'),
       );
 
   final int vocabularyId;
@@ -100,6 +102,7 @@ class LessonVocabularyDto {
   final String? exampleSentence;
   final String? exampleSentenceMeaning;
   final Uri? audioUrl;
+  final Uri? imageUrl;
 }
 
 class LessonKanjiDto {
@@ -113,6 +116,7 @@ class LessonKanjiDto {
     required this.strokeCount,
     required this.strokeOrderImageUrl,
     required this.audioUrl,
+    this.imageUrl,
   });
 
   factory LessonKanjiDto.fromJson(Map<String, Object?> json) => LessonKanjiDto(
@@ -125,6 +129,7 @@ class LessonKanjiDto {
     strokeCount: _requiredInt(json, 'strokeCount'),
     strokeOrderImageUrl: _optionalUri(json, 'strokeOrderImageUrl'),
     audioUrl: _optionalUri(json, 'audioUrl'),
+    imageUrl: _optionalUri(json, 'imageUrl'),
   );
 
   final int kanjiId;
@@ -136,6 +141,7 @@ class LessonKanjiDto {
   final int strokeCount;
   final Uri? strokeOrderImageUrl;
   final Uri? audioUrl;
+  final Uri? imageUrl;
 }
 
 class LessonGrammarDto {
@@ -146,6 +152,7 @@ class LessonGrammarDto {
     required this.usageNotes,
     required this.exampleSentence,
     required this.exampleSentenceMeaning,
+    this.imageUrl,
   });
 
   factory LessonGrammarDto.fromJson(Map<String, Object?> json) =>
@@ -156,6 +163,7 @@ class LessonGrammarDto {
         usageNotes: _optionalString(json, 'usageNotes'),
         exampleSentence: _optionalString(json, 'exampleSentence'),
         exampleSentenceMeaning: _optionalString(json, 'exampleSentenceMeaning'),
+        imageUrl: _optionalUri(json, 'imageUrl'),
       );
 
   final int grammarPatternId;
@@ -164,6 +172,7 @@ class LessonGrammarDto {
   final String? usageNotes;
   final String? exampleSentence;
   final String? exampleSentenceMeaning;
+  final Uri? imageUrl;
 }
 
 class LessonDetailDto {
@@ -182,6 +191,8 @@ class LessonDetailDto {
     required this.resumePositionSeconds,
     required this.isCompleted,
     required this.completedAt,
+    this.audioUrl,
+    this.imageUrl,
     this.vocabularies = const <LessonVocabularyDto>[],
     this.kanjis = const <LessonKanjiDto>[],
     this.grammars = const <LessonGrammarDto>[],
@@ -197,6 +208,8 @@ class LessonDetailDto {
       title: _requiredString(json, 'title'),
       content: _requiredString(json, 'content'),
       videoUrl: _optionalUri(json, 'videoUrl'),
+      audioUrl: _optionalUri(json, 'audioUrl'),
+      imageUrl: _optionalUri(json, 'imageUrl'),
       attachmentUrl: _optionalUri(json, 'attachmentUrl'),
       orderIndex: _requiredInt(json, 'orderIndex'),
       progressPercent: _requiredInt(json, 'progressPercent'),
@@ -226,6 +239,8 @@ class LessonDetailDto {
   final String title;
   final String content;
   final Uri? videoUrl;
+  final Uri? audioUrl;
+  final Uri? imageUrl;
   final Uri? attachmentUrl;
   final int orderIndex;
   final int progressPercent;
@@ -311,12 +326,18 @@ Uri? _optionalUri(Map<String, Object?> json, String field) {
   final value = json[field];
   if (value == null) return null;
   if (value is String) {
-    final uri = Uri.tryParse(value.trim());
-    if (uri != null &&
-        uri.hasAuthority &&
-        (uri.scheme == 'https' || uri.scheme == 'http')) {
-      return uri;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null) {
+      if (!uri.hasScheme && trimmed.startsWith('/')) {
+        return uri;
+      }
+      if (uri.hasAuthority &&
+          (uri.scheme == 'https' || uri.scheme == 'http')) {
+        return uri;
+      }
     }
   }
-  throw FormatException('Expected a nullable HTTP URL field named $field.');
+  throw FormatException('Expected a nullable HTTP or relative URL field named $field.');
 }

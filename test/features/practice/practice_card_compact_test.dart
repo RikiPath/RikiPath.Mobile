@@ -82,32 +82,43 @@ void main() {
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();
 
-      // Find all Text widgets within the practice cards
-      final cards = [
+      // Find all Text widgets within the practice cards across both tabs
+      const standardCards = [
         'practice_mock_library_card',
+        'practice_sets_card',
         'practice_daily_review_card',
-        'practice_essay_writing_card',
         'practice_writing_card',
+      ];
+      const aiCards = [
+        'practice_essay_writing_card',
         'practice_speech_card',
         'practice_text_scan_card',
       ];
 
-      for (final cardKey in cards) {
-        final cardFinder = find.byKey(ValueKey<String>(cardKey));
-        expect(cardFinder, findsOneWidget);
+      void expectSingleLineDescriptions(List<String> cardKeys) {
+        for (final cardKey in cardKeys) {
+          final cardFinder = find.byKey(ValueKey<String>(cardKey));
+          expect(cardFinder, findsOneWidget);
 
-        final texts = tester
-            .widgetList<Text>(
-              find.descendant(of: cardFinder, matching: find.byType(Text)),
-            )
-            .toList();
+          final texts = tester
+              .widgetList<Text>(
+                find.descendant(of: cardFinder, matching: find.byType(Text)),
+              )
+              .toList();
 
-        // Second text is the description
-        expect(texts.length, greaterThanOrEqualTo(2));
-        final descriptionWidget = texts[1];
-        expect(descriptionWidget.maxLines, 1);
-        expect(descriptionWidget.overflow, TextOverflow.ellipsis);
+          // Second text is the description
+          expect(texts.length, greaterThanOrEqualTo(2));
+          final descriptionWidget = texts[1];
+          expect(descriptionWidget.maxLines, 1);
+          expect(descriptionWidget.overflow, TextOverflow.ellipsis);
+        }
       }
+
+      expectSingleLineDescriptions(standardCards);
+
+      await tester.tap(find.byKey(const ValueKey<String>('practice_tab_ai')));
+      await tester.pumpAndSettle();
+      expectSingleLineDescriptions(aiCards);
     },
   );
 
@@ -127,7 +138,12 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
 
+          await tester.tap(
+            find.byKey(const ValueKey<String>('practice_tab_ai')),
+          );
+          await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         },
       );

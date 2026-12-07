@@ -62,7 +62,7 @@ const List<({String id, String label})> notebookContentKinds =
       (id: 'vocabulary', label: 'Từ vựng'),
       (id: 'grammar', label: 'Ngữ pháp'),
       (id: 'kanji', label: 'Hán tự'),
-      (id: 'highlight', label: 'Highlight'),
+      (id: 'highlight', label: 'Đánh dấu'),
       (id: 'note', label: 'Ghi chú'),
       (id: 'manual', label: 'Tự ghi'),
     ];

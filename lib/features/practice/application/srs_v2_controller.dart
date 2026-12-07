@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/core/errors/app_error_message.dart';
 import 'package:rikipath_mobile/core/localization/locale_controller.dart';
 import 'package:rikipath_mobile/features/analytics/application/analytics_controller.dart';
+import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
 import 'package:rikipath_mobile/features/home/application/sidebar_counters_controller.dart';
 import 'package:rikipath_mobile/features/practice/application/daily_review_controller.dart';
 import 'package:rikipath_mobile/features/practice/domain/srs_v2.dart';
@@ -104,6 +105,7 @@ class SrsV2Controller extends AsyncNotifier<SrsV2WorkspaceState> {
 
   @override
   Future<SrsV2WorkspaceState> build() async {
+    ref.watch(authenticatedUserIdProvider);
     final repo = ref.watch(srsV2RepositoryProvider);
     if (repo == null) return const SrsV2WorkspaceState();
     return _loadInitial(repo);
@@ -147,9 +149,12 @@ class SrsV2Controller extends AsyncNotifier<SrsV2WorkspaceState> {
   Future<void> refresh() async {
     final repo = _repo;
     if (repo == null) return;
+    _cardsPageNumber = 1;
     final current = state.value ?? const SrsV2WorkspaceState();
     state = const AsyncLoading<SrsV2WorkspaceState>();
     state = await AsyncValue.guard(() => _loadInitial(repo, base: current));
+    ref.invalidate(sidebarCountersProvider);
+    ref.invalidate(dailyReviewControllerProvider);
   }
 
   void selectTab(SrsV2WorkspaceTab tab) {
@@ -301,7 +306,10 @@ class SrsV2Controller extends AsyncNotifier<SrsV2WorkspaceState> {
       } else {
         await repo.suspendCard(item.reviewCardId);
       }
-      final cards = await repo.loadCards(pageSize: 30);
+      final cards = await repo.loadCards(
+        search: _searchQuery,
+        pageSize: 30 * _cardsPageNumber,
+      );
       final summary = await repo.loadSummary();
       state = AsyncData(
         (state.value ?? current).copyWith(
@@ -311,6 +319,7 @@ class SrsV2Controller extends AsyncNotifier<SrsV2WorkspaceState> {
         ),
       );
       ref.invalidate(sidebarCountersProvider);
+      ref.invalidate(dailyReviewControllerProvider);
     } catch (error) {
       _publishError(current, error);
     }
@@ -323,7 +332,10 @@ class SrsV2Controller extends AsyncNotifier<SrsV2WorkspaceState> {
     state = AsyncData(current.copyWith(isBusy: true, clearError: true));
     try {
       await repo.deleteCard(cardId);
-      final cards = await repo.loadCards(pageSize: 30);
+      final cards = await repo.loadCards(
+        search: _searchQuery,
+        pageSize: 30 * _cardsPageNumber,
+      );
       final summary = await repo.loadSummary();
       state = AsyncData(
         (state.value ?? current).copyWith(
@@ -333,6 +345,7 @@ class SrsV2Controller extends AsyncNotifier<SrsV2WorkspaceState> {
         ),
       );
       ref.invalidate(sidebarCountersProvider);
+      ref.invalidate(dailyReviewControllerProvider);
     } catch (error) {
       _publishError(current, error);
     }
@@ -355,7 +368,8 @@ class SrsV2Controller extends AsyncNotifier<SrsV2WorkspaceState> {
         reading: reading,
         personalNote: personalNote,
       );
-      final cards = await repo.loadCards(pageSize: 30);
+      _cardsPageNumber = 1;
+      final cards = await repo.loadCards(search: _searchQuery, pageSize: 30);
       final summary = await repo.loadSummary();
       state = AsyncData(
         (state.value ?? current).copyWith(
@@ -365,6 +379,71 @@ class SrsV2Controller extends AsyncNotifier<SrsV2WorkspaceState> {
         ),
       );
       ref.invalidate(sidebarCountersProvider);
+      ref.invalidate(dailyReviewControllerProvider);
+    } catch (error) {
+      _publishError(current, error);
+    }
+  }
+
+  String _searchQuery = '';
+  int _cardsPageNumber = 1;
+
+  String get searchQuery => _searchQuery;
+
+  Future<void> searchCards(String query) async {
+    final repo = _repo;
+    final current = state.value;
+    if (repo == null || current == null) return;
+    _searchQuery = query.trim();
+    _cardsPageNumber = 1;
+    state = AsyncData(current.copyWith(isBusy: true, clearError: true));
+    try {
+      final cards = await repo.loadCards(
+        search: _searchQuery,
+        page: 1,
+        pageSize: 30,
+      );
+      state = AsyncData(
+        (state.value ?? current).copyWith(cardsPage: cards, isBusy: false),
+      );
+    } catch (error) {
+      _publishError(current, error);
+    }
+  }
+
+  Future<void> loadMoreCards() async {
+    final repo = _repo;
+    final current = state.value;
+    if (repo == null || current == null || current.isBusy) return;
+    if (current.cardsPage.items.length >= current.cardsPage.totalCount) return;
+    final nextPage = _cardsPageNumber + 1;
+    state = AsyncData(current.copyWith(isBusy: true, clearError: true));
+    try {
+      final next = await repo.loadCards(
+        search: _searchQuery,
+        page: nextPage,
+        pageSize: 30,
+      );
+      final seenIds = <int>{
+        for (final item in current.cardsPage.items) item.reviewCardId,
+      };
+      final merged = <SrsCardItem>[
+        ...current.cardsPage.items,
+        for (final item in next.items)
+          if (seenIds.add(item.reviewCardId)) item,
+      ];
+      _cardsPageNumber = nextPage;
+      state = AsyncData(
+        (state.value ?? current).copyWith(
+          cardsPage: SrsCardLibraryPage(
+            totalCount: next.totalCount > merged.length
+                ? next.totalCount
+                : merged.length,
+            items: merged,
+          ),
+          isBusy: false,
+        ),
+      );
     } catch (error) {
       _publishError(current, error);
     }
@@ -377,16 +456,22 @@ class SrsV2Controller extends AsyncNotifier<SrsV2WorkspaceState> {
     state = AsyncData(current.copyWith(isBusy: true, clearError: true));
     try {
       await repo.enrollTemplate(template);
-      final cards = await repo.loadCards(pageSize: 30);
+      final cards = await repo.loadCards(
+        search: _searchQuery,
+        pageSize: 30 * _cardsPageNumber,
+      );
       final summary = await repo.loadSummary();
+      final templates = await repo.loadPublishedTemplates();
       state = AsyncData(
         (state.value ?? current).copyWith(
           cardsPage: cards,
           summary: summary,
+          templates: templates,
           isBusy: false,
         ),
       );
       ref.invalidate(sidebarCountersProvider);
+      ref.invalidate(dailyReviewControllerProvider);
     } catch (error) {
       _publishError(current, error);
     }

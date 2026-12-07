@@ -7,11 +7,13 @@ import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/errors/app_error_message.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
+import 'package:rikipath_mobile/core/network/api_client.dart';
 import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/analytics/application/analytics_controller.dart';
 import 'package:rikipath_mobile/features/catalog/application/jlpt_catalog_controller.dart';
 import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
+import 'package:rikipath_mobile/features/subscriptions/application/subscription_controller.dart';
 import 'package:rikipath_mobile/features/subscriptions/domain/subscription_models.dart';
 import 'package:rikipath_mobile/features/writing_practice/application/essay_writing_controller.dart';
 import 'package:rikipath_mobile/features/writing_practice/data/learner_essay_draft_repository.dart';
@@ -244,7 +246,9 @@ class _EssayWritingScreenState extends ConsumerState<EssayWritingScreen> {
               ),
               const SizedBox(height: AppSpacing.space2),
               Text(context.l10n.essayWritingIntro),
-              const SizedBox(height: AppSpacing.space4),
+              const SizedBox(height: AppSpacing.space3),
+              const _EssayQuotaBanner(),
+              const SizedBox(height: AppSpacing.space3),
               DropdownButtonFormField<int>(
                 key: const ValueKey<String>('essay_level_picker'),
                 initialValue: levelId,
@@ -283,7 +287,7 @@ class _EssayWritingScreenState extends ConsumerState<EssayWritingScreen> {
                       onPressed: () =>
                           context.push(AppRoutes.profileSubscriptions),
                       icon: const Icon(Icons.workspace_premium_outlined),
-                      label: const Text('Xem gói luyện tập / AI'),
+                      label: const Text('Xem gói luyện tập'),
                     ),
                   ),
                 ],
@@ -590,6 +594,72 @@ class _EssayDraftsSheet extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+bool _hasEssayApiClient(WidgetRef ref) {
+  try {
+    ref.watch(apiClientProvider);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+class _EssayQuotaBanner extends ConsumerWidget {
+  const _EssayQuotaBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!_hasEssayApiClient(ref)) {
+      return const SizedBox.shrink();
+    }
+    final accessAsync = ref.watch(studyAccessProvider);
+    return accessAsync.maybeWhen(
+      data: (access) {
+        final resolved = resolveFeatureAccess(
+          access,
+          'AI_WRITING',
+          creditKey: 'writing',
+        );
+        if (!resolved.allowed && !resolved.isTestFree) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.space3),
+            child: FeatureLockedView(
+              compact: true,
+              title: resolved.isDisabled
+                  ? 'Tính năng luyện viết đang tạm khóa'
+                  : 'Cần mở khóa luyện viết tiếng Nhật',
+              reason: resolved.lockReason ??
+                  'Đăng ký gói luyện tập hoặc gói toàn diện để sử dụng tính năng viết luận và nhận nhận xét chi tiết.',
+              featureBadge: resolved.isDisabled
+                  ? 'Tạm ngưng hệ thống'
+                  : 'Chưa mở quyền truy cập',
+              isDisabled: resolved.isDisabled,
+              onViewPlans: () => context.push(AppRoutes.profileSubscriptions),
+            ),
+          );
+        }
+        final remaining = access.writingUsesRemaining;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.space3),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: RikiStatusBadge(
+              key: const ValueKey<String>('essay_quota_badge'),
+              label: resolved.isTestFree || remaining > 900
+                  ? 'Lượt luyện viết: Đang mở'
+                  : 'Lượt luyện viết còn lại: $remaining',
+              icon: Icons.bolt_rounded,
+              tone: resolved.isTestFree || remaining > 0
+                  ? RikiStatusTone.info
+                  : RikiStatusTone.warning,
+            ),
+          ),
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
     );
   }
 }

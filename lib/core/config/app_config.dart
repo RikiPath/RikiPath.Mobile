@@ -22,10 +22,15 @@ enum ApiProfile {
 
 class AppConfig {
   static const String defaultDevelopmentEnvironment = 'development';
+  static const String defaultRemoteEnvironment = 'staging';
   static const String localEmulatorApiBaseUrl =
       'http://10.0.2.2:5265';
   static const String localEmulatorSwaggerUrl =
       'http://10.0.2.2:5265/swagger/index.html';
+  static const String remoteApiBaseUrl =
+      'https://meetings-vessels-towards-reading.trycloudflare.com';
+  static const String remoteSwaggerUrl =
+      'https://meetings-vessels-towards-reading.trycloudflare.com/swagger/index.html';
   static const String localEmulatorApiLogging = 'true';
   static const String remoteApiLogging = 'false';
 
@@ -38,6 +43,7 @@ class AppConfig {
     required this.apiBaseUrl,
     required this.swaggerUrl,
     required this.enableApiLogging,
+    this.configSource = 'values',
   });
 
   factory AppConfig.fromEnvironment() => AppConfig.fromEnvironmentAndDotEnv(null);
@@ -135,15 +141,23 @@ class AppConfig {
         dotEnvProfileRaw != null &&
         defineProfileRaw.toLowerCase() != dotEnvProfileRaw.toLowerCase();
 
-    final apiProfileRaw =
-        defineProfileRaw ?? dotEnvProfileRaw ?? 'local-emulator';
+    final apiProfileRaw = defineProfileRaw ?? dotEnvProfileRaw ?? 'remote';
     final apiProfile = ApiProfile.parse(apiProfileRaw);
 
+    final defaultEnvForProfile = apiProfile == ApiProfile.localEmulator
+        ? defaultDevelopmentEnvironment
+        : defaultRemoteEnvironment;
     final environmentRaw =
         pickDefine('APP_ENV') ??
         (profileSwitchedByDefine
-            ? defaultDevelopmentEnvironment
-            : (pickDotEnv('APP_ENV') ?? defaultDevelopmentEnvironment));
+            ? defaultEnvForProfile
+            : (pickDotEnv('APP_ENV') ?? defaultEnvForProfile));
+
+    final configSource = defineProfileRaw != null ||
+            pickDefine('API_BASE_URL') != null ||
+            pickDefine('APP_ENV') != null
+        ? 'dart-define'
+        : (dotEnv.isNotEmpty ? 'dot-env' : 'built-in-default');
 
     String resolveValue(
       String key, {
@@ -161,26 +175,34 @@ class AppConfig {
           : remoteDefault;
     }
 
-    return AppConfig.fromValues({
-      'APP_ENV': environmentRaw,
-      'API_PROFILE': apiProfileRaw,
-      'API_BASE_URL': resolveValue(
-        'API_BASE_URL',
-        localDefault: localEmulatorApiBaseUrl,
-      ),
-      'SWAGGER_URL': resolveValue(
-        'SWAGGER_URL',
-        localDefault: localEmulatorSwaggerUrl,
-      ),
-      'ENABLE_API_LOGGING': resolveValue(
-        'ENABLE_API_LOGGING',
-        localDefault: localEmulatorApiLogging,
-        remoteDefault: remoteApiLogging,
-      ),
-    });
+    return AppConfig.fromValues(
+      {
+        'APP_ENV': environmentRaw,
+        'API_PROFILE': apiProfileRaw,
+        'API_BASE_URL': resolveValue(
+          'API_BASE_URL',
+          localDefault: localEmulatorApiBaseUrl,
+          remoteDefault: remoteApiBaseUrl,
+        ),
+        'SWAGGER_URL': resolveValue(
+          'SWAGGER_URL',
+          localDefault: localEmulatorSwaggerUrl,
+          remoteDefault: remoteSwaggerUrl,
+        ),
+        'ENABLE_API_LOGGING': resolveValue(
+          'ENABLE_API_LOGGING',
+          localDefault: localEmulatorApiLogging,
+          remoteDefault: remoteApiLogging,
+        ),
+      },
+      configSource: configSource,
+    );
   }
 
-  factory AppConfig.fromValues(Map<String, String> values) {
+  factory AppConfig.fromValues(
+    Map<String, String> values, {
+    String configSource = 'values',
+  }) {
     final environment = AppEnv.parse(_required(values, 'APP_ENV'));
     final apiProfile = ApiProfile.parse(_required(values, 'API_PROFILE'));
     final apiBaseUrl = _absoluteHttpUri(
@@ -252,6 +274,7 @@ class AppConfig {
       apiBaseUrl: apiBaseUrl,
       swaggerUrl: swaggerUrl,
       enableApiLogging: enableApiLogging,
+      configSource: configSource,
     );
   }
 
@@ -260,6 +283,7 @@ class AppConfig {
   final Uri apiBaseUrl;
   final Uri swaggerUrl;
   final bool enableApiLogging;
+  final String configSource;
 
   bool get shouldLogApi =>
       environment == AppEnv.development && enableApiLogging;

@@ -340,7 +340,7 @@ class _ReviewQuestionCardState extends ConsumerState<_ReviewQuestionCard> {
       if (!mounted) return;
       setState(() {
         _loadingAi = false;
-        _aiError = 'Không tải được giải thích AI lúc này.';
+        _aiError = 'Không tải được giải thích chi tiết lúc này.';
       });
     }
   }
@@ -437,7 +437,7 @@ class _ReviewQuestionCardState extends ConsumerState<_ReviewQuestionCard> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.auto_awesome_outlined, size: 16),
-                label: Text(_loadingAi ? 'Đang phân tích...' : 'Giải thích AI'),
+                label: Text(_loadingAi ? 'Đang phân tích...' : 'Giải thích chi tiết'),
               )
             else ...[
               Container(

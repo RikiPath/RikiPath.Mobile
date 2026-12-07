@@ -138,8 +138,7 @@ class _AccountSettingsContent extends StatelessWidget {
               ),
               ProfileSettingsTile(
                 key: const ValueKey<String>('account_set_password_action'),
-                icon: Icons.password_rounded,
-                colorfulIcon: SakuraColorfulIconType.security,
+                icon: Icons.key_outlined,
                 title: 'Thiết lập mật khẩu mới',
                 subtitle: 'Dành cho tài khoản chưa có mật khẩu đăng nhập',
                 onTap: () => _showSetPasswordSheet(context),

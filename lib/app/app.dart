@@ -29,6 +29,7 @@ import 'package:rikipath_mobile/features/notifications/domain/push_notification_
 import 'package:rikipath_mobile/features/onboarding/application/learner_startup_controller.dart';
 import 'package:rikipath_mobile/features/placement_test/application/placement_test_controller.dart';
 import 'package:rikipath_mobile/features/practice/application/daily_review_controller.dart';
+import 'package:rikipath_mobile/features/practice/application/srs_v2_controller.dart';
 import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
 import 'package:rikipath_mobile/features/subscriptions/application/subscription_controller.dart';
 
@@ -39,11 +40,53 @@ class RikiPathApp extends ConsumerStatefulWidget {
   ConsumerState<RikiPathApp> createState() => _RikiPathAppState();
 }
 
-class _RikiPathAppState extends ConsumerState<RikiPathApp> {
+class _RikiPathAppState extends ConsumerState<RikiPathApp>
+    with WidgetsBindingObserver {
   int? _bootstrappedPushUserId;
+  DateTime? _lastForegroundSyncAt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (ref.read(authenticatedUserIdProvider) == null) return;
+    final now = DateTime.now();
+    if (_lastForegroundSyncAt != null &&
+        now.difference(_lastForegroundSyncAt!) < const Duration(seconds: 10)) {
+      return;
+    }
+    _lastForegroundSyncAt = now;
+    _refreshCrossDeviceState();
+  }
+
+  void _refreshCrossDeviceState() {
+    ref.invalidate(userProfileControllerProvider);
+    ref.invalidate(learnerSetupStateProvider);
+    ref.invalidate(standardRoadmapProvider);
+    ref.invalidate(activeLearningPathProvider);
+    ref.invalidate(learningPathControllerProvider);
+    ref.invalidate(studyAccessProvider);
+    ref.invalidate(srsV2ControllerProvider);
+    ref.invalidate(dailyReviewControllerProvider);
+    ref.invalidate(sidebarCountersProvider);
+    ref.invalidate(homeControllerProvider);
+    ref.invalidate(pendingLearningMomentsProvider);
+  }
 
   void _invalidateUserScopedProviders() {
     ref.invalidate(userProfileControllerProvider);
+    ref.invalidate(learnerSetupStateProvider);
     ref.invalidate(learnerStartupDestinationProvider);
     ref.invalidate(homeControllerProvider);
     ref.invalidate(sidebarCountersProvider);
@@ -55,6 +98,7 @@ class _RikiPathAppState extends ConsumerState<RikiPathApp> {
     ref.invalidate(activeLearningPathProvider);
     ref.invalidate(standardRoadmapProvider);
     ref.invalidate(dailyReviewControllerProvider);
+    ref.invalidate(srsV2ControllerProvider);
     ref.invalidate(notebookControllerProvider);
     ref.invalidate(notebookV3ControllerProvider);
     ref.invalidate(learnerAnalyticsControllerProvider);

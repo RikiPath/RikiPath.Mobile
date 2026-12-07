@@ -210,9 +210,10 @@ class _PracticeAttemptSheetState extends State<_PracticeAttemptSheet> {
               ),
               const SizedBox(height: AppSpacing.space2),
               Text(
-                result.scorePercent >= 70
-                    ? 'Bạn đã đạt mức 70%. Quay lại lộ trình để hoàn thành ngày học.'
-                    : 'Cần đạt ít nhất 70% để hoàn thành ngày học trong lộ trình.',
+                result.needsReview
+                    ? 'Bạn đã hoàn thành bài luyện tập. Hãy xem lại các câu chưa đúng để ôn tập thêm.'
+                    : result.nextRecommendation ??
+                          'Bạn đã hoàn thành bài luyện tập và cập nhật tiến độ học tập.',
               ),
             ] else ...[
               for (

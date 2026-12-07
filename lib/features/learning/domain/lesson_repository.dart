@@ -17,3 +17,18 @@ abstract interface class LessonSrsSuggestionsRepository {
 
   Future<void> enrollSrsSuggestion(LessonSrsSuggestion suggestion);
 }
+
+abstract interface class LessonUnifiedSyncRepository {
+  Future<Lesson> loadLessonForSource(String routeId, {String? sourceMode});
+
+  Future<LessonProgress> completeLessonForSource(
+    String routeId, {
+    String? sourceMode,
+  });
+
+  Future<void> recordInteraction(int lessonId);
+
+  Future<void> enrollSrsSuggestionsBatch(
+    List<LessonSrsSuggestion> suggestions,
+  );
+}

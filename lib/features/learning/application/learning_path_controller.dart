@@ -12,6 +12,19 @@ final learningPathRepositoryProvider = Provider<LearningPathRepository>(
   (ref) => ApiLearningPathRepository(ref.watch(apiClientProvider)),
 );
 
+final learningPathGenerationStatusProvider =
+    FutureProvider.autoDispose<LearningPathGenerationStatus?>((ref) async {
+      ref.watch(authenticatedUserIdProvider);
+      final repository = ref.watch(learningPathRepositoryProvider);
+      if (repository is! LearningPathGenerationRepository) return null;
+      try {
+        return await (repository as LearningPathGenerationRepository)
+            .loadGenerationStatus();
+      } on NotFoundError {
+        return null;
+      }
+    });
+
 /// The roadmap tab must never present a draft/latest path as the active plan.
 final activeLearningPathProvider = FutureProvider<RecommendedLearningPath?>((
   ref,

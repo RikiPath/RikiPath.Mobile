@@ -38,6 +38,7 @@ import 'package:rikipath_mobile/l10n/generated/app_localizations.dart';
 
 import '../../support/test_auth_session.dart';
 import '../../support/test_jlpt_catalog.dart';
+import '../../support/shell_navigation_expectations.dart';
 
 void main() {
   test('edit wizard prefills every persisted goal field and version', () {
@@ -843,7 +844,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(LearningRoadmapScreen), findsOneWidget);
-    expect(find.byType(RikiBottomNavigationBar), findsOneWidget);
+    expectShellBranch(tester, 1);
   });
 
   testWidgets('onboarding route stays outside the learner tab shell', (

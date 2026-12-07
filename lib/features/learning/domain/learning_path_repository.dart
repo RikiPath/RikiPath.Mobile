@@ -26,3 +26,7 @@ abstract interface class LearningPathDayRepository {
 
   Future<RecommendedLearningPath> completeDay(int day);
 }
+
+abstract interface class LearningPathGenerationRepository {
+  Future<LearningPathGenerationStatus> loadGenerationStatus();
+}

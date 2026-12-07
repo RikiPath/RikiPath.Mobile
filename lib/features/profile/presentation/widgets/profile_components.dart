@@ -437,7 +437,7 @@ class _ProfileActionTileState extends State<ProfileActionTile> {
         ? AppColors.errorBackground
         : widget.emphasized
         ? AppColors.brandTint
-        : AppColors.profileBackground;
+        : AppColors.surfaceMuted;
     final pressedBackground = widget.destructive
         ? const Color(0xFFFFF2F3)
         : AppColors.sakura50;
@@ -468,49 +468,25 @@ class _ProfileActionTileState extends State<ProfileActionTile> {
               ),
               child: Row(
                 children: [
-                  if (widget.assetIcon != null)
-                    SizedBox.square(
-                      dimension: 42,
-                      child: Center(
-                        child: Image.asset(
-                          widget.assetIcon!,
-                          width: 32,
-                          height: 32,
-                          fit: BoxFit.contain,
-                          filterQuality: FilterQuality.high,
-                        ),
-                      ),
-                    )
-                  else if (widget.colorfulIcon != null)
-                    SizedBox.square(
-                      dimension: 42,
-                      child: Center(
-                        child: SakuraColorfulIcon(
-                          type: widget.colorfulIcon!,
-                          size: 34,
-                          useEmoji:
-                              widget.colorfulIcon !=
-                              SakuraColorfulIconType.logout,
-                        ),
-                      ),
-                    )
-                  else if (widget.icon3d != null)
-                    Sakura3DIcon(
-                      type: widget.icon3d!,
-                      size: 42,
-                      fallbackColor: foreground,
-                    )
-                  else
-                    Container(
-                      width: 42,
-                      height: 42,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: background,
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                      ),
-                      child: Icon(widget.icon, size: 21, color: foreground),
+                  Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: background,
+                      borderRadius: BorderRadius.circular(AppRadius.input),
                     ),
+                    child: widget.colorfulIcon != null
+                        ? SakuraColorfulIcon(
+                            type: widget.colorfulIcon!,
+                            size: 21,
+                            fontSize: 21,
+                            useEmoji: false,
+                            vector: true,
+                            color: foreground,
+                          )
+                        : Icon(widget.icon, size: 21, color: foreground),
+                  ),
                   const SizedBox(width: AppSpacing.space3),
                   Expanded(
                     child: Column(

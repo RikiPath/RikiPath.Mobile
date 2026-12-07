@@ -9,18 +9,64 @@ class ApiErrorMapper {
       DioExceptionType.connectionTimeout ||
       DioExceptionType.sendTimeout ||
       DioExceptionType.receiveTimeout ||
-      DioExceptionType.connectionError ||
-      DioExceptionType.badCertificate ||
-      DioExceptionType.transformTimeout => const NetworkError(),
+      DioExceptionType.transformTimeout => const NetworkError(
+        reason: NetworkFailureReason.timeout,
+        message: 'The request timed out.',
+      ),
+      DioExceptionType.badCertificate => const NetworkError(
+        reason: NetworkFailureReason.serverUnreachable,
+        errorCode: 'TLS_HANDSHAKE_FAILED',
+        message: 'Secure connection to the server failed.',
+      ),
+      DioExceptionType.connectionError => _classifyTransportFailure(exception),
       DioExceptionType.cancel => const UnknownError(
         message: 'The request was cancelled.',
       ),
       DioExceptionType.badResponse => _fromResponse(exception.response),
       DioExceptionType.unknown =>
         exception.response == null
-            ? const NetworkError()
+            ? _classifyTransportFailure(exception)
             : _fromResponse(exception.response),
     };
+  }
+
+  NetworkError _classifyTransportFailure(DioException exception) {
+    final detail = '${exception.error ?? ''} ${exception.message ?? ''}'
+        .toLowerCase();
+    if (detail.contains('timeoutexception') || detail.contains('timed out')) {
+      return const NetworkError(
+        reason: NetworkFailureReason.timeout,
+        message: 'The request timed out.',
+      );
+    }
+    if (detail.contains('handshakeexception') ||
+        detail.contains('tlsexception') ||
+        detail.contains('certificate')) {
+      return const NetworkError(
+        reason: NetworkFailureReason.serverUnreachable,
+        errorCode: 'TLS_HANDSHAKE_FAILED',
+        message: 'Secure connection to the server failed.',
+      );
+    }
+    if (detail.contains('network is unreachable') ||
+        detail.contains('no route to host') ||
+        detail.contains('connection is offline') ||
+        detail.contains('no address associated with hostname') ||
+        detail.contains('temporary failure in name resolution') ||
+        detail.contains('failed host lookup') ||
+        detail.contains('software caused connection abort') ||
+        detail.contains('errno = 7') ||
+        detail.contains('errno = 101') ||
+        detail.contains('errno = 113')) {
+      return const NetworkError(
+        reason: NetworkFailureReason.noInternet,
+        message: 'Internet connectivity is unavailable.',
+      );
+    }
+    return const NetworkError(
+      reason: NetworkFailureReason.serverUnreachable,
+      message: 'The server could not be reached.',
+    );
   }
 
   ApiError? fromEnvelopeFailure(Object? data, {int? httpStatusCode}) {

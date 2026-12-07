@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +25,8 @@ import 'package:rikipath_mobile/features/placement_test/domain/placement_test_re
 import 'package:rikipath_mobile/features/profile/application/user_profile_controller.dart';
 import 'package:rikipath_mobile/features/profile/domain/user_profile.dart';
 import 'package:rikipath_mobile/features/profile/domain/user_profile_repository.dart';
+import 'package:rikipath_mobile/features/subscriptions/application/subscription_controller.dart';
+import 'package:rikipath_mobile/features/subscriptions/domain/subscription_models.dart';
 
 class LearningRoadmapScreen extends ConsumerStatefulWidget {
   const LearningRoadmapScreen({this.aiOnly = false, super.key});
@@ -41,6 +45,29 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
   String? _previewError;
   int? _updatingDay;
   String? _dayError;
+  Timer? _generationPollTimer;
+
+  @override
+  void dispose() {
+    _generationPollTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startGenerationPolling() {
+    _generationPollTimer?.cancel();
+    _generationPollTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) {
+        if (!mounted) return;
+        ref.invalidate(learningPathGenerationStatusProvider);
+      },
+    );
+  }
+
+  void _stopGenerationPolling() {
+    _generationPollTimer?.cancel();
+    _generationPollTimer = null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,8 +75,19 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
     final placementState = ref.watch(placementTestStatusProvider);
     final pathState = ref.watch(learningPathControllerProvider);
     final activeState = ref.watch(activeLearningPathProvider);
+    final accessState = ref.watch(studyAccessProvider);
+    final generationStatusState = ref.watch(
+      learningPathGenerationStatusProvider,
+    );
+    final hasSelfStudyPlan = accessState.hasValue
+        ? resolveFeatureAccess(
+            accessState.requireValue,
+            'LESSONS_CONTENT',
+          ).allowed
+        : null;
     final activePath = activeState.asData?.value;
     final latestPath = pathState.asData?.value;
+    final generationStatus = generationStatusState.asData?.value;
     final roadmap = roadmapState.asData?.value;
     final placement = placementState.asData?.value;
     final eligible =
@@ -63,8 +101,8 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
           backgroundColor: AppColors.learnerBackground,
       appBar: LearningHeader.detail(
         title: widget.aiOnly
-            ? context.l10n.aiPersonalizedPathTitle
-            : context.l10n.standardRoadmapTitle,
+            ? 'Lộ trình cá nhân hóa'
+            : l10nRoadmapTitle(context),
         subtitle: widget.aiOnly
             ? 'Xem và quản lý hành trình học của bạn'
             : roadmap == null
@@ -99,7 +137,7 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
                   ? 'Hoàn tất bài đánh giá năng lực để mở lộ trình'
                   : 'Chọn cách bắt đầu lộ trình JLPT của bạn',
               description:
-                  'Làm bài đánh giá năng lực để mở khóa lộ trình cá nhân hóa AI, hoặc bỏ qua để học ngay theo lộ trình tiêu chuẩn.',
+                  'Làm bài đánh giá năng lực để mở khóa lộ trình cá nhân hóa, hoặc bỏ qua để học ngay theo lộ trình hệ thống đề xuất.',
               primaryLabel: code == 'PLACEMENT_IN_PROGRESS'
                   ? 'Tiếp tục đánh giá năng lực'
                   : 'Bắt đầu đánh giá năng lực',
@@ -132,11 +170,20 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
               ? LearningMode.aiPersonalized
               : (_selectedMode ?? data.learningMode),
           isSwitchingMode: _isSwitchingMode,
+          hasSelfStudyPlan: hasSelfStudyPlan,
+          generationStatus: generationStatus,
           onSwitchMode: widget.aiOnly ? null : _switchMode,
           onOpenCheckpoint: _openCheckpointSheet,
+          onOpenStageDetail: (stage) => context.push(
+            AppRoutes.learnRoadmapStage(stage.stageId),
+          ),
+          onOpenPersonalizedPhase: (idx) => context.push(
+            AppRoutes.learnPersonalizedPhase(idx),
+          ),
           onShowAiHistory: _showAiHistorySheet,
-          onOpenLesson: (lessonId) =>
-              context.push(AppRoutes.lesson(lessonId)),
+          onOpenLesson: (lessonId) => context.push(
+            AppRoutes.lesson(lessonId, from: 'roadmap'),
+          ),
           onRefresh: () => _refresh(ref),
             canGenerateAiPath: eligible,
             hasCompletedPlacement: placement?.hasCompletedPlacementTest == true,
@@ -158,10 +205,16 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
                 } else if (activePath != null || latestPath != null) {
                   _previewReplacement(data);
                 } else {
+                  _startGenerationPolling();
                   final generated = await ref
                       .read(learningPathControllerProvider.notifier)
                       .generate();
-                  if (generated) ref.invalidate(activeLearningPathProvider);
+                  _stopGenerationPolling();
+                  ref.invalidate(learningPathGenerationStatusProvider);
+                  if (generated) {
+                    ref.invalidate(activeLearningPathProvider);
+                    ref.invalidate(learnerSetupStateProvider);
+                  }
                 }
               }
             },
@@ -171,12 +224,15 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
         ),
         AppLoadingOverlay(
           visible: pathState.isLoading || _isPreparingPreview,
-          title: context.l10n.loadingOverlayRoadmapTitle,
+          title: 'Đang tạo lộ trình cá nhân hóa',
           subtitle: context.l10n.loadingOverlayCompletingSubtitle,
         ),
       ],
     );
   }
+
+  String l10nRoadmapTitle(BuildContext context) =>
+      context.l10n.standardRoadmapTitle;
 
   Future<void> _switchMode(LearningMode nextMode) async {
     if (_isSwitchingMode) return;
@@ -197,7 +253,7 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
       if (!mounted) return;
       ref.read(rikiToastServiceProvider.notifier).success(
             title: nextMode == LearningMode.aiPersonalized
-                ? 'Đã chuyển sang Lộ trình cá nhân hóa AI'
+                ? 'Đã chuyển sang Lộ trình cá nhân hóa'
                 : 'Đã chuyển sang Lộ trình hệ thống đề xuất',
           );
     } catch (error) {
@@ -277,9 +333,10 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
   Future<void> _previewReplacement(StandardRoadmap roadmap) async {
     if (_isPreparingPreview) return;
     setState(() {
-      _isPreparingPreview = true;
-      _previewError = null;
+    _isPreparingPreview = true;
+    _previewError = null;
     });
+    _startGenerationPolling();
     try {
       final repository = ref.read(learningPathRepositoryProvider);
       if (repository is! LearningPathVersionRepository) {
@@ -294,6 +351,7 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
         throw const FormatException('Learning Path preview has no ID.');
       }
       if (!mounted) return;
+      _stopGenerationPolling();
       setState(() => _isPreparingPreview = false);
       await _presentPreview(preview, versionRepository);
     } catch (error) {
@@ -306,6 +364,7 @@ class _LearningRoadmapScreenState extends ConsumerState<LearningRoadmapScreen> {
         );
       });
     } finally {
+      _stopGenerationPolling();
       if (mounted) setState(() => _isPreparingPreview = false);
     }
   }
@@ -440,7 +499,7 @@ class _LearningPathPreviewDialogState
       canPop: false,
       child: AlertDialog(
         key: const ValueKey<String>('ai_learning_path_preview_dialog'),
-        title: Text(context.l10n.learningPathPreviewTitle),
+        title: const Text('Đề xuất lộ trình mới'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -451,12 +510,6 @@ class _LearningPathPreviewDialogState
               const Text(
                 'Lộ trình đang học chỉ được thay thế sau khi bạn xác nhận. '
                 'Tiến độ và lịch sử bài học cũ vẫn được lưu.',
-              ),
-              const SizedBox(height: AppSpacing.space2),
-              Text(
-                context.l10n.learningPathPreviewVersion(
-                  widget.preview.version ?? 0,
-                ),
               ),
               if (_error case final message?) ...[
                 const SizedBox(height: AppSpacing.space2),

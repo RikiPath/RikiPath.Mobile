@@ -52,11 +52,26 @@ class SakuraNavigationCard extends StatelessWidget {
             type: icon3d!,
             size: iconExtent,
             fallbackColor: AppColors.brandPrimary,
+            backgroundColor: AppColors.brandTint,
+            boxed: true,
           )
-        : Icon(
-            fallbackIcon,
-            size: iconExtent * 0.65,
-            color: AppColors.brandPrimary,
+        : SizedBox.square(
+            dimension: iconExtent,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.brandTint,
+                borderRadius: BorderRadius.circular(
+                  iconExtent <= 40 ? AppRadius.compact : AppRadius.input,
+                ),
+              ),
+              child: Center(
+                child: Icon(
+                  fallbackIcon,
+                  size: (iconExtent * 0.48).roundToDouble(),
+                  color: AppColors.brandPrimary,
+                ),
+              ),
+            ),
           );
 
     final titleRow = Row(

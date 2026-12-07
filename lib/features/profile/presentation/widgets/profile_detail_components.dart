@@ -271,7 +271,7 @@ class _ProfileSettingsTileState extends State<ProfileSettingsTile> {
         ? AppColors.errorBackground
         : widget.emphasized
         ? AppColors.brandTint
-        : AppColors.profileBackground;
+        : AppColors.surfaceMuted;
     final pressedBackground = widget.destructive
         ? const Color(0xFFFFF2F3)
         : AppColors.sakura50;
@@ -628,8 +628,11 @@ Future<bool> showProfileConfirmationSheet({
                 child: colorfulIcon != null
                     ? SakuraColorfulIcon(
                         type: colorfulIcon,
-                        size: 36,
+                        size: 30,
+                        fontSize: 30,
                         useEmoji: false,
+                        vector: true,
+                        color: AppColors.brandPrimary,
                       )
                     : Icon(
                         icon,
@@ -777,7 +780,7 @@ class _ProfileIconBox extends StatelessWidget {
     required this.background,
     this.size = 42,
     this.colorfulIcon,
-    this.useEmoji = true,
+    this.useEmoji = false,
   });
 
   final IconData icon;
@@ -789,18 +792,7 @@ class _ProfileIconBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (colorfulIcon != null) {
-      return SizedBox.square(
-        dimension: size,
-        child: Center(
-          child: SakuraColorfulIcon(
-            type: colorfulIcon!,
-            size: size * 0.8,
-            useEmoji: useEmoji,
-          ),
-        ),
-      );
-    }
+    final glyphSize = size * 0.48;
     return Container(
       width: size,
       height: size,
@@ -809,7 +801,16 @@ class _ProfileIconBox extends StatelessWidget {
         color: background,
         borderRadius: BorderRadius.circular(AppRadius.input),
       ),
-      child: Icon(icon, size: size * 0.48, color: foreground),
+      child: colorfulIcon != null
+          ? SakuraColorfulIcon(
+              type: colorfulIcon!,
+              size: glyphSize,
+              fontSize: glyphSize,
+              useEmoji: false,
+              vector: true,
+              color: foreground,
+            )
+          : Icon(icon, size: glyphSize, color: foreground),
     );
   }
 }

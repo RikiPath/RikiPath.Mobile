@@ -133,22 +133,27 @@ class RikiStateView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ExcludeSemantics(
-                child: icon3d != null
-                    ? Sakura3DIcon(type: icon3d!, size: iconExtent)
-                    : Container(
-                        width: iconExtent,
-                        height: iconExtent,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: iconBackgroundColor,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
+                child: Container(
+                  width: iconExtent,
+                  height: iconExtent,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: iconBackgroundColor,
+                    shape: BoxShape.circle,
+                  ),
+                  child: icon3d != null
+                      ? Sakura3DIcon(
+                          type: icon3d!,
+                          size: iconExtent,
+                          fallbackColor: iconColor,
+                          boxed: false,
+                        )
+                      : Icon(
                           icon,
                           size: compact ? 27 : 32,
                           color: iconColor,
                         ),
-                      ),
+                ),
               ),
               SizedBox(height: compact ? AppSpacing.space3 : AppSpacing.space4),
               Text(

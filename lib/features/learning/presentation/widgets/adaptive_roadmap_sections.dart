@@ -34,49 +34,415 @@ class RoadmapModeSwitcherCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.space2,
+            runSpacing: AppSpacing.space1,
             children: [
-              Expanded(
-                child: Text(
-                  'Chế độ lộ trình',
-                  style: AppTypography.cardTitle,
-                ),
+              Text(
+                'Chế độ lộ trình',
+                style: AppTypography.cardTitle,
               ),
               if (onShowAiHistory != null)
                 TextButton.icon(
                   key: const ValueKey<String>('ai_roadmap_history_button'),
                   onPressed: onShowAiHistory,
                   icon: const Icon(Icons.history_rounded, size: 18),
-                  label: const Text('Lịch sử AI'),
+                  label: const Text('Lịch sử lộ trình'),
                 ),
             ],
           ),
           const SizedBox(height: AppSpacing.space2),
-          Row(
+          Wrap(
+            spacing: AppSpacing.space2,
+            runSpacing: AppSpacing.space2,
             children: [
-              Expanded(
-                child: ChoiceChip(
-                  key: const ValueKey<String>('roadmap_mode_standard_chip'),
-                  label: const Center(child: Text('Hệ thống đề xuất')),
-                  selected: activeMode == LearningMode.standard,
-                  onSelected: isBusy
-                      ? null
-                      : (_) => onSelectMode(LearningMode.standard),
-                ),
+              ChoiceChip(
+                key: const ValueKey<String>('roadmap_mode_standard_chip'),
+                label: const Text('Hệ thống đề xuất'),
+                selected: activeMode == LearningMode.standard,
+                onSelected: isBusy
+                    ? null
+                    : (_) => onSelectMode(LearningMode.standard),
               ),
-              const SizedBox(width: AppSpacing.space2),
-              Expanded(
-                child: ChoiceChip(
-                  key: const ValueKey<String>('roadmap_mode_ai_chip'),
-                  label: const Center(child: Text('Cá nhân hóa AI')),
-                  selected: activeMode == LearningMode.aiPersonalized,
-                  onSelected: isBusy
-                      ? null
-                      : (_) => onSelectMode(LearningMode.aiPersonalized),
-                ),
+              ChoiceChip(
+                key: const ValueKey<String>('roadmap_mode_ai_chip'),
+                label: const Text('Lộ trình AI'),
+                selected: activeMode == LearningMode.aiPersonalized,
+                onSelected: isBusy
+                    ? null
+                    : (_) => onSelectMode(LearningMode.aiPersonalized),
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Removes authored `"N4 Chặng 1:"` prefix so card headers stay concise.
+String stripStageTitlePrefix(String title) {
+  final stripped = title
+      .replaceFirst(RegExp(r'^(N[1-5]\s+)?Chặng\s*\d+\s*[:\-–—]\s*', caseSensitive: false), '')
+      .trim();
+  return stripped.isEmpty ? title.trim() : stripped;
+}
+
+class RoadmapNextStepCard extends StatelessWidget {
+  const RoadmapNextStepCard({
+    required this.title,
+    required this.subtitle,
+    required this.ctaLabel,
+    required this.onPressed,
+    this.reason,
+    this.requiresPlan = false,
+    super.key,
+  });
+
+  final String title;
+  final String subtitle;
+  final String ctaLabel;
+  final String? reason;
+  final bool requiresPlan;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return RikiCard(
+      key: const ValueKey<String>('roadmap_next_step_card'),
+      backgroundColor: AppColors.brandTint,
+      borderColor: AppColors.brandSelectedBorder,
+      padding: const EdgeInsets.all(AppSpacing.space4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.explore_rounded,
+                size: 20,
+                color: AppColors.brandStrong,
+              ),
+              const SizedBox(width: AppSpacing.space2),
+              Expanded(
+                child: Text(
+                  'Hôm nay nên học gì?',
+                  style: AppTypography.metadata.copyWith(
+                    color: AppColors.brandStrong,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (requiresPlan)
+                const RikiStatusBadge(
+                  label: 'Cần gói tự học',
+                  tone: RikiStatusTone.warning,
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.space2),
+          Text(title, style: AppTypography.cardTitle),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (reason != null && reason!.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.space1),
+            Text(
+              reason!,
+              style: AppTypography.metadata.copyWith(
+                color: AppColors.brandStrong,
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.space3),
+          RikiPrimaryButton(
+            key: const ValueKey<String>('roadmap_next_step_button'),
+            label: ctaLabel,
+            onPressed: onPressed,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class PersonalizedAnalysisCard extends StatelessWidget {
+  const PersonalizedAnalysisCard({required this.path, super.key});
+
+  final RecommendedLearningPath path;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasAny =
+        path.strengths.isNotEmpty ||
+        path.weaknesses.isNotEmpty ||
+        path.sectionAssessments.isNotEmpty ||
+        path.studyTimeAdvice.trim().isNotEmpty ||
+        path.estimationNote.trim().isNotEmpty;
+    if (!hasAny) return const SizedBox.shrink();
+
+    return RikiCard(
+      key: const ValueKey<String>('personalized_analysis_card'),
+      borderColor: AppColors.border,
+      padding: const EdgeInsets.all(AppSpacing.space4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Phân tích kết quả học tập',
+            style: AppTypography.cardTitle,
+          ),
+          if (path.studyTimeAdvice.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.space2),
+            Text(
+              path.studyTimeAdvice,
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+          if (path.sectionAssessments.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.space2),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final sec in path.sectionAssessments)
+                  RikiStatusBadge(
+                    label: sec.hasData && sec.scorePercent != null
+                        ? '${sec.sectionTitle.isNotEmpty ? sec.sectionTitle : sec.skill}: ${sec.scorePercent!.round()}%'
+                        : '${sec.sectionTitle.isNotEmpty ? sec.sectionTitle : sec.skill}: Chưa đủ dữ liệu',
+                    tone: !sec.hasData || sec.scorePercent == null
+                        ? RikiStatusTone.neutral
+                        : sec.scorePercent! >= 75
+                            ? RikiStatusTone.success
+                            : sec.scorePercent! >= 50
+                                ? RikiStatusTone.warning
+                                : RikiStatusTone.danger,
+                  ),
+              ],
+            ),
+          ],
+          if (path.strengths.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.space2),
+            Text(
+              'Điểm mạnh: ${path.strengths.join(' · ')}',
+              style: AppTypography.bodySmall.copyWith(color: AppColors.success),
+            ),
+          ],
+          if (path.weaknesses.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.space1),
+            Text(
+              'Cần củng cố: ${path.weaknesses.join(' · ')}',
+              style: AppTypography.bodySmall.copyWith(color: AppColors.error),
+            ),
+          ],
+          if (path.estimationNote.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.space2),
+            Text(
+              path.estimationNote,
+              style: AppTypography.metadata.copyWith(
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class RoadmapLessonTile extends StatelessWidget {
+  const RoadmapLessonTile({
+    required this.lesson,
+    required this.onTap,
+    this.requiresPlan = false,
+    this.isCurrent = false,
+    super.key,
+  });
+
+  final StandardRoadmapLesson lesson;
+  final VoidCallback? onTap;
+  final bool requiresPlan;
+  final bool isCurrent;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isCompleted = lesson.isCompleted;
+    final bool isLocked = lesson.isLocked;
+    final String statusLabel = isLocked
+        ? 'Chờ hoàn thành bài trước'
+        : requiresPlan
+            ? 'Cần gói tự học'
+            : isCompleted
+                ? 'Đã hoàn thành'
+                : (lesson.isStudied || lesson.progressPercent > 0)
+                    ? 'Đang học'
+                    : 'Chưa học';
+    final RikiStatusTone statusTone = isLocked
+        ? RikiStatusTone.neutral
+        : requiresPlan
+            ? RikiStatusTone.warning
+            : isCompleted
+                ? RikiStatusTone.success
+                : (lesson.isStudied || lesson.progressPercent > 0)
+                    ? RikiStatusTone.brand
+                    : RikiStatusTone.neutral;
+
+    return RikiCard(
+      key: ValueKey<String>('standard_lesson_${lesson.lessonId}'),
+      backgroundColor: isCurrent ? AppColors.brandTint : Colors.white,
+      borderColor: isCurrent
+          ? AppColors.brandSelectedBorder
+          : isCompleted
+              ? AppColors.successBorder
+              : AppColors.border,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.space3,
+        vertical: AppSpacing.space3,
+      ),
+      onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              isCompleted
+                  ? Icons.check_circle_rounded
+                  : isLocked
+                      ? Icons.lock_outline_rounded
+                      : Icons.play_circle_outline_rounded,
+              color: isCompleted
+                  ? AppColors.success
+                  : isLocked
+                      ? AppColors.textMuted
+                      : AppColors.brandPrimary,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.space3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  lesson.title,
+                  style: AppTypography.bodyMedium.copyWith(
+                    fontWeight: (isCurrent || lesson.isRecommendedNext)
+                        ? FontWeight.w700
+                        : FontWeight.w600,
+                    color: isLocked
+                        ? AppColors.textMuted
+                        : AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    RikiStatusBadge(label: statusLabel, tone: statusTone),
+                    if (lesson.needsReview)
+                      const RikiStatusBadge(
+                        label: 'Cần ôn lại',
+                        tone: RikiStatusTone.warning,
+                      ),
+                    if (lesson.languageSkillName != null &&
+                        lesson.languageSkillName!.isNotEmpty)
+                      Text(
+                        lesson.languageSkillName!,
+                        style: AppTypography.metadata.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    Text(
+                      '~${lesson.estimatedMinutes} phút',
+                      style: AppTypography.metadata.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+                if (lesson.recommendationReason != null &&
+                    lesson.recommendationReason!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    lesson.recommendationReason!,
+                    style: AppTypography.metadata.copyWith(
+                      color: AppColors.brandStrong,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.space2),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: isLocked ? AppColors.textDisabled : AppColors.textMuted,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CheckpointActionCard extends StatelessWidget {
+  const CheckpointActionCard({
+    required this.checkpoint,
+    required this.onTap,
+    super.key,
+  });
+
+  final RoadmapCheckpoint checkpoint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDone = checkpoint.isCompleted || checkpoint.isPassed;
+    final tone = checkpoint.needsReview
+        ? RikiStatusTone.warning
+        : isDone
+            ? RikiStatusTone.success
+            : checkpoint.isUnlocked
+                ? RikiStatusTone.brand
+                : RikiStatusTone.neutral;
+    final String badgeText = checkpoint.needsReview
+        ? 'Cần ôn lại'
+        : isDone
+            ? 'Đã hoàn thành'
+            : checkpoint.isUnlocked
+                ? 'Sẵn sàng làm bài'
+                : 'Chưa mở';
+
+    return OutlinedButton.icon(
+      key: ValueKey<String>('roadmap_checkpoint_${checkpoint.exerciseId}'),
+      onPressed: checkpoint.isUnlocked ? onTap : null,
+      icon: Icon(
+        isDone
+            ? Icons.verified_rounded
+            : checkpoint.isUnlocked
+                ? Icons.quiz_outlined
+                : Icons.lock_outline_rounded,
+        size: 18,
+      ),
+      label: Row(
+        children: [
+          Expanded(
+            child: Text(
+              checkpoint.title,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.space2),
+          RikiStatusBadge(label: badgeText, tone: tone),
         ],
       ),
     );
@@ -216,165 +582,247 @@ class AdaptiveStagesSection extends StatelessWidget {
     required this.stages,
     required this.onOpenLesson,
     required this.onOpenCheckpoint,
+    this.onOpenStageDetail,
+    this.nextLessonId,
+    this.hasSelfStudyPlan,
     super.key,
   });
 
   final List<StandardRoadmapStage> stages;
   final ValueChanged<String> onOpenLesson;
   final ValueChanged<RoadmapCheckpoint> onOpenCheckpoint;
+  final ValueChanged<StandardRoadmapStage>? onOpenStageDetail;
+  final int? nextLessonId;
+  final bool? hasSelfStudyPlan;
 
   @override
   Widget build(BuildContext context) {
     if (stages.isEmpty) return const SizedBox.shrink();
+
+    final currentStageId = _resolveCurrentStageId(stages, nextLessonId);
 
     return Column(
       key: const ValueKey<String>('adaptive_stages_section'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final stage in stages) ...[
-          RikiCard(
-            key: ValueKey<String>('roadmap_stage_${stage.stageId}'),
-            borderColor: AppColors.border,
-            padding: const EdgeInsets.all(AppSpacing.space3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    RikiStatusBadge(
-                      label: stage.levelCode,
-                      tone: RikiStatusTone.brand,
-                    ),
-                    const SizedBox(width: AppSpacing.space2),
-                    Expanded(
-                      child: Text(stage.title, style: AppTypography.cardTitle),
-                    ),
-                    Text(
-                      '${stage.completedLessons}/${stage.totalLessons}',
-                      style: AppTypography.metadata.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                if (stage.description != null &&
-                    stage.description!.trim().isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.space1),
-                  Text(
-                    stage.description!,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.space2),
-                for (final lesson in stage.lessons)
-                  ListTile(
-                    key: ValueKey<String>('stage_lesson_${lesson.lessonId}'),
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      lesson.isCompleted
-                          ? Icons.check_circle_rounded
-                          : lesson.isLocked
-                          ? Icons.lock_outline_rounded
-                          : Icons.play_circle_outline_rounded,
-                      color: lesson.isCompleted
-                          ? AppColors.success
-                          : lesson.isLocked
-                          ? AppColors.textMuted
-                          : AppColors.brandPrimary,
-                    ),
-                    title: Text(
-                      lesson.title,
-                      style: AppTypography.bodySmall.copyWith(
-                        fontWeight: lesson.isRecommendedNext
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                    subtitle: lesson.recommendationReason != null
-                        ? Text(
-                            lesson.recommendationReason!,
-                            style: AppTypography.metadata.copyWith(
-                              color: AppColors.brandStrong,
-                            ),
-                          )
-                        : null,
-                    trailing: Text(
-                      '${lesson.progressPercent}%',
-                      style: AppTypography.metadata,
-                    ),
-                    onTap: lesson.isLocked
-                        ? null
-                        : () => onOpenLesson('${lesson.lessonId}'),
-                  ),
-                if (stage.groupQuiz case final quiz?)
-                  _CheckpointActionRow(
-                    checkpoint: quiz,
-                    onTap: () => onOpenCheckpoint(quiz),
-                  ),
-                if (stage.stageAssessment case final assessment?)
-                  _CheckpointActionRow(
-                    checkpoint: assessment,
-                    onTap: () => onOpenCheckpoint(assessment),
-                  ),
-              ],
-            ),
+          _StageVerticalCard(
+            stage: stage,
+            isCurrent: stage.stageId == currentStageId,
+            nextLessonId: nextLessonId,
+            hasSelfStudyPlan: hasSelfStudyPlan,
+            onOpenLesson: onOpenLesson,
+            onOpenCheckpoint: onOpenCheckpoint,
+            onOpenStageDetail: onOpenStageDetail,
           ),
-          const SizedBox(height: AppSpacing.space2),
+          const SizedBox(height: AppSpacing.space3),
         ],
       ],
     );
   }
+
+  static int? _resolveCurrentStageId(
+    List<StandardRoadmapStage> stages,
+    int? nextLessonId,
+  ) {
+    if (nextLessonId != null) {
+      for (final stage in stages) {
+        if (stage.lessons.any((l) => l.lessonId == nextLessonId)) {
+          return stage.stageId;
+        }
+      }
+    }
+    for (final stage in stages) {
+      final isDone =
+          stage.status == 'Completed' || stage.status == 'Mastered';
+      if (!isDone) return stage.stageId;
+    }
+    return stages.lastOrNull?.stageId;
+  }
 }
 
-class _CheckpointActionRow extends StatelessWidget {
-  const _CheckpointActionRow({required this.checkpoint, required this.onTap});
+class _StageVerticalCard extends StatelessWidget {
+  const _StageVerticalCard({
+    required this.stage,
+    required this.isCurrent,
+    required this.nextLessonId,
+    required this.hasSelfStudyPlan,
+    required this.onOpenLesson,
+    required this.onOpenCheckpoint,
+    this.onOpenStageDetail,
+  });
 
-  final RoadmapCheckpoint checkpoint;
-  final VoidCallback onTap;
+  final StandardRoadmapStage stage;
+  final bool isCurrent;
+  final int? nextLessonId;
+  final bool? hasSelfStudyPlan;
+  final ValueChanged<String> onOpenLesson;
+  final ValueChanged<RoadmapCheckpoint> onOpenCheckpoint;
+  final ValueChanged<StandardRoadmapStage>? onOpenStageDetail;
 
   @override
   Widget build(BuildContext context) {
-    final tone = checkpoint.isPassed
-        ? RikiStatusTone.success
-        : checkpoint.isUnlocked
-        ? RikiStatusTone.brand
-        : RikiStatusTone.neutral;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.space2),
-      child: OutlinedButton.icon(
-        key: ValueKey<String>('roadmap_checkpoint_${checkpoint.exerciseId}'),
-        onPressed: checkpoint.isUnlocked ? onTap : null,
-        icon: Icon(
-          checkpoint.isPassed
-              ? Icons.verified_rounded
-              : checkpoint.isUnlocked
-              ? Icons.quiz_outlined
-              : Icons.lock_outline_rounded,
-          size: 18,
-        ),
-        label: Row(
-          children: [
-            Expanded(
-              child: Text(
-                checkpoint.title,
-                overflow: TextOverflow.ellipsis,
+    final isStageCompleted =
+        stage.status == 'Completed' ||
+        stage.status == 'Mastered' ||
+        (stage.totalLessons > 0 && stage.completedLessons >= stage.totalLessons);
+    final fraction = stage.totalLessons == 0
+        ? 0.0
+        : (stage.completedLessons / stage.totalLessons).clamp(0.0, 1.0);
+    final requiresPlan = hasSelfStudyPlan == false;
+
+    return RikiCard(
+      key: ValueKey<String>('roadmap_stage_${stage.stageId}'),
+      backgroundColor: isCurrent ? AppColors.cardWarmWhite : Colors.white,
+      borderColor: isCurrent
+          ? AppColors.brandSelectedBorder
+          : isStageCompleted
+              ? AppColors.successBorder
+              : AppColors.border,
+      padding: const EdgeInsets.all(AppSpacing.space4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              RikiStatusBadge(
+                label: 'Chặng ${stage.sortOrder}',
+                tone: isCurrent ? RikiStatusTone.brand : RikiStatusTone.neutral,
+              ),
+              if (stage.levelCode.isNotEmpty)
+                RikiStatusBadge(
+                  label: stage.levelCode,
+                  tone: RikiStatusTone.info,
+                ),
+              if (isCurrent)
+                const RikiStatusBadge(
+                  label: 'Bạn đang ở đây',
+                  tone: RikiStatusTone.brand,
+                )
+              else if (isStageCompleted)
+                const RikiStatusBadge(
+                  label: 'Đã hoàn thành',
+                  tone: RikiStatusTone.success,
+                ),
+              if (stage.needsReview)
+                const RikiStatusBadge(
+                  label: 'Cần ôn lại',
+                  tone: RikiStatusTone.warning,
+                ),
+              if (stage.isBridgeStage)
+                const RikiStatusBadge(
+                  label: 'Bổ trợ nền tảng',
+                  tone: RikiStatusTone.warning,
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.space2),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  stripStageTitlePrefix(stage.title),
+                  style: AppTypography.cardTitle,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.space2),
+              Text(
+                '${stage.completedLessons}/${stage.totalLessons} bài',
+                style: AppTypography.metadata.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          if (stage.description != null &&
+              stage.description!.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.space1),
+            Text(
+              stage.description!,
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.textSecondary,
               ),
             ),
-            const SizedBox(width: AppSpacing.space2),
-            RikiStatusBadge(
-              label: checkpoint.isPassed
-                  ? 'Đã đạt'
-                  : checkpoint.isUnlocked
-                  ? 'Đạt ${checkpoint.passingScorePercent.round()}%'
-                  : 'Chưa mở',
-              tone: tone,
+          ],
+          const SizedBox(height: AppSpacing.space2),
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            children: [
+              if (stage.estimatedMinutesTotal > 0)
+                Text(
+                  '~${stage.estimatedMinutesTotal} phút',
+                  style: AppTypography.metadata.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              if (stage.groupQuiz != null || stage.stageAssessment != null)
+                Text(
+                  'Có kiểm tra cuối chặng',
+                  style: AppTypography.metadata.copyWith(
+                    color: AppColors.brandStrong,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.space2),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: LinearProgressIndicator(
+              value: fraction,
+              minHeight: 6,
+              backgroundColor: AppColors.surfaceMutedStrong,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                isStageCompleted ? AppColors.success : AppColors.brandPrimary,
+              ),
+            ),
+          ),
+          if (stage.lessons.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.space3),
+            for (final lesson in stage.lessons) ...[
+              RoadmapLessonTile(
+                lesson: lesson,
+                requiresPlan: requiresPlan,
+                isCurrent: lesson.lessonId == nextLessonId,
+                onTap: lesson.isLocked
+                    ? null
+                    : () => onOpenLesson('${lesson.lessonId}'),
+              ),
+              const SizedBox(height: AppSpacing.space2),
+            ],
+          ],
+          if (stage.groupQuiz case final quiz?) ...[
+            const SizedBox(height: AppSpacing.space1),
+            CheckpointActionCard(
+              checkpoint: quiz,
+              onTap: () => onOpenCheckpoint(quiz),
             ),
           ],
-        ),
+          if (stage.stageAssessment case final assessment?) ...[
+            const SizedBox(height: AppSpacing.space2),
+            CheckpointActionCard(
+              checkpoint: assessment,
+              onTap: () => onOpenCheckpoint(assessment),
+            ),
+          ],
+          if (onOpenStageDetail != null && stage.stageId > 0) ...[
+            const SizedBox(height: AppSpacing.space2),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: ValueKey<String>('stage_detail_btn_${stage.stageId}'),
+                onPressed: () => onOpenStageDetail!(stage),
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                label: const Text('Xem chi tiết chặng'),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -591,7 +1039,7 @@ class _AiRoadmapHistorySheetState extends State<AiRoadmapHistorySheet> {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Không tải được lịch sử lộ trình AI.'),
+                  const Text('Không tải được lịch sử lộ trình.'),
                   TextButton(
                     onPressed: () => setState(() {
                       _future = widget.repository.loadHistory();
@@ -603,7 +1051,7 @@ class _AiRoadmapHistorySheetState extends State<AiRoadmapHistorySheet> {
             }
             final items = snapshot.data ?? const <RecommendedLearningPath>[];
             if (items.isEmpty) {
-              return const Text('Chưa có lịch sử phiên bản lộ trình AI.');
+              return const Text('Chưa có lịch sử lộ trình cá nhân hóa.');
             }
             return ListView.separated(
               shrinkWrap: true,
@@ -613,8 +1061,8 @@ class _AiRoadmapHistorySheetState extends State<AiRoadmapHistorySheet> {
                 final item = items[index];
                 final statusLabel = switch (item.status) {
                   LearningPathStatus.active => 'Đang dùng',
-                  LearningPathStatus.draft => 'Bản nháp',
-                  LearningPathStatus.superseded => 'Phiên bản cũ',
+                  LearningPathStatus.draft => 'Đề xuất mới',
+                  LearningPathStatus.superseded => 'Trước đây',
                   LearningPathStatus.cancelled => 'Đã hủy',
                   null => 'Lộ trình',
                 };
@@ -631,7 +1079,7 @@ class _AiRoadmapHistorySheetState extends State<AiRoadmapHistorySheet> {
                       Row(
                         children: [
                           Text(
-                            'Phiên bản ${item.version ?? index + 1}',
+                            'Lộ trình #${item.version ?? index + 1}',
                             style: AppTypography.cardTitle,
                           ),
                           const Spacer(),

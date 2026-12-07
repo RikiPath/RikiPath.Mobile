@@ -35,6 +35,7 @@ import 'package:rikipath_mobile/features/practice/domain/practice_session_reposi
 import 'package:rikipath_mobile/features/teacher_learning/presentation/teacher_learning_overview_screen.dart';
 
 import '../../support/test_auth_session.dart';
+import '../../support/shell_navigation_expectations.dart';
 
 void main() {
   testWidgets('home route renders HomeScreen in the learner shell', (
@@ -117,10 +118,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(LearnScreen), findsOneWidget);
-    final navigation = tester.widget<RikiBottomNavigationBar>(
-      find.byType(RikiBottomNavigationBar),
-    );
-    expect(navigation.selectedIndex, 1);
+    expectShellBranch(tester, 1);
   });
 
   testWidgets('notebook shortcut opens from the whole card surface', (

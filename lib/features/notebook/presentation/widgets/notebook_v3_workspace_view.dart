@@ -3,15 +3,19 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
+import 'package:rikipath_mobile/core/utils/student_display_formatters.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/notebook/application/notebook_v3_controller.dart';
 import 'package:rikipath_mobile/features/notebook/domain/notebook_v3.dart';
 import 'package:rikipath_mobile/features/notebook/presentation/widgets/notebook_v3_modals.dart';
 import 'package:rikipath_mobile/features/notebook/presentation/widgets/notebook_v3_nav_tree_sheet.dart';
+
+part 'notebook_v3_mobile_views.dart';
 
 class NotebookV3WorkspaceView extends ConsumerStatefulWidget {
   const NotebookV3WorkspaceView({this.collectionsBody, super.key});
@@ -29,6 +33,84 @@ class _NotebookV3WorkspaceViewState
     extends ConsumerState<NotebookV3WorkspaceView> {
   final TextEditingController _globalSearchController = TextEditingController();
   bool _searchBarExpanded = false;
+  bool _editorOpen = false;
+
+  /// Điện thoại: chọn trang rồi đẩy trình soạn toàn màn hình lên navigator
+  /// gốc để che cả thanh điều hướng lẫn header.
+  Future<void> _openMobileEditor(int pageId) async {
+    if (_editorOpen || !mounted) return;
+    _editorOpen = true;
+    unawaited(
+      ref
+          .read(notebookV3ControllerProvider.notifier)
+          .selectView(NotebookV3ViewKind.page, id: pageId),
+    );
+    try {
+      await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _MobileNoteEditorScreen(pageId: pageId),
+        ),
+      );
+    } finally {
+      _editorOpen = false;
+    }
+  }
+
+  /// Nút "Viết ghi chú": mở sheet tạo mới; nếu vừa tạo một trang thì mở
+  /// ngay trình soạn cho trang đó.
+  Future<void> _openMobileCreateSheet(
+    NotebookV3State state,
+    NotebookV3Controller controller,
+    RikiToastService toast,
+  ) async {
+    final before = ref.read(notebookV3ControllerProvider).value;
+    final knownPageIds = <int>{
+      for (final page in before?.allPages ?? state.allPages) page.id,
+    };
+    await showNotebookCreateSheet(
+      context,
+      state: state,
+      controller: controller,
+      toast: toast,
+      initialKind: state.tree.folders.isEmpty ? 'folder' : 'page',
+      initialFolderId: state.activeFile?.folderId ?? state.activeFolder?.id,
+      initialFileId: state.activeFile?.id,
+    );
+    if (!mounted) return;
+    final after = ref.read(notebookV3ControllerProvider).value;
+    final selected = after?.selection;
+    if (selected != null &&
+        selected.view == NotebookV3ViewKind.page &&
+        selected.id != null &&
+        !knownPageIds.contains(selected.id)) {
+      await _openMobileEditor(selected.id!);
+    }
+  }
+
+  void _toggleSearch(NotebookV3State state, NotebookV3Controller controller) {
+    setState(() {
+      _searchBarExpanded = !_searchBarExpanded;
+      if (!_searchBarExpanded && state.searchQuery.isNotEmpty) {
+        _globalSearchController.clear();
+        unawaited(controller.search(''));
+      }
+    });
+  }
+
+  void _onTreeSearchSubmitted(String query) {
+    _globalSearchController.text = query;
+    setState(() => _searchBarExpanded = query.trim().isNotEmpty);
+  }
+
+  String _mobileFolderLabel(NotebookV3State state) {
+    final raw = switch (state.selection.view) {
+      NotebookV3ViewKind.folder => state.activeFolder?.name,
+      NotebookV3ViewKind.file => state.activeFile?.folderName,
+      _ => null,
+    };
+    if (raw == null || raw.trim().isEmpty) return 'Tất cả thư mục';
+    return StudentDisplayFormatters.sanitizeStudentLabel(raw);
+  }
 
   @override
   void dispose() {
@@ -137,6 +219,9 @@ class _NotebookV3WorkspaceViewState
         onAction: controller.refresh,
       ),
       data: (state) {
+        if (RikiBreakpoints.isCompact(context)) {
+          return _buildCompactWorkspace(state, controller, toast);
+        }
         final inTreeWorkspace =
             state.selection.view == NotebookV3ViewKind.page ||
             state.selection.view == NotebookV3ViewKind.file ||
@@ -155,18 +240,9 @@ class _NotebookV3WorkspaceViewState
                   _searchBarExpanded || state.searchQuery.isNotEmpty,
               onOpenTree: () => showNotebookV3NavTreeSheet(
                 context,
-                onSubmitSearch: (q) {
-                  _globalSearchController.text = q;
-                  setState(() => _searchBarExpanded = q.trim().isNotEmpty);
-                },
+                onSubmitSearch: _onTreeSearchSubmitted,
               ),
-              onToggleSearch: () => setState(() {
-                _searchBarExpanded = !_searchBarExpanded;
-                if (!_searchBarExpanded && state.searchQuery.isNotEmpty) {
-                  _globalSearchController.clear();
-                  unawaited(controller.search(''));
-                }
-              }),
+              onToggleSearch: () => _toggleSearch(state, controller),
               onCreateNew: () =>
                   _openContextCreateSheet(state, controller, toast),
             ),
@@ -219,51 +295,7 @@ class _NotebookV3WorkspaceViewState
               ),
             ),
             if (_searchBarExpanded || state.searchQuery.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.space4,
-                  AppSpacing.space1,
-                  AppSpacing.space4,
-                  AppSpacing.space2,
-                ),
-                child: TextField(
-                  key: const ValueKey<String>('notebook_v3_search_field'),
-                  controller: _globalSearchController,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: controller.search,
-                  decoration: InputDecoration(
-                    hintText: context.l10n.notebookV3SearchHint,
-                    prefixIcon: const Icon(Icons.search),
-                    isDense: true,
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_globalSearchController.text.isNotEmpty ||
-                            state.searchQuery.isNotEmpty)
-                          IconButton(
-                            tooltip: context.l10n.clearSearch,
-                            onPressed: () {
-                              _globalSearchController.clear();
-                              setState(() => _searchBarExpanded = false);
-                              unawaited(controller.search(''));
-                            },
-                            icon: const Icon(Icons.close, size: 18),
-                          ),
-                        IconButton(
-                          tooltip: 'Tìm',
-                          onPressed: () => unawaited(
-                            controller.search(_globalSearchController.text),
-                          ),
-                          icon: const Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 18,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              _buildSearchField(state, controller),
             if (state.error != null && !state.pageRevisionConflict)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -287,11 +319,214 @@ class _NotebookV3WorkspaceViewState
     );
   }
 
-  Widget _buildMainPane(
+  Widget _buildSearchField(
+    NotebookV3State state,
+    NotebookV3Controller controller,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.space4,
+        AppSpacing.space1,
+        AppSpacing.space4,
+        AppSpacing.space2,
+      ),
+      child: TextField(
+        key: const ValueKey<String>('notebook_v3_search_field'),
+        controller: _globalSearchController,
+        textInputAction: TextInputAction.search,
+        onSubmitted: controller.search,
+        decoration: InputDecoration(
+          hintText: context.l10n.notebookV3SearchHint,
+          prefixIcon: const Icon(Icons.search),
+          isDense: true,
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_globalSearchController.text.isNotEmpty ||
+                  state.searchQuery.isNotEmpty)
+                IconButton(
+                  tooltip: context.l10n.clearSearch,
+                  onPressed: () {
+                    _globalSearchController.clear();
+                    setState(() => _searchBarExpanded = false);
+                    unawaited(controller.search(''));
+                  },
+                  icon: const Icon(Icons.close, size: 18),
+                ),
+              IconButton(
+                tooltip: 'Tìm',
+                onPressed: () => unawaited(
+                  controller.search(_globalSearchController.text),
+                ),
+                icon: const Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 18,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactWorkspace(
     NotebookV3State state,
     NotebookV3Controller controller,
     RikiToastService toast,
   ) {
+    final searchOpen = _searchBarExpanded || state.searchQuery.isNotEmpty;
+    final favCount = state.tree.stats.favoritePagesCount;
+    final savedCount = state.tree.stats.totalSavedItems;
+    final selectedTab = state.searchQuery.isNotEmpty
+        ? null
+        : switch (state.selection.view) {
+            NotebookV3ViewKind.favorites => _MobileNotebookTab.favorites,
+            NotebookV3ViewKind.allItems => _MobileNotebookTab.saved,
+            NotebookV3ViewKind.page => _MobileNotebookTab.all,
+            NotebookV3ViewKind.folder || NotebookV3ViewKind.file => null,
+          };
+
+    void selectTab(_MobileNotebookTab tab) {
+      switch (tab) {
+        case _MobileNotebookTab.all:
+          final pageId = state.activePage?.id ?? state.allPages.firstOrNull?.id;
+          if (pageId != null) {
+            unawaited(
+              controller.selectView(NotebookV3ViewKind.page, id: pageId),
+            );
+          } else if (state.tree.folders.isNotEmpty) {
+            unawaited(
+              controller.selectView(
+                NotebookV3ViewKind.folder,
+                id: state.tree.folders.first.id,
+              ),
+            );
+          } else {
+            unawaited(
+              showNotebookV3NavTreeSheet(
+                context,
+                onSubmitSearch: _onTreeSearchSubmitted,
+                onSelectPage: (pid) => unawaited(_openMobileEditor(pid)),
+              ),
+            );
+          }
+        case _MobileNotebookTab.favorites:
+          unawaited(controller.selectView(NotebookV3ViewKind.favorites));
+        case _MobileNotebookTab.saved:
+          unawaited(controller.selectView(NotebookV3ViewKind.allItems));
+      }
+    }
+
+    return Stack(
+      children: [
+        Column(
+          children: [
+            if (state.isMutating)
+              RikiProgressIndicator(
+                key: const ValueKey<String>('notebook_v3_progress'),
+                semanticsLabel: context.l10n.processingSemantics,
+              ),
+            _MobileNotebookHeader(
+              folderLabel: _mobileFolderLabel(state),
+              searchExpanded: searchOpen,
+              onOpenFolders: () => showNotebookV3NavTreeSheet(
+                context,
+                onSubmitSearch: _onTreeSearchSubmitted,
+                onSelectPage: (pid) => unawaited(_openMobileEditor(pid)),
+              ),
+              onToggleSearch: () => _toggleSearch(state, controller),
+            ),
+            if (searchOpen) _buildSearchField(state, controller),
+            RikiFilterChipRow<_MobileNotebookTab>(
+              items: <RikiChipItem<_MobileNotebookTab>>[
+                RikiChipItem(
+                  value: _MobileNotebookTab.all,
+                  label: context.l10n.notebookV3WorkspaceTab,
+                  key: const ValueKey<String>('notebook_v3_tab_workspace'),
+                ),
+                RikiChipItem(
+                  value: _MobileNotebookTab.favorites,
+                  label: favCount > 0
+                      ? '${context.l10n.notebookV3FavoritesTab} ($favCount)'
+                      : context.l10n.notebookV3FavoritesTab,
+                  key: const ValueKey<String>('notebook_v3_tab_favorites'),
+                ),
+                RikiChipItem(
+                  value: _MobileNotebookTab.saved,
+                  label: savedCount > 0
+                      ? '${context.l10n.notebookV3SavedTab} ($savedCount)'
+                      : context.l10n.notebookV3SavedTab,
+                  key: const ValueKey<String>('notebook_v3_tab_saved'),
+                ),
+                RikiChipItem.action(
+                  label: context.l10n.notebookV3QuickSave,
+                  icon: Icons.bolt_rounded,
+                  key: const ValueKey<String>('notebook_v3_quick_save_button'),
+                  onPressed: () => showNotebookCreateSheet(
+                    context,
+                    state: state,
+                    controller: controller,
+                    toast: toast,
+                    initialKind: 'item',
+                    initialPageId:
+                        state.activePage?.id ?? state.allPages.firstOrNull?.id,
+                  ),
+                ),
+              ],
+              selected: selectedTab,
+              onSelected: selectTab,
+            ),
+            const SizedBox(height: AppSpacing.space1),
+            if (state.error != null && !state.pageRevisionConflict)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  RikiMobileMetrics.screenGutter,
+                  AppSpacing.space1,
+                  RikiMobileMetrics.screenGutter,
+                  AppSpacing.space1,
+                ),
+                child: RikiErrorBanner(message: state.error!),
+              ),
+            Expanded(
+              child: RefreshIndicator(
+                color: AppColors.brandPrimary,
+                onRefresh: controller.refresh,
+                child: _buildMainPane(state, controller, toast, compact: true),
+              ),
+            ),
+          ],
+        ),
+        Positioned(
+          right: RikiMobileMetrics.screenGutter,
+          bottom: RikiMobileMetrics.screenGutter,
+          child: FloatingActionButton.extended(
+            key: const ValueKey<String>('notebook_v3_create_button'),
+            heroTag: 'notebook_v3_create_fab',
+            backgroundColor: AppColors.brandPrimary,
+            foregroundColor: AppColors.surfacePrimary,
+            elevation: 2,
+            onPressed: () =>
+                unawaited(_openMobileCreateSheet(state, controller, toast)),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Viết ghi chú'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMainPane(
+    NotebookV3State state,
+    NotebookV3Controller controller,
+    RikiToastService toast, {
+    bool compact = false,
+  }) {
+    // Trên điện thoại, mở trang ghi chú = đẩy trình soạn toàn màn hình.
+    void openPage(int pid) => compact
+        ? unawaited(_openMobileEditor(pid))
+        : unawaited(controller.selectView(NotebookV3ViewKind.page, id: pid));
+
     if (state.searchResult != null && state.searchQuery.isNotEmpty) {
       return _GlobalSearchView(
         result: state.searchResult!,
@@ -305,7 +540,7 @@ class _NotebookV3WorkspaceViewState
         onSelectFile: (flId) =>
             unawaited(controller.selectView(NotebookV3ViewKind.file, id: flId)),
         onSelectPage: (pid) =>
-            unawaited(controller.selectView(NotebookV3ViewKind.page, id: pid)),
+            openPage(pid),
         onOpenItemDetail: (item) => showSavedItemDetailSheet(
           context,
           state: state,
@@ -313,7 +548,7 @@ class _NotebookV3WorkspaceViewState
           toast: toast,
           item: item,
           onOpenPage: (pid) =>
-              unawaited(controller.selectView(NotebookV3ViewKind.page, id: pid)),
+              openPage(pid),
         ),
         onEnrollSrs: (entryId) => _enrollSrs(controller, toast, entryId),
       );
@@ -323,9 +558,7 @@ class _NotebookV3WorkspaceViewState
       case NotebookV3ViewKind.favorites:
         return _FavoritePagesView(
           pages: state.favorites,
-          onSelectPage: (pid) => unawaited(
-            controller.selectView(NotebookV3ViewKind.page, id: pid),
-          ),
+          onSelectPage: (pid) => openPage(pid),
           onRemoveFavorite: (pid) =>
               unawaited(controller.togglePageFavorite(pid, false)),
         );
@@ -391,9 +624,7 @@ class _NotebookV3WorkspaceViewState
             onSelectFolder: (fid) => unawaited(
               controller.selectView(NotebookV3ViewKind.folder, id: fid),
             ),
-            onSelectPage: (pid) => unawaited(
-              controller.selectView(NotebookV3ViewKind.page, id: pid),
-            ),
+            onSelectPage: (pid) => openPage(pid),
             onCreatePage: () => showNotebookCreateSheet(
               context,
               state: state,
@@ -434,6 +665,15 @@ class _NotebookV3WorkspaceViewState
         }
 
       case NotebookV3ViewKind.page:
+        if (compact) {
+          return _MobileNoteListView(
+            pages: state.allPages,
+            onOpenPage: openPage,
+            onToggleFavorite: (pid, next) =>
+                unawaited(controller.togglePageFavorite(pid, next)),
+            onCreatePage: () => _openMobileCreateSheet(state, controller, toast),
+          );
+        }
         if (state.isLoadingPage && state.activePage == null) {
           return const RikiSectionSkeleton(
             itemCount: 3,
@@ -516,9 +756,7 @@ class _NotebookV3WorkspaceViewState
               controller: controller,
               toast: toast,
               item: item,
-              onOpenPage: (pid) => unawaited(
-                controller.selectView(NotebookV3ViewKind.page, id: pid),
-              ),
+              onOpenPage: (pid) => openPage(pid),
             ),
             onEnrollSrs: (entryId) => _enrollSrs(controller, toast, entryId),
           );
@@ -557,18 +795,14 @@ class _NotebookV3WorkspaceViewState
       onPageChanged: (page) => unawaited(
         controller.loadSavedItems(page: page),
       ),
-      onSelectPage: (pid) => unawaited(
-        controller.selectView(NotebookV3ViewKind.page, id: pid),
-      ),
+      onSelectPage: (pid) => openPage(pid),
       onOpenItemDetail: (item) => showSavedItemDetailSheet(
         context,
         state: state,
         controller: controller,
         toast: toast,
         item: item,
-        onOpenPage: (pid) => unawaited(
-          controller.selectView(NotebookV3ViewKind.page, id: pid),
-        ),
+        onOpenPage: (pid) => openPage(pid),
       ),
       onEnrollSrs: (entryId) => _enrollSrs(controller, toast, entryId),
     );
@@ -1083,7 +1317,7 @@ class _ActivePageEditorPaneState extends State<_ActivePageEditorPane> {
                       ),
                       const SizedBox(width: AppSpacing.space1),
                       ActionChip(
-                        label: const Text('Checklist'),
+                        label: const Text('Việc cần làm'),
                         onPressed: () => _insertLinePrefix('- [ ] '),
                       ),
                       const SizedBox(width: AppSpacing.space1),
@@ -1108,7 +1342,7 @@ class _ActivePageEditorPaneState extends State<_ActivePageEditorPane> {
                   onChanged: (_) => setState(() => _dirty = true),
                   decoration: const InputDecoration(
                     hintText:
-                        'Nhập ghi chú, tiêu đề (## ...) hoặc checklist (- [ ] ...)',
+                        'Nhập ghi chú, tiêu đề (## ...) hoặc việc cần làm (- [ ] ...)',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.space3),

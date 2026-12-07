@@ -323,7 +323,7 @@ class _SpeechToTextScreenState extends ConsumerState<SpeechToTextScreen>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'Chấm điểm nói & Tệp ghi âm AI',
+                    'Chấm điểm nói & Tệp ghi âm',
                     style: AppTypography.cardTitle,
                   ),
                   const SizedBox(height: AppSpacing.space2),
@@ -409,7 +409,7 @@ class _SpeechToTextScreenState extends ConsumerState<SpeechToTextScreen>
                             Icons.auto_awesome_outlined,
                             size: 18,
                           ),
-                          label: const Text('Chấm điểm AI'),
+                          label: const Text('Chấm điểm tự động'),
                         ),
                     ],
                   ),
@@ -429,7 +429,7 @@ class _SpeechToTextScreenState extends ConsumerState<SpeechToTextScreen>
                           onPressed: () =>
                               context.push(AppRoutes.profileSubscriptions),
                           icon: const Icon(Icons.workspace_premium_outlined),
-                          label: const Text('Xem gói AI / Luyện nói'),
+                          label: const Text('Xem gói luyện tập'),
                         ),
                       ),
                     ],
@@ -440,7 +440,7 @@ class _SpeechToTextScreenState extends ConsumerState<SpeechToTextScreen>
                     const SizedBox(height: AppSpacing.space2),
                     if (gradingRes.grading case final g?) ...[
                       Text(
-                        'Điểm nói AI: ${g.overallScore.toStringAsFixed(0)}/100',
+                        'Điểm luyện nói: ${g.overallScore.toStringAsFixed(0)}/100',
                         style: AppTypography.sectionTitle.copyWith(
                           color: AppColors.brandPrimary,
                         ),
@@ -593,16 +593,41 @@ class _SpeakingQuotaBadge extends ConsumerWidget {
     final accessAsync = ref.watch(studyAccessProvider);
     return accessAsync.maybeWhen(
       data: (access) {
+        final resolved = resolveFeatureAccess(
+          access,
+          'AI_SPEAKING',
+          creditKey: 'speaking',
+        );
+        if (!resolved.allowed && !resolved.isTestFree) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.space3),
+            child: FeatureLockedView(
+              compact: true,
+              title: resolved.isDisabled
+                  ? 'Tính năng luyện nói đang tạm khóa'
+                  : 'Cần mở khóa luyện nói tiếng Nhật',
+              reason: resolved.lockReason ??
+                  'Đăng ký gói luyện tập hoặc gói toàn diện để luyện phát âm và nhận phản hồi chi tiết.',
+              featureBadge: resolved.isDisabled
+                  ? 'Tạm ngưng hệ thống'
+                  : 'Chưa mở quyền truy cập',
+              isDisabled: resolved.isDisabled,
+              onViewPlans: () => context.push(AppRoutes.profileSubscriptions),
+            ),
+          );
+        }
+        final remaining = access.speakingUsesRemaining;
         return Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.space3),
           child: Align(
             alignment: Alignment.centerLeft,
             child: RikiStatusBadge(
               key: const ValueKey<String>('speech_quota_badge'),
-              label:
-                  '${context.l10n.aiCreditRemaining}: ${access.speakingUsesRemaining}',
+              label: resolved.isTestFree || access.speaking || remaining > 900
+                  ? 'Lượt luyện nói: Đang mở'
+                  : 'Lượt luyện nói còn lại: $remaining',
               icon: Icons.bolt_rounded,
-              tone: access.speakingUsesRemaining > 0
+              tone: resolved.isTestFree || access.speaking || remaining > 0
                   ? RikiStatusTone.info
                   : RikiStatusTone.warning,
             ),

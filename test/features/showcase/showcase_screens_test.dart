@@ -139,7 +139,7 @@ void main() {
         find.byKey(const ValueKey<String>('speech_quota_badge')),
         findsOneWidget,
       );
-      expect(find.text('Lượt AI còn lại: 3'), findsOneWidget);
+      expect(find.text('Lượt luyện nói còn lại: 3'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await engine.dispose();
     },

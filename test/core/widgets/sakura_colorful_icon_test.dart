@@ -3,49 +3,79 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_colorful_icon.dart';
 
 void main() {
-  test('Profile and Settings keep the requested emoji mapping', () {
-    expect(SakuraColorfulIconType.streak.glyph, '🔥');
-    expect(SakuraColorfulIconType.trophy.glyph, '🏆');
-    expect(SakuraColorfulIconType.learningGoal.glyph, '🎯');
-    expect(SakuraColorfulIconType.placementTest.glyph, '📋');
-    expect(SakuraColorfulIconType.learningProgress.glyph, '📊');
-    expect(SakuraColorfulIconType.consultation.glyph, '🧑‍🏫');
-    expect(SakuraColorfulIconType.mentorApplication.glyph, '🎓');
-    expect(SakuraColorfulIconType.editProfile.glyph, '🪪');
-    expect(SakuraColorfulIconType.settings.glyph, '⚙️');
-    expect(SakuraColorfulIconType.security.glyph, '🛡️');
-    expect(SakuraColorfulIconType.password.glyph, '🔐');
-    expect(SakuraColorfulIconType.language.glyph, '🌐');
-    expect(SakuraColorfulIconType.notifications.glyph, '🔔');
+  test('all 25 SakuraColorfulIconType values map to unified vector icons', () {
+    expect(SakuraColorfulIconType.values.length, 25);
+    expect(
+      SakuraColorfulIconType.streak.vectorIcon,
+      Icons.local_fire_department_rounded,
+    );
+    expect(
+      SakuraColorfulIconType.trophy.vectorIcon,
+      Icons.emoji_events_outlined,
+    );
+    expect(
+      SakuraColorfulIconType.learningGoal.vectorIcon,
+      Icons.track_changes_outlined,
+    );
+    expect(
+      SakuraColorfulIconType.placementTest.vectorIcon,
+      Icons.assignment_turned_in_outlined,
+    );
+    expect(
+      SakuraColorfulIconType.learningProgress.vectorIcon,
+      Icons.insights_outlined,
+    );
+    expect(
+      SakuraColorfulIconType.consultation.vectorIcon,
+      Icons.school_outlined,
+    );
+    expect(
+      SakuraColorfulIconType.mentorApplication.vectorIcon,
+      Icons.workspace_premium_outlined,
+    );
+    expect(
+      SakuraColorfulIconType.editProfile.vectorIcon,
+      Icons.person_outline_rounded,
+    );
+    expect(
+      SakuraColorfulIconType.settings.vectorIcon,
+      Icons.settings_outlined,
+    );
+    expect(SakuraColorfulIconType.logout.vectorIcon, Icons.logout_rounded);
+    expect(SakuraColorfulIconType.security.vectorIcon, Icons.shield_outlined);
+    expect(
+      SakuraColorfulIconType.password.vectorIcon,
+      Icons.lock_outline_rounded,
+    );
+    expect(SakuraColorfulIconType.language.vectorIcon, Icons.language_rounded);
+    expect(
+      SakuraColorfulIconType.notifications.vectorIcon,
+      Icons.notifications_none_rounded,
+    );
+    for (final type in SakuraColorfulIconType.values) {
+      expect(type.vectorIcon, isNot(Icons.circle_outlined));
+    }
   });
 
-  testWidgets('utility registry keeps the approved colorful header glyphs', (
+  testWidgets('SakuraColorfulIcon renders vector icons even if useEmoji is true', (
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Row(
+      MaterialApp(
+        home: Wrap(
           children: [
-            SakuraColorfulIcon(
-              type: SakuraColorfulIconType.streak,
-              useEmoji: true,
-            ),
-            SakuraColorfulIcon(
-              type: SakuraColorfulIconType.notifications,
-              useEmoji: true,
-            ),
-            SakuraColorfulIcon(
-              type: SakuraColorfulIconType.calendar,
-              useEmoji: true,
-            ),
+            for (final type in SakuraColorfulIconType.values)
+              SakuraColorfulIcon(type: type, useEmoji: true),
           ],
         ),
       ),
     );
 
-    expect(find.text('🔥'), findsOneWidget);
-    expect(find.text('🔔'), findsOneWidget);
-    expect(find.text('🗓️'), findsOneWidget);
+    expect(find.byType(Icon), findsNWidgets(25));
+    expect(find.byType(Text), findsNothing);
+    expect(find.byIcon(Icons.local_fire_department_rounded), findsNWidgets(2));
+    expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.calendar_month_outlined), findsNWidgets(2));
   });
 
   testWidgets('decorative glyph remains fixed-size at large text scales', (

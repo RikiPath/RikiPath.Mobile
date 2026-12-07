@@ -416,6 +416,8 @@ class _SelectedLevelOverviewCard extends StatelessWidget {
                 child: const Sakura3DIcon(
                   type: Sakura3DIconType.mockExam,
                   size: 38,
+                  fallbackColor: AppColors.brandPrimary,
+                  boxed: false,
                 ),
               ),
               const SizedBox(width: 12),

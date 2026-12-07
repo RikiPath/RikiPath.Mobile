@@ -11,6 +11,14 @@ class RecommendedLearningPathDto {
     required this.suggestedExamDate,
     required this.focusTopics,
     required this.dailySchedules,
+    this.phases = const <LearningPathPhaseDto>[],
+    this.sectionAssessments = const <LearningPathSectionAssessmentDto>[],
+    this.studyTimeAdvice = '',
+    this.estimationNote = '',
+    this.dailyStudyMinutes = 0,
+    this.totalStudyDays = 0,
+    this.planningExamDate,
+    this.isAlternativePlan = false,
     this.pathId,
     this.version,
     this.status,
@@ -45,6 +53,22 @@ class RecommendedLearningPathDto {
         json,
         'dailySchedules',
       ).map(RecommendedLearningDayDto.fromJson).toList(growable: false),
+      phases: _optionalObjectList(
+        json,
+        'phases',
+      ).map(LearningPathPhaseDto.fromJson).toList(growable: false),
+      sectionAssessments: _optionalObjectList(
+        json,
+        'sectionAssessments',
+      )
+          .map(LearningPathSectionAssessmentDto.fromJson)
+          .toList(growable: false),
+      studyTimeAdvice: _optionalString(json, 'studyTimeAdvice') ?? '',
+      estimationNote: _optionalString(json, 'estimationNote') ?? '',
+      dailyStudyMinutes: _optionalNonNegativeInt(json, 'dailyStudyMinutes') ?? 0,
+      totalStudyDays: _optionalNonNegativeInt(json, 'totalStudyDays') ?? 0,
+      planningExamDate: _optionalDateTime(json, 'planningExamDate'),
+      isAlternativePlan: _optionalBool(json, 'isAlternativePlan') ?? false,
       pathId: _optionalPositiveInt(json, 'pathId'),
       version: _optionalPositiveInt(json, 'version'),
       status: _optionalString(json, 'status'),
@@ -72,6 +96,14 @@ class RecommendedLearningPathDto {
   final DateTime? suggestedExamDate;
   final List<String> focusTopics;
   final List<RecommendedLearningDayDto> dailySchedules;
+  final List<LearningPathPhaseDto> phases;
+  final List<LearningPathSectionAssessmentDto> sectionAssessments;
+  final String studyTimeAdvice;
+  final String estimationNote;
+  final int dailyStudyMinutes;
+  final int totalStudyDays;
+  final DateTime? planningExamDate;
+  final bool isAlternativePlan;
   final int? pathId;
   final int? version;
   final String? status;
@@ -87,6 +119,119 @@ class RecommendedLearningPathDto {
   final bool? hasTargetExamDate;
 }
 
+class LearningPathPhaseDto {
+  const LearningPathPhaseDto({
+    required this.title,
+    required this.focus,
+    required this.startDay,
+    required this.endDay,
+    this.startDate,
+    this.endDate,
+  });
+
+  factory LearningPathPhaseDto.fromJson(Map<String, Object?> json) {
+    return LearningPathPhaseDto(
+      title: _optionalString(json, 'title') ?? '',
+      focus: _optionalString(json, 'focus') ?? '',
+      startDay: _optionalNonNegativeInt(json, 'startDay') ?? 1,
+      endDay: _optionalNonNegativeInt(json, 'endDay') ?? 1,
+      startDate: _optionalDateTime(json, 'startDate'),
+      endDate: _optionalDateTime(json, 'endDate'),
+    );
+  }
+
+  final String title;
+  final String focus;
+  final int startDay;
+  final int endDay;
+  final DateTime? startDate;
+  final DateTime? endDate;
+}
+
+class LearningPathSectionAssessmentDto {
+  const LearningPathSectionAssessmentDto({
+    required this.sectionTitle,
+    required this.skill,
+    required this.skillCode,
+    this.estimatedLevelCode,
+    this.hasData = false,
+    this.scorePercent,
+    this.correctCount = 0,
+    this.totalCount = 0,
+    this.recommendation = '',
+  });
+
+  factory LearningPathSectionAssessmentDto.fromJson(Map<String, Object?> json) {
+    final rawScore = json['scorePercent'];
+    return LearningPathSectionAssessmentDto(
+      sectionTitle: _optionalString(json, 'sectionTitle') ?? '',
+      skill: _optionalString(json, 'skill') ?? '',
+      skillCode: _optionalString(json, 'skillCode') ?? '',
+      estimatedLevelCode: _optionalString(json, 'estimatedLevelCode'),
+      hasData: _optionalBool(json, 'hasData') ?? false,
+      scorePercent: rawScore is num ? rawScore.toDouble() : null,
+      correctCount: _optionalNonNegativeInt(json, 'correctCount') ?? 0,
+      totalCount: _optionalNonNegativeInt(json, 'totalCount') ?? 0,
+      recommendation: _optionalString(json, 'recommendation') ?? '',
+    );
+  }
+
+  final String sectionTitle;
+  final String skill;
+  final String skillCode;
+  final String? estimatedLevelCode;
+  final bool hasData;
+  final double? scorePercent;
+  final int correctCount;
+  final int totalCount;
+  final String recommendation;
+}
+
+class LearningPathGenerationStatusDto {
+  const LearningPathGenerationStatusDto({
+    required this.state,
+    this.kind,
+    this.stage,
+    this.completedBatches,
+    this.totalBatches,
+    this.planDurationDays,
+    this.continuesWhenClientLeaves = false,
+    this.pathId,
+    this.errorCode,
+    this.errorMessage,
+    this.creditsPreserved,
+  });
+
+  factory LearningPathGenerationStatusDto.fromJson(Map<String, Object?> json) {
+    return LearningPathGenerationStatusDto(
+      state: _optionalString(json, 'state') ?? 'idle',
+      kind: _optionalString(json, 'kind'),
+      stage: _optionalString(json, 'stage'),
+      completedBatches: _optionalNonNegativeInt(json, 'completedBatches'),
+      totalBatches: _optionalNonNegativeInt(json, 'totalBatches'),
+      planDurationDays: _optionalNonNegativeInt(json, 'planDurationDays'),
+      continuesWhenClientLeaves:
+          _optionalBool(json, 'continuesWhenClientLeaves') ?? false,
+      pathId: _optionalPositiveInt(json, 'pathId'),
+      errorCode: _optionalString(json, 'errorCode'),
+      errorMessage: _optionalString(json, 'errorMessage'),
+      creditsPreserved: _optionalBool(json, 'creditsPreserved'),
+    );
+  }
+
+  final String state;
+  final String? kind;
+  final String? stage;
+  final int? completedBatches;
+  final int? totalBatches;
+  final int? planDurationDays;
+  final bool continuesWhenClientLeaves;
+  final int? pathId;
+  final String? errorCode;
+  final String? errorMessage;
+  final bool? creditsPreserved;
+}
+
 class RecommendedLearningDayDto {
   const RecommendedLearningDayDto({
     required this.day,
@@ -94,6 +239,9 @@ class RecommendedLearningDayDto {
     required this.focus,
     required this.lessonIds,
     required this.lessons,
+    this.date,
+    this.coreStudyMinutes = 0,
+    this.skills = const <String>[],
     this.canStart,
     this.isStarted,
     this.isCompleted,
@@ -115,6 +263,9 @@ class RecommendedLearningDayDto {
       focus: _requiredString(json, 'focus'),
       lessonIds: lessonIds,
       lessons: lessons,
+      date: _optionalDateTime(json, 'date'),
+      coreStudyMinutes: _optionalNonNegativeInt(json, 'coreStudyMinutes') ?? 0,
+      skills: _optionalStringList(json, 'skills'),
       canStart: _optionalBool(json, 'canStart'),
       isStarted: _optionalBool(json, 'isStarted'),
       isCompleted: _optionalBool(json, 'isCompleted'),
@@ -128,11 +279,26 @@ class RecommendedLearningDayDto {
   final String focus;
   final List<int> lessonIds;
   final List<String> lessons;
+  final DateTime? date;
+  final int coreStudyMinutes;
+  final List<String> skills;
   final bool? canStart;
   final bool? isStarted;
   final bool? isCompleted;
   final DateTime? startedAt;
   final DateTime? completedAt;
+}
+
+LearningPathGenerationStatusDto readLearningPathGenerationStatus(Object? body) {
+  final envelope = _stringKeyedMap(body);
+  if (envelope['isSuccess'] != true) {
+    throw const FormatException(
+      'Expected a successful learning-path generation status envelope.',
+    );
+  }
+  return LearningPathGenerationStatusDto.fromJson(
+    _stringKeyedMap(envelope['result']),
+  );
 }
 
 RecommendedLearningPathDto readRecommendedLearningPath(Object? body) {
@@ -183,6 +349,30 @@ Map<String, Object?> _stringKeyedMap(Object? value) {
     if (key is! String) throw const FormatException('Expected string keys.');
     return MapEntry(key, item);
   });
+}
+
+List<Map<String, Object?>> _optionalObjectList(
+  Map<String, Object?> json,
+  String field,
+) {
+  final value = json[field];
+  if (value == null) return const <Map<String, Object?>>[];
+  if (value is! List<Object?>) {
+    throw FormatException('Expected a nullable list field named $field.');
+  }
+  return value.map(_stringKeyedMap).toList(growable: false);
+}
+
+List<String> _optionalStringList(
+  Map<String, Object?> json,
+  String field,
+) {
+  final value = json[field];
+  if (value == null) return const <String>[];
+  if (value is! List<Object?>) {
+    throw FormatException('Expected a nullable string list field named $field.');
+  }
+  return value.whereType<String>().toList(growable: false);
 }
 
 List<Map<String, Object?>> _objectList(

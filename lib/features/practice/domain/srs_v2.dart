@@ -363,6 +363,8 @@ class SrsTemplateItem {
     this.jlptLevel,
     this.reading,
     this.meaning,
+    this.existingReviewCardId,
+    this.alreadyEnrolled = false,
   });
 
   final int id;
@@ -373,6 +375,8 @@ class SrsTemplateItem {
   final String? jlptLevel;
   final String? reading;
   final String? meaning;
+  final int? existingReviewCardId;
+  final bool alreadyEnrolled;
 }
 
 /// Sibling SRS V2 capability interface implemented by [ApiDailyReviewRepository].

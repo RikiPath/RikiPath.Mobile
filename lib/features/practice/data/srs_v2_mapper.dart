@@ -220,17 +220,24 @@ abstract final class SrsV2Mapper {
   static List<SrsTemplateItem> readTemplatesEnvelope(Object? body) {
     return readEnvelopeList(body)
         .map(
-          (m) => SrsTemplateItem(
-            id: readRequiredPositiveInt(m, 'id'),
-            title: readOptionalString(m, 'title') ??
-                readStringOrEmpty(m, 'frontText'),
-            frontText: readStringOrEmpty(m, 'frontText'),
-            backText: readStringOrEmpty(m, 'backText'),
-            cardType: readOptionalString(m, 'cardType') ?? 'Vocabulary',
-            jlptLevel: readOptionalString(m, 'jlptLevel'),
-            reading: readOptionalString(m, 'reading'),
-            meaning: readOptionalString(m, 'meaning'),
-          ),
+          (m) {
+            final existingCardId = readOptionalInt(m, 'existingReviewCardId');
+            return SrsTemplateItem(
+              id: readRequiredPositiveInt(m, 'id'),
+              title: readOptionalString(m, 'title') ??
+                  readStringOrEmpty(m, 'frontText'),
+              frontText: readStringOrEmpty(m, 'frontText'),
+              backText: readStringOrEmpty(m, 'backText'),
+              cardType: readOptionalString(m, 'cardType') ?? 'Vocabulary',
+              jlptLevel: readOptionalString(m, 'jlptLevel'),
+              reading: readOptionalString(m, 'reading'),
+              meaning: readOptionalString(m, 'meaning'),
+              existingReviewCardId: existingCardId,
+              alreadyEnrolled:
+                  readBoolOrFalse(m, 'alreadyEnrolled') ||
+                  existingCardId != null,
+            );
+          },
         )
         .toList(growable: false);
   }

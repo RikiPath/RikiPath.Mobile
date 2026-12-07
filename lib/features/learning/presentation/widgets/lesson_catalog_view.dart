@@ -128,7 +128,7 @@ class LessonCatalogView extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'Cấp độ ${selected.code} chỉ hỗ trợ xem học liệu tham khảo; lộ trình học chính thức hiện hỗ trợ N5–N3.',
+                      'Cấp độ ${selected.code} chỉ hỗ trợ xem học liệu tham khảo; lộ trình học chính thức hiện hỗ trợ N5–N2.',
                       style: AppTypography.bodySmall.copyWith(
                         color: AppColors.textSecondary,
                       ),

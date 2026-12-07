@@ -20,6 +20,7 @@ import 'package:rikipath_mobile/features/grammar/presentation/grammar_library_sc
 
 import '../../support/test_auth_session.dart';
 import '../../support/test_jlpt_catalog.dart';
+import '../../support/shell_navigation_expectations.dart';
 
 void main() {
   test('Grammar routes are nested Learn-branch paths', () {
@@ -346,10 +347,7 @@ void main() {
     await _pumpGrammar(tester);
     await tester.pumpAndSettle();
 
-    final navigation = tester.widget<RikiBottomNavigationBar>(
-      find.byType(RikiBottomNavigationBar),
-    );
-    expect(navigation.selectedIndex, 1);
+    expectShellBranch(tester, 1);
   });
 
   testWidgets('library and detail fit a 320px portrait viewport', (

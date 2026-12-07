@@ -51,10 +51,20 @@ final lessonControllerProvider = AsyncNotifierProvider.autoDispose
       (lessonId) => LessonController(lessonId),
     );
 
+final lessonWithSourceControllerProvider = AsyncNotifierProvider.autoDispose
+    .family<
+      LessonController,
+      LessonSession,
+      ({String lessonId, String? sourceMode})
+    >(
+      (args) => LessonController(args.lessonId, sourceMode: args.sourceMode),
+    );
+
 class LessonController extends AsyncNotifier<LessonSession> {
-  LessonController(this.lessonId);
+  LessonController(this.lessonId, {this.sourceMode});
 
   final String lessonId;
+  final String? sourceMode;
 
   LessonRepository get _repository => ref.read(lessonRepositoryProvider);
   LessonMediaDriver get _mediaDriver =>
@@ -62,9 +72,14 @@ class LessonController extends AsyncNotifier<LessonSession> {
 
   @override
   Future<LessonSession> build() async {
-    final loadedLesson = await ref
-        .watch(lessonRepositoryProvider)
-        .loadLesson(lessonId);
+    final repo = ref.watch(lessonRepositoryProvider);
+    final loadedLesson =
+        (sourceMode == 'roadmap' && repo is LessonUnifiedSyncRepository)
+        ? await (repo as LessonUnifiedSyncRepository).loadLessonForSource(
+            lessonId,
+            sourceMode: sourceMode,
+          )
+        : await repo.loadLesson(lessonId);
     final journey = await ref.watch(learnerJourneyControllerProvider.future);
     final storedProgress = loadedLesson.remoteLessonId == null
         ? journey.progressFor(lessonId)

@@ -204,9 +204,10 @@ void main() {
   group('NotebookScreen & Workspace V3 UI under AppTheme.light', () {
     Future<void> pumpNotebookApp(
       WidgetTester tester,
-      _FakeNotebookV3Repo repo,
-    ) async {
-      tester.view.physicalSize = const Size(390, 844);
+      _FakeNotebookV3Repo repo, {
+      Size size = const Size(390, 844),
+    }) async {
+      tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -241,10 +242,96 @@ void main() {
     }
 
     testWidgets(
-      'NotebookScreen renders active page editor & saved items directly under AppTheme.light without blank crash',
+      'Phone layout lists notes, then opens a full-screen autosaving editor',
       (tester) async {
         final repo = _FakeNotebookV3Repo();
         await pumpNotebookApp(tester, repo);
+
+        expect(tester.takeException(), isNull);
+        expect(repo.legacyLoadCollectionsCalled, isFalse);
+        expect(
+          find.byKey(const ValueKey<String>('notebook_v3_open_tree_button')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('notebook_v3_create_button')),
+          findsOneWidget,
+        );
+        // Master view: the editor is not inlined under the list.
+        expect(
+          find.byKey(const ValueKey<String>('notebook_v3_page_title_field')),
+          findsNothing,
+        );
+        expect(find.text('Lưu thay đổi'), findsNothing);
+
+        await tester.tap(
+          find.byKey(const ValueKey<String>('notebook_v3_note_card_11')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('notebook_v3_page_title_field')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('notebook_v3_mode_preview')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('notebook_v3_page_save_button')),
+          findsNothing,
+        );
+
+        // Typing autosaves after a short pause.
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('notebook_v3_page_body_field')),
+          'Nội dung mới\n- [ ] Ôn tập',
+        );
+        await tester.pump();
+        expect(find.text('Đang lưu...'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(repo.updatePageCalled, isTrue);
+        expect(find.text('Đã tự động lưu'), findsOneWidget);
+
+        // Checklist opens in its own sheet instead of a preview mode.
+        await tester.tap(
+          find.byKey(const ValueKey<String>('notebook_v3_checklist_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(CheckboxListTile), findsOneWidget);
+        await tester.tap(find.byTooltip('Đóng').last);
+        await tester.pumpAndSettle();
+
+        // Saved vocabulary lives in its own segment.
+        await tester.tap(
+          find.byKey(const ValueKey<String>('notebook_v3_editor_tab_items')),
+        );
+        await tester.pumpAndSettle();
+        final srsBtn = find.byKey(
+          const ValueKey<String>('notebook_v3_item_srs_501'),
+        );
+        await tester.ensureVisible(srsBtn);
+        await tester.tap(srsBtn);
+        await tester.pumpAndSettle();
+        expect(repo.enrolledIds, contains(501));
+
+        await tester.tap(
+          find.byKey(const ValueKey<String>('notebook_v3_editor_back_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('notebook_v3_note_card_11')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Wide layout keeps the inline page editor with write/preview modes',
+      (tester) async {
+        final repo = _FakeNotebookV3Repo();
+        await pumpNotebookApp(tester, repo, size: const Size(1024, 900));
 
         expect(tester.takeException(), isNull);
         expect(repo.legacyLoadCollectionsCalled, isFalse);
@@ -389,24 +476,31 @@ void main() {
         final repo = _FakeNotebookV3Repo()..throwConflictOnNextUpdate = true;
         await pumpNotebookApp(tester, repo);
 
-        await tester.ensureVisible(
-          find.byKey(const ValueKey<String>('notebook_v3_page_save_button')),
+        await tester.tap(
+          find.byKey(const ValueKey<String>('notebook_v3_note_card_11')),
         );
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const ValueKey<String>('notebook_v3_page_save_button')),
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('notebook_v3_page_body_field')),
+          'Sửa nội dung',
         );
+        await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
 
         expect(
           find.byKey(const ValueKey<String>('notebook_v3_reload_conflict_btn')),
           findsOneWidget,
         );
-
-        await tester.ensureVisible(
-          find.byKey(const ValueKey<String>('notebook_v3_reload_conflict_btn')),
+        // Leaving with a conflict keeps the learner on the editor.
+        await tester.tap(
+          find.byKey(const ValueKey<String>('notebook_v3_editor_back_button')),
         );
         await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('notebook_v3_page_body_field')),
+          findsOneWidget,
+        );
+
         await tester.tap(
           find.byKey(const ValueKey<String>('notebook_v3_reload_conflict_btn')),
         );
@@ -415,6 +509,7 @@ void main() {
           find.byKey(const ValueKey<String>('notebook_v3_reload_conflict_btn')),
           findsNothing,
         );
+        expect(find.textContaining('Nội dung mẫu'), findsWidgets);
       },
     );
 

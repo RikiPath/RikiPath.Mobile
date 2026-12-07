@@ -224,10 +224,12 @@ void main() {
     await _pumpLesson(tester);
     await tester.pumpAndSettle();
 
-    final navigation = tester.widget<RikiBottomNavigationBar>(
-      find.byType(RikiBottomNavigationBar),
+    final shell = tester.widget<StatefulNavigationShell>(
+      find.byType(StatefulNavigationShell),
     );
-    expect(navigation.selectedIndex, 1);
+    expect(shell.currentIndex, 1);
+    // Lesson is a level-2 screen: the bottom navigation is hidden.
+    expect(find.byType(RikiBottomNavigationBar), findsNothing);
   });
 
   testWidgets('pending lesson repository renders the loading state', (

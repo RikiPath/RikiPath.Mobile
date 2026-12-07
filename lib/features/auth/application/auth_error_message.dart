@@ -31,7 +31,12 @@ String authErrorMessage(
     return l10n.authErrorResendRateLimited;
   }
   if (error is NetworkError) {
-    return l10n.authErrorNetwork;
+    return switch (error.reason) {
+      NetworkFailureReason.noInternet => l10n.commonErrorNoInternet,
+      NetworkFailureReason.timeout => l10n.commonErrorTimeout,
+      NetworkFailureReason.serverUnreachable =>
+        l10n.commonErrorServerUnreachable,
+    };
   }
   if (error is UnauthorizedError) {
     return operation == AuthOperation.login
@@ -65,6 +70,12 @@ String authErrorMessage(
     };
   }
   if (error is ServerError) {
+    if (error.statusCode == 502 ||
+        error.statusCode == 503 ||
+        error.statusCode == 504 ||
+        error.statusCode == 530) {
+      return l10n.commonErrorServerUnreachable;
+    }
     return l10n.authErrorServer;
   }
   return l10n.authErrorUnknown;

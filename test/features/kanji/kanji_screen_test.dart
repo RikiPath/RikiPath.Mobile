@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
-import 'package:rikipath_mobile/core/widgets/riki_bottom_navigation_bar.dart';
 import 'package:rikipath_mobile/features/catalog/application/jlpt_catalog_controller.dart';
 import 'package:rikipath_mobile/features/kanji/application/kanji_controller.dart';
 import 'package:rikipath_mobile/features/kanji/data/fixture_kanji_repository.dart';
@@ -21,6 +20,7 @@ import 'package:rikipath_mobile/features/notebook/data/session_demo_notebook_rep
 
 import '../../support/test_auth_session.dart';
 import '../../support/test_jlpt_catalog.dart';
+import '../../support/shell_navigation_expectations.dart';
 
 void main() {
   test('Kanji routes are nested Learn-branch paths', () {
@@ -265,10 +265,7 @@ void main() {
     await _pumpKanji(tester);
     await tester.pumpAndSettle();
 
-    final navigation = tester.widget<RikiBottomNavigationBar>(
-      find.byType(RikiBottomNavigationBar),
-    );
-    expect(navigation.selectedIndex, 1);
+    expectShellBranch(tester, 1);
   });
 
   testWidgets('library, detail, and strokes fit 320px portrait width', (

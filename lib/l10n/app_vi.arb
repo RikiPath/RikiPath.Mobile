@@ -55,7 +55,7 @@
   "navigationHome": "Trang chủ",
   "navigationLearn": "Học tập",
   "navigationPractice": "Luyện tập",
-  "navigationNotebook": "Sổ từ",
+  "navigationNotebook": "Sổ tay",
   "navigationProfile": "Cá nhân",
   "splashTagline": "Học tiếng Nhật • Luyện thi JLPT",
   "authPromotion": "Học tiếng Nhật theo lộ trình cá nhân hóa",
@@ -1203,7 +1203,7 @@
     }
   },
   "nextLessonInRoadmap": "Bài học tiếp theo trong lộ trình",
-  "lockedContentUpper": "NỘI DUNG CÓ KHÓA TIẾN TRÌNH",
+  "lockedContentUpper": "NỘI DUNG ĐANG CHỜ MỞ",
   "lessonLockedDefault": "Bài học này chưa được mở.",
   "unlockConditionUpper": "ĐIỀU KIỆN MỞ KHÓA",
   "prerequisiteProgress": "Tiến độ: {completed}/{total} phần",
@@ -1267,7 +1267,7 @@
       }
     }
   },
-  "notebookShort": "Sổ từ",
+  "notebookShort": "Sổ tay",
   "processingSemantics": "Đang xử lý",
   "jlptLevelSemantics": "Trình độ JLPT {level}",
   "@jlptLevelSemantics": {
@@ -1802,7 +1802,10 @@
   "homeDailyMotivation": "Học mỗi ngày",
   "homeDailyMotivationSubtitle": "Mỗi ngày một chút, chạm mục tiêu JLPT.",
   "homeTargetGoalTitle": "Mục tiêu JLPT",
-  "commonErrorNetwork": "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.",
+  "commonErrorNetwork": "Hệ thống đang tạm thời không thể kết nối.",
+  "commonErrorNoInternet": "Vui lòng kiểm tra kết nối Internet.",
+  "commonErrorServerUnreachable": "Hệ thống đang tạm thời không thể kết nối.",
+  "commonErrorTimeout": "Kết nối quá thời gian, vui lòng thử lại.",
   "commonErrorUnauthorized": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   "commonErrorForbidden": "Bạn không có quyền thực hiện thao tác này.",
   "commonErrorNotFound": "Nội dung này không còn khả dụng.",
@@ -2278,7 +2281,7 @@
   "pathKeepsProgress": "Bài đã hoàn thành, Sổ từ và lịch sử học vẫn được giữ nguyên khi đổi lộ trình.",
   "pathHistoryTitle": "Lịch sử lộ trình",
   "pathNoHistory": "Chưa có lộ trình đã xác nhận.",
-  "pathVersionLabel": "Phiên bản {version}",
+  "pathVersionLabel": "Lộ trình #{version}",
   "@pathVersionLabel": {
     "placeholders": {
       "version": {
@@ -2306,7 +2309,7 @@
     }
   },
   "learningPathPreviewTitle": "Bản xem trước lộ trình học",
-  "learningPathPreviewVersion": "Phiên bản {version} sẽ chỉ thay thế lộ trình hiện tại sau khi bạn xác nhận. Lịch sử học tập vẫn được giữ nguyên.",
+  "learningPathPreviewVersion": "Lộ trình mới #{version} sẽ chỉ thay thế lộ trình hiện tại sau khi bạn xác nhận. Lịch sử học tập vẫn được giữ nguyên.",
   "@learningPathPreviewVersion": {
     "placeholders": {
       "version": {
@@ -2732,12 +2735,12 @@
   "srsAddToReview": "Thêm vào SRS",
   "srsAddedToReview": "Đã có trong SRS",
   "srsEnrollFailed": "Không thể thêm thẻ vào SRS.",
-  "notebookV3WorkspaceTab": "Không gian V3",
+  "notebookV3WorkspaceTab": "Tất cả",
   "notebookV3FavoritesTab": "Yêu thích",
   "notebookV3SavedTab": "Đã lưu",
   "notebookV3CollectionsTab": "Sổ từ",
-  "notebookV3QuickSave": "Lưu nhanh",
-  "notebookV3SearchHint": "Tìm thư mục, trang hoặc mục đã lưu",
+  "notebookV3QuickSave": "Ghi nhanh",
+  "notebookV3SearchHint": "Tìm ghi chú, thư mục hoặc từ vựng",
   "notebookV3NewFolder": "Thư mục mới",
   "notebookV3NewFile": "Tệp mới",
   "notebookV3NewPage": "Trang mới",
@@ -2750,7 +2753,7 @@
   "srsV2ModeMixed": "Kết hợp",
   "practiceSetsTitle": "Bộ bài luyện tập",
   "textScanTakePhoto": "Chụp ảnh",
-  "aiCreditRemaining": "Lượt AI còn lại",
+  "aiCreditRemaining": "Lượt luyện tập còn lại",
   "homeTeacherLearningTitle": "Học cùng Giáo viên",
   "homeTeacherLearningDescription": "Khám phá lớp học, quản lý lịch học và kết nối với giáo viên.",
   "teacherLearningSubtitle": "Quản lý lớp học nhóm, bài tập, lịch học và kết nối với giáo viên."

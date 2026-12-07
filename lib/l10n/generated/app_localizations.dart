@@ -389,7 +389,7 @@ abstract class AppLocalizations {
   /// No description provided for @navigationNotebook.
   ///
   /// In vi, this message translates to:
-  /// **'Sổ từ'**
+  /// **'Sổ tay'**
   String get navigationNotebook;
 
   /// No description provided for @navigationProfile.
@@ -3755,7 +3755,7 @@ abstract class AppLocalizations {
   /// No description provided for @lockedContentUpper.
   ///
   /// In vi, this message translates to:
-  /// **'NỘI DUNG CÓ KHÓA TIẾN TRÌNH'**
+  /// **'NỘI DUNG ĐANG CHỜ MỞ'**
   String get lockedContentUpper;
 
   /// No description provided for @lessonLockedDefault.
@@ -3833,7 +3833,7 @@ abstract class AppLocalizations {
   /// No description provided for @notebookShort.
   ///
   /// In vi, this message translates to:
-  /// **'Sổ từ'**
+  /// **'Sổ tay'**
   String get notebookShort;
 
   /// No description provided for @processingSemantics.
@@ -5381,8 +5381,26 @@ abstract class AppLocalizations {
   /// No description provided for @commonErrorNetwork.
   ///
   /// In vi, this message translates to:
-  /// **'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.'**
+  /// **'Hệ thống đang tạm thời không thể kết nối.'**
   String get commonErrorNetwork;
+
+  /// No description provided for @commonErrorNoInternet.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng kiểm tra kết nối Internet.'**
+  String get commonErrorNoInternet;
+
+  /// No description provided for @commonErrorServerUnreachable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hệ thống đang tạm thời không thể kết nối.'**
+  String get commonErrorServerUnreachable;
+
+  /// No description provided for @commonErrorTimeout.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết nối quá thời gian, vui lòng thử lại.'**
+  String get commonErrorTimeout;
 
   /// No description provided for @commonErrorUnauthorized.
   ///
@@ -7283,7 +7301,7 @@ abstract class AppLocalizations {
   /// No description provided for @pathVersionLabel.
   ///
   /// In vi, this message translates to:
-  /// **'Phiên bản {version}'**
+  /// **'Lộ trình #{version}'**
   String pathVersionLabel(int version);
 
   /// No description provided for @pathStatusActive.
@@ -7349,7 +7367,7 @@ abstract class AppLocalizations {
   /// No description provided for @learningPathPreviewVersion.
   ///
   /// In vi, this message translates to:
-  /// **'Phiên bản {version} sẽ chỉ thay thế lộ trình hiện tại sau khi bạn xác nhận. Lịch sử học tập vẫn được giữ nguyên.'**
+  /// **'Lộ trình mới #{version} sẽ chỉ thay thế lộ trình hiện tại sau khi bạn xác nhận. Lịch sử học tập vẫn được giữ nguyên.'**
   String learningPathPreviewVersion(int version);
 
   /// No description provided for @learningPathPreviewFailed.
@@ -9281,7 +9299,7 @@ abstract class AppLocalizations {
   /// No description provided for @notebookV3WorkspaceTab.
   ///
   /// In vi, this message translates to:
-  /// **'Không gian V3'**
+  /// **'Tất cả'**
   String get notebookV3WorkspaceTab;
 
   /// No description provided for @notebookV3FavoritesTab.
@@ -9305,13 +9323,13 @@ abstract class AppLocalizations {
   /// No description provided for @notebookV3QuickSave.
   ///
   /// In vi, this message translates to:
-  /// **'Lưu nhanh'**
+  /// **'Ghi nhanh'**
   String get notebookV3QuickSave;
 
   /// No description provided for @notebookV3SearchHint.
   ///
   /// In vi, this message translates to:
-  /// **'Tìm thư mục, trang hoặc mục đã lưu'**
+  /// **'Tìm ghi chú, thư mục hoặc từ vựng'**
   String get notebookV3SearchHint;
 
   /// No description provided for @notebookV3NewFolder.
@@ -9389,7 +9407,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiCreditRemaining.
   ///
   /// In vi, this message translates to:
-  /// **'Lượt AI còn lại'**
+  /// **'Lượt luyện tập còn lại'**
   String get aiCreditRemaining;
 
   /// No description provided for @homeTeacherLearningTitle.

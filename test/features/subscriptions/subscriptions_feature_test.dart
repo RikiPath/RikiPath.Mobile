@@ -184,13 +184,13 @@ class _FakeSubscriptionRepository implements SubscriptionRepository {
   Future<List<SubscriptionPlanOffer>> fetchPlans() async => const [
     SubscriptionPlanOffer(
       id: 9,
-      name: 'Gói Luyện Viết AI',
+      name: 'Gói Luyện Viết 20 Lượt',
       description: 'Quét ảnh OCR & chấm viết JLPT',
       price: 199000,
       durationDays: 30,
       aiUses: 20,
       isPopular: true,
-      kind: 'writing',
+      kind: 'ai_pack',
     ),
   ];
 

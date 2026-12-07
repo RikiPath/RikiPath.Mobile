@@ -16,7 +16,7 @@ import 'package:rikipath_mobile/features/notifications/application/notification_
 /// Unified Sakura App Header for all primary learner destinations.
 ///
 /// Follows the shared specification:
-/// [RikiPath Logo] [🔥 Streak] [Notification] [Calendar]
+/// [RikiPath Logo] [Flame Streak] [Bell] [Calendar] — one vector icon family.
 ///
 /// Automatically hooks into Riverpod state when explicit parameters are omitted,
 /// supports dynamic scroll-aware soft shadow elevation, and guarantees zero
@@ -88,10 +88,9 @@ class SakuraAppHeader extends ConsumerWidget implements PreferredSizeWidget {
       actions: [
         if (showHeaderStreak && effectiveStreak != null)
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: AppSpacing.space1,
-            ),
+            key: const ValueKey<String>('home_streak_pill'),
+            height: 32,
+            padding: const EdgeInsets.fromLTRB(8, 0, 10, 0),
             decoration: BoxDecoration(
               color: AppColors.streakFireBackground,
               borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -102,8 +101,8 @@ class SakuraAppHeader extends ConsumerWidget implements PreferredSizeWidget {
               children: [
                 const SakuraColorfulIcon(
                   type: SakuraColorfulIconType.streak,
-                  size: 20,
-                  useEmoji: true,
+                  size: 18,
+                  vector: true,
                 ),
                 const SizedBox(width: AppSpacing.space1),
                 Text(
@@ -131,10 +130,11 @@ class SakuraAppHeader extends ConsumerWidget implements PreferredSizeWidget {
         ),
         IconButton(
           key: const ValueKey<String>('home_calendar_button'),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           icon: const SakuraColorfulIcon(
             type: SakuraColorfulIconType.calendar,
-            size: 24,
-            useEmoji: true,
+            size: 22,
+            vector: true,
           ),
           tooltip: calendarTooltip,
           onPressed: handleCalendar,

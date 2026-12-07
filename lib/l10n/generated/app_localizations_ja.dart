@@ -155,7 +155,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navigationPractice => '練習';
 
   @override
-  String get navigationNotebook => '単語帳';
+  String get navigationNotebook => 'ノート';
 
   @override
   String get navigationProfile => 'マイページ';
@@ -2076,7 +2076,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get notebookShort => '単語帳';
+  String get notebookShort => 'ノート';
 
   @override
   String get processingSemantics => '処理中';
@@ -2916,7 +2916,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeTargetGoalTitle => 'JLPT目標';
 
   @override
-  String get commonErrorNetwork => 'RikiPathに接続できません。通信環境を確認して再試行してください。';
+  String get commonErrorNetwork => '現在サーバーに接続できません。';
+
+  @override
+  String get commonErrorNoInternet => 'インターネット接続を確認してください。';
+
+  @override
+  String get commonErrorServerUnreachable => '現在サーバーに接続できません。';
+
+  @override
+  String get commonErrorTimeout => '接続がタイムアウトしました。もう一度お試しください。';
 
   @override
   String get commonErrorUnauthorized => 'セッションの有効期限が切れました。再度ログインしてください。';
@@ -3925,7 +3934,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String pathVersionLabel(int version) {
-    return 'バージョン $version';
+    return '学習プラン #$version';
   }
 
   @override
@@ -3962,7 +3971,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String learningPathPreviewVersion(int version) {
-    return 'バージョン$versionは確認後にのみ現在の計画と置き換わります。学習履歴は保持されます。';
+    return '新しい学習プラン（#$version）は確認後にのみ現在の計画と置き換わります。学習履歴は保持されます。';
   }
 
   @override
@@ -4981,7 +4990,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get srsEnrollFailed => 'SRSカードを追加できませんでした。';
 
   @override
-  String get notebookV3WorkspaceTab => 'ノートV3';
+  String get notebookV3WorkspaceTab => 'すべて';
 
   @override
   String get notebookV3FavoritesTab => 'お気に入り';
@@ -4993,7 +5002,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notebookV3CollectionsTab => '単語帳';
 
   @override
-  String get notebookV3QuickSave => 'クイック保存';
+  String get notebookV3QuickSave => 'クイックメモ';
 
   @override
   String get notebookV3SearchHint => 'フォルダ・ページ・保存項目を検索';

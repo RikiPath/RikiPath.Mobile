@@ -58,7 +58,7 @@ final _dioProvider = Provider<Dio>((ref) {
     ),
   );
 
-  if (config.shouldLogApi) {
+  if (config.shouldLogApi || kDebugMode) {
     dio.interceptors.add(_ApiMetadataLogInterceptor());
   }
 
@@ -181,6 +181,13 @@ class ApiClient {
   ) async {
     try {
       final response = await request();
+      if (_looksLikeHtmlResponse(response)) {
+        throw const NetworkError(
+          reason: NetworkFailureReason.serverUnreachable,
+          errorCode: 'UNEXPECTED_HTML_RESPONSE',
+          message: 'The server returned an unexpected HTML response.',
+        );
+      }
       final envelopeError = _errorMapper.fromEnvelopeFailure(
         response.data,
         httpStatusCode: response.statusCode,
@@ -199,6 +206,21 @@ class ApiClient {
     }
   }
 
+  bool _looksLikeHtmlResponse(Response<dynamic> response) {
+    final contentType =
+        response.headers.value(Headers.contentTypeHeader)?.toLowerCase() ?? '';
+    final data = response.data;
+    if (contentType.contains('text/html') && data is String) {
+      return true;
+    }
+    if (data is String) {
+      final snippet = data.trimLeft().toLowerCase();
+      return snippet.startsWith('<!doctype html') ||
+          snippet.startsWith('<html');
+    }
+    return false;
+  }
+
   Future<void> _invalidateUnauthorizedSession(ApiError error) async {
     if (error is! UnauthorizedError || _onUnauthorized == null) return;
     try {
@@ -212,7 +234,7 @@ class ApiClient {
 class _ApiMetadataLogInterceptor extends Interceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    debugPrint('[API] --> ${options.method} ${options.uri.path}');
+    debugPrint('[API] --> ${options.method} ${options.uri}');
     handler.next(options);
   }
 
@@ -232,9 +254,11 @@ class _ApiMetadataLogInterceptor extends Interceptor {
   @override
   void onError(DioException error, ErrorInterceptorHandler handler) {
     final request = error.requestOptions;
+    final underlying = error.error?.runtimeType.toString() ?? '-';
     debugPrint(
-      '[API] <!! ${error.response?.statusCode ?? '-'} ${request.method} '
-      '${request.uri.path}',
+      '[API] <!! ${error.response?.statusCode ?? '-'} '
+      'type=${error.type.name} err=$underlying '
+      '${request.method} ${request.uri.path}',
     );
     handler.next(error);
   }

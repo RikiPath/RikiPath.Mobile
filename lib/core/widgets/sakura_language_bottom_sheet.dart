@@ -97,8 +97,10 @@ class _SakuraLanguageBottomSheetState
                 children: [
                   const SakuraColorfulIcon(
                     type: SakuraColorfulIconType.language,
-                    size: 34,
-                    useEmoji: true,
+                    size: 40,
+                    boxed: true,
+                    backgroundColor: AppColors.brandTint,
+                    color: AppColors.brandPrimary,
                   ),
                   const SizedBox(width: AppSpacing.space3),
                   Expanded(

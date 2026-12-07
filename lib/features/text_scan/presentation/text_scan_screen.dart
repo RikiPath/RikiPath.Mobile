@@ -9,6 +9,7 @@ import 'package:rikipath_mobile/core/network/api_client.dart';
 import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/subscriptions/application/subscription_controller.dart';
+import 'package:rikipath_mobile/features/subscriptions/domain/subscription_models.dart';
 import 'package:rikipath_mobile/features/text_scan/application/text_scan_controller.dart';
 import 'package:rikipath_mobile/features/text_scan/domain/text_scan.dart';
 import 'package:rikipath_mobile/features/writing_practice/application/essay_writing_controller.dart';
@@ -198,7 +199,7 @@ class _TextScanScreenState extends ConsumerState<TextScanScreen> {
                               context.push(AppRoutes.essayWriting);
                             },
                             icon: const Icon(Icons.edit_note_rounded, size: 18),
-                            label: const Text('Đưa sang viết bài AI'),
+                            label: const Text('Đưa sang viết bài'),
                           ),
                         ],
                       ),
@@ -433,15 +434,53 @@ class _AiQuotaAndHistoryBar extends ConsumerWidget {
     final draftsAsync = ref.watch(learnerEssayDraftsProvider);
 
     final badge = accessAsync.maybeWhen(
-      data: (access) => RikiStatusBadge(
-        key: const ValueKey<String>('text_scan_quota_badge'),
-        label:
-            '${context.l10n.aiCreditRemaining}: ${access.writingUsesRemaining}',
-        icon: Icons.bolt_rounded,
-        tone: access.writingUsesRemaining > 0
-            ? RikiStatusTone.info
-            : RikiStatusTone.warning,
-      ),
+      data: (access) {
+        final resolved = resolveFeatureAccess(
+          access,
+          'AI_WRITING',
+          creditKey: 'writing',
+        );
+        if (resolved.isDisabled) {
+          return FeatureLockedView(
+            compact: true,
+            isDisabled: true,
+            title: 'Quét chữ tạm ngừng phục vụ',
+            reason: resolved.lockReason ?? 'Tính năng này hiện đang tạm bảo trì.',
+            onViewPlans: () => context.push(AppRoutes.profileSubscriptions),
+          );
+        }
+        if (!resolved.isTestFree &&
+            !resolved.allowed &&
+            !access.writing &&
+            access.writingUsesRemaining <= 0 &&
+            access.unifiedAiUsesRemaining <= 0) {
+          return FeatureLockedView(
+            compact: true,
+            title: 'Cần gói luyện tập để tiếp tục quét chữ',
+            reason:
+                resolved.lockReason ??
+                'Bạn đã hết lượt sử dụng. Chọn gói phù hợp để mở rộng lượt luyện tập.',
+            onViewPlans: () => context.push(AppRoutes.profileSubscriptions),
+          );
+        }
+        final remaining = resolved.creditsRemaining > 0
+            ? resolved.creditsRemaining
+            : (access.unifiedAiUsesRemaining > 0
+                  ? access.unifiedAiUsesRemaining
+                  : access.writingUsesRemaining);
+        final isUnlimited =
+            resolved.isTestFree || access.writing || !resolved.requiresCredit;
+        return RikiStatusBadge(
+          key: const ValueKey<String>('text_scan_quota_badge'),
+          label: isUnlimited
+              ? 'Đã mở quyền quét chữ'
+              : '${context.l10n.aiCreditRemaining}: $remaining',
+          icon: Icons.bolt_rounded,
+          tone: (isUnlimited || remaining > 0)
+              ? RikiStatusTone.info
+              : RikiStatusTone.warning,
+        );
+      },
       orElse: () => null,
     );
 

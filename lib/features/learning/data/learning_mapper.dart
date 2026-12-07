@@ -139,6 +139,7 @@ abstract final class LearningMapper {
               exampleSentence: item.exampleSentence,
               exampleSentenceMeaning: item.exampleSentenceMeaning,
               audioUrl: item.audioUrl,
+              imageUrl: item.imageUrl,
             ),
           )
           .toList(growable: false),
@@ -155,6 +156,7 @@ abstract final class LearningMapper {
               strokeCount: item.strokeCount,
               strokeOrderImageUrl: item.strokeOrderImageUrl,
               audioUrl: item.audioUrl,
+              imageUrl: item.imageUrl,
             ),
           )
           .toList(growable: false),
@@ -166,12 +168,14 @@ abstract final class LearningMapper {
             grammarPatternId: dto.grammars[index].grammarPatternId,
             number: index + 1,
             title: dto.grammars[index].title,
+            structure: dto.grammars[index].structure,
             description:
                 dto.grammars[index].usageNotes?.trim().isNotEmpty == true
                 ? dto.grammars[index].usageNotes!.trim()
                 : dto.grammars[index].structure,
             exampleSentence: dto.grammars[index].exampleSentence,
             exampleSentenceMeaning: dto.grammars[index].exampleSentenceMeaning,
+            imageUrl: dto.grammars[index].imageUrl,
           ),
       ],
       article: LessonArticle(
@@ -191,6 +195,8 @@ abstract final class LearningMapper {
       mediaSource: dto.videoUrl == null
           ? const LessonMediaSource.none()
           : LessonMediaSource.network(dto.videoUrl!),
+      audioUrl: dto.audioUrl,
+      imageUrl: dto.imageUrl,
       attachmentUrl: dto.attachmentUrl,
     );
   }

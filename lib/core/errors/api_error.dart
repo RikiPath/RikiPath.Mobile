@@ -17,12 +17,17 @@ sealed class ApiError implements Exception {
   String toString() => '$runtimeType: $message';
 }
 
+enum NetworkFailureReason { noInternet, serverUnreachable, timeout }
+
 final class NetworkError extends ApiError {
   const NetworkError({
     String message = 'Unable to reach the server. Please try again.',
+    this.reason = NetworkFailureReason.serverUnreachable,
     String? errorCode,
     bool? retryable,
   }) : super(message, errorCode: errorCode, retryable: retryable);
+
+  final NetworkFailureReason reason;
 }
 
 final class UnauthorizedError extends ApiError {
