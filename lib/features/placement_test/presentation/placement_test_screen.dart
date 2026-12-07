@@ -251,10 +251,8 @@ class _PlacementIntroView extends ConsumerWidget {
                 children: [
                   const SakuraColorfulIcon(
                     type: SakuraColorfulIconType.placementTest,
-                    size: 44,
-                    boxed: true,
-                    backgroundColor: AppColors.brandTint,
-                    color: AppColors.brandPrimary,
+                    size: 40,
+                    useEmoji: true,
                   ),
                   const SizedBox(width: AppSpacing.space3),
                   Expanded(

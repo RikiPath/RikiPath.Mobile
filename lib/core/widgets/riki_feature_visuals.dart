@@ -31,8 +31,6 @@ class RikiFeatureIcon extends StatelessWidget {
               type: icon3d!,
               size: extent,
               fallbackColor: tone.foreground,
-              backgroundColor: tone.background,
-              boxed: true,
             ),
           ),
         ),
@@ -55,7 +53,6 @@ class RikiFeatureIcon extends StatelessWidget {
                 type: icon3d!,
                 size: (extent * 0.78).roundToDouble(),
                 fallbackColor: tone.foreground,
-                boxed: false,
               )
             : Icon(icon, size: iconSize, color: tone.foreground),
       ),

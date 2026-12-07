@@ -758,8 +758,6 @@ class _EmptyNotebook extends StatelessWidget {
                         child: Sakura3DIcon(
                           type: Sakura3DIconType.notebook,
                           size: 54,
-                          fallbackColor: AppColors.brandPrimary,
-                          boxed: false,
                         ),
                       ),
                     ),
@@ -845,8 +843,6 @@ class _CollectionEmptyState extends StatelessWidget {
                 child: Sakura3DIcon(
                   type: Sakura3DIconType.flashcards,
                   size: 58,
-                  fallbackColor: AppColors.brandPrimary,
-                  boxed: false,
                 ),
               ),
             ),

@@ -7,8 +7,7 @@ import 'package:rikipath_mobile/core/widgets/sakura_colorful_icon.dart';
 
 /// Physics-inspired notification bell for the Sakura App Header.
 ///
-/// Renders the shared vector bell (`Icons.notifications_none_rounded`) and
-/// swings from a top-crown
+/// Preserves the approved golden bell icon (`🔔`) and swings from a top-crown
 /// pivot (`Alignment(0, -0.78)`) with damped pendulum inertia:
 /// `0° → -12° → +9° → -7° → +4° → -2° → 0°` over 840ms.
 class AnimatedNotificationBell extends StatefulWidget {
@@ -313,7 +312,7 @@ class _AnimatedNotificationBellState extends State<AnimatedNotificationBell>
                   child: const SakuraColorfulIcon(
                     type: SakuraColorfulIconType.notifications,
                     size: 24,
-                    vector: true,
+                    useEmoji: true,
                   ),
                 ),
                 if (hasUnread)

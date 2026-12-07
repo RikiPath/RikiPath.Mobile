@@ -74,7 +74,6 @@ class _SakuraCategoryShortcutState extends State<SakuraCategoryShortcut> {
                         type: illustration,
                         size: 46,
                         fallbackColor: widget.foregroundColor,
-                        boxed: false,
                       )
                     : Icon(
                         widget.icon,

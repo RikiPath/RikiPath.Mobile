@@ -178,8 +178,7 @@ void main() {
           ),
         );
         expect(icon.type, entry.value);
-        expect(icon.useEmoji, isFalse);
-        expect(icon.vector, isTrue);
+        expect(icon.useEmoji, entry.value != SakuraColorfulIconType.logout);
       }
 
       await tester.scrollUntilVisible(
@@ -201,8 +200,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('🧑‍🏫'), findsNothing);
-      expect(find.byIcon(Icons.school_outlined), findsOneWidget);
+      expect(find.text('🧑‍🏫'), findsOneWidget);
       expect(consultationTile.emphasized, isTrue);
 
       expect(find.textContaining('XP'), findsNothing);

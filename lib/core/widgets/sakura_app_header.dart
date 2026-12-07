@@ -16,7 +16,7 @@ import 'package:rikipath_mobile/features/notifications/application/notification_
 /// Unified Sakura App Header for all primary learner destinations.
 ///
 /// Follows the shared specification:
-/// [RikiPath Logo] [Flame Streak] [Bell] [Calendar] — one vector icon family.
+/// [RikiPath Logo] [🔥 Streak] [Notification] [Calendar]
 ///
 /// Automatically hooks into Riverpod state when explicit parameters are omitted,
 /// supports dynamic scroll-aware soft shadow elevation, and guarantees zero
@@ -101,8 +101,8 @@ class SakuraAppHeader extends ConsumerWidget implements PreferredSizeWidget {
               children: [
                 const SakuraColorfulIcon(
                   type: SakuraColorfulIconType.streak,
-                  size: 18,
-                  vector: true,
+                  size: 20,
+                  useEmoji: true,
                 ),
                 const SizedBox(width: AppSpacing.space1),
                 Text(
@@ -133,8 +133,8 @@ class SakuraAppHeader extends ConsumerWidget implements PreferredSizeWidget {
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           icon: const SakuraColorfulIcon(
             type: SakuraColorfulIconType.calendar,
-            size: 22,
-            vector: true,
+            size: 24,
+            useEmoji: true,
           ),
           tooltip: calendarTooltip,
           onPressed: handleCalendar,

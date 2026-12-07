@@ -988,10 +988,7 @@ class _StreakMetricTile extends StatelessWidget {
             children: [
               const SakuraColorfulIcon(
                 type: SakuraColorfulIconType.streak,
-                size: 36,
-                boxed: true,
-                backgroundColor: AppColors.streakFireBackground,
-                color: AppColors.streakFire,
+                size: 30,
               ),
               const SizedBox(width: AppSpacing.space2),
               Expanded(
@@ -1076,10 +1073,7 @@ class _CompletionMetricTile extends StatelessWidget {
             children: [
               const SakuraColorfulIcon(
                 type: SakuraColorfulIconType.trophy,
-                size: 36,
-                boxed: true,
-                backgroundColor: AppColors.warningBackground,
-                color: AppColors.warningAccent,
+                size: 30,
               ),
               const SizedBox(width: AppSpacing.space2),
               Expanded(

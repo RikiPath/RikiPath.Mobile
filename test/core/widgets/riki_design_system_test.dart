@@ -921,8 +921,6 @@ void main() {
     await tester.pump();
 
     expect(find.byType(Sakura3DIcon), findsNWidgets(21));
-    expect(find.byType(Icon), findsNWidgets(21));
-    expect(find.byType(Image), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

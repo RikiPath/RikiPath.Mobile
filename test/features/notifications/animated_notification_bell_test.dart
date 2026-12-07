@@ -27,7 +27,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      // Header utility icons share one vector family (no emoji glyph).
+      // Preserves existing golden bell emoji icon
       final bellIcon = tester.widget<SakuraColorfulIcon>(
         find.descendant(
           of: find.byType(AnimatedNotificationBell),
@@ -35,8 +35,7 @@ void main() {
         ),
       );
       expect(bellIcon.type, SakuraColorfulIconType.notifications);
-      expect(bellIcon.vector, isTrue);
-      expect(bellIcon.useEmoji, isFalse);
+      expect(bellIcon.useEmoji, isTrue);
 
       // Initial startup load must NOT swing the bell
       expect(_currentBellAngle(tester), closeTo(0.0, 0.0001));
