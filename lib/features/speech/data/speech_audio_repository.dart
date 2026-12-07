@@ -22,13 +22,21 @@ class SpeechAudioRepository {
     final response = await _client.post<Object?>(
       SpeechApiPaths.transcribe,
       data: form,
+      options: Options(
+        receiveTimeout: const Duration(seconds: 180),
+        sendTimeout: const Duration(seconds: 60),
+      ),
     );
     final body = response.data;
     if (body is Map) {
-      final direct = body['text'];
+      final nested = body['result'] ?? body['data'];
+      if (nested is String) return nested.trim();
+      final payload = nested is Map ? nested : body;
+      if (payload['recognized'] == false) {
+        return '';
+      }
+      final direct = payload['text'];
       if (direct is String) return direct.trim();
-      final result = body['result'] ?? body['data'];
-      if (result is String) return result.trim();
     }
     throw const FormatException('Invalid Speech transcribe response.');
   }
@@ -36,23 +44,28 @@ class SpeechAudioRepository {
   Future<EssayWritingResult> gradeAudio({
     required Uint8List bytes,
     required String fileName,
-    required int certificateLevelId,
+    int? certificateLevelId,
     String? topic,
   }) async {
     final form = FormData.fromMap(<String, Object?>{
       'audioFile': MultipartFile.fromBytes(bytes, filename: fileName),
-      'certificateLevelId': certificateLevelId,
+      if (certificateLevelId != null && certificateLevelId > 0)
+        'certificateLevelId': certificateLevelId,
       if (topic != null && topic.trim().isNotEmpty) 'topic': topic.trim(),
     });
     final response = await _client.post<Object?>(
       SpeechApiPaths.grade,
       data: form,
+      options: Options(
+        receiveTimeout: const Duration(seconds: 180),
+        sendTimeout: const Duration(seconds: 60),
+      ),
     );
     return parseEssayWritingResult(response.data);
   }
 
   Future<EssayWritingResult> gradeTranscript({
-    required int certificateLevelId,
+    int? certificateLevelId,
     required String textContent,
     String? topic,
   }) async {
@@ -60,7 +73,8 @@ class SpeechAudioRepository {
       '/api/PracticeSubmission/submit',
       data: <String, Object?>{
         'type': 'Speaking',
-        'certificateLevelId': certificateLevelId,
+        if (certificateLevelId != null && certificateLevelId > 0)
+          'certificateLevelId': certificateLevelId,
         'textContent': textContent.trim(),
         if (topic != null && topic.trim().isNotEmpty) 'topic': topic.trim(),
       },

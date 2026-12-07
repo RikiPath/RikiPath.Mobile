@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -41,8 +42,8 @@ void main() {
           speechPermissionGatewayProvider.overrideWithValue(
             const _ScreenSpeechPermission(false),
           ),
-          speechTokenRepositoryProvider.overrideWithValue(
-            const _ScreenSpeechTokenRepository(),
+          speechStreamingSessionRepositoryProvider.overrideWithValue(
+            const _ScreenSpeechStreamingSessionRepository(),
           ),
           speechRecognitionEngineProvider.overrideWithValue(engine),
         ],
@@ -71,8 +72,8 @@ void main() {
           speechPermissionGatewayProvider.overrideWithValue(
             const _ScreenSpeechPermission(true),
           ),
-          speechTokenRepositoryProvider.overrideWithValue(
-            const _ScreenSpeechTokenRepository(),
+          speechStreamingSessionRepositoryProvider.overrideWithValue(
+            const _ScreenSpeechStreamingSessionRepository(),
           ),
           speechRecognitionEngineProvider.overrideWithValue(engine),
         ],
@@ -102,8 +103,8 @@ void main() {
             speechPermissionGatewayProvider.overrideWithValue(
               const _ScreenSpeechPermission(true),
             ),
-            speechTokenRepositoryProvider.overrideWithValue(
-              const _ScreenSpeechTokenRepository(),
+            speechStreamingSessionRepositoryProvider.overrideWithValue(
+              const _ScreenSpeechStreamingSessionRepository(),
             ),
             speechRecognitionEngineProvider.overrideWithValue(engine),
             apiClientProvider.overrideWithValue(
@@ -139,7 +140,171 @@ void main() {
         find.byKey(const ValueKey<String>('speech_quota_badge')),
         findsOneWidget,
       );
-      expect(find.text('Lượt luyện nói còn lại: 3'), findsOneWidget);
+      expect(find.text('Lượt AI còn lại: 0 · 1 lượt/lần chấm'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await engine.dispose();
+    },
+  );
+
+  testWidgets(
+    'Speech screen displays Settings button on permanent mic denial',
+    (tester) async {
+      final engine = _ScreenSpeechEngine();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            speechPermissionGatewayProvider.overrideWithValue(
+              const _ScreenDetailedPermission(
+                SpeechPermissionOutcome.permanentlyDenied,
+              ),
+            ),
+            speechStreamingSessionRepositoryProvider.overrideWithValue(
+              const _ScreenSpeechStreamingSessionRepository(),
+            ),
+            speechRecognitionEngineProvider.overrideWithValue(engine),
+          ],
+          child: _localizedApp(const SpeechToTextScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -520));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('speech_start_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cần quyền sử dụng micro'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('speech_open_settings_button')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await engine.dispose();
+    },
+  );
+
+  testWidgets(
+    'Speech screen shows no-speech warning instead of staying stuck listening',
+    (tester) async {
+      final engine = _ScreenSpeechEngine();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            speechPermissionGatewayProvider.overrideWithValue(
+              const _ScreenSpeechPermission(true),
+            ),
+            speechStreamingSessionRepositoryProvider.overrideWithValue(
+              const _ScreenSpeechStreamingSessionRepository(),
+            ),
+            speechRecognitionEngineProvider.overrideWithValue(engine),
+          ],
+          child: _localizedApp(const SpeechToTextScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -520));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('speech_start_button')));
+      await tester.pumpAndSettle();
+
+      engine.emit(const SpeechRecognitionUpdate(isListening: true));
+      await tester.pump();
+      engine.emit(const SpeechRecognitionUpdate(isListening: false));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Không nhận diện được giọng nói'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('speech_start_button')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await engine.dispose();
+    },
+  );
+
+  testWidgets(
+    'Speech screen hides transcript text and shows recorded audio replay player after stopping',
+    (tester) async {
+      final engine = _ScreenRecordedSpeechEngine();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            speechPermissionGatewayProvider.overrideWithValue(
+              const _ScreenSpeechPermission(true),
+            ),
+            speechStreamingSessionRepositoryProvider.overrideWithValue(
+              const _ScreenSpeechStreamingSessionRepository(),
+            ),
+            speechRecognitionEngineProvider.overrideWithValue(engine),
+          ],
+          child: _localizedApp(const SpeechToTextScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -520));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('speech_start_button')));
+      await tester.pumpAndSettle();
+
+      engine.emit(
+        const SpeechRecognitionUpdate(
+          interimTranscript: '日本語を勉強しています',
+          isListening: true,
+          diagnostics: SpeechCaptureDiagnostics(
+            framesReceived: 10,
+            totalBytes: 64000,
+            peakDb: -20.0,
+            rmsDb: -28.0,
+            hasVoiceSignal: true,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.byKey(const ValueKey<String>('speech_transcript')),
+        findsNothing,
+      );
+      expect(find.text('Nội dung nhận dạng'), findsNothing);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('speech_stop_button')),
+      );
+      expect(
+        find.byKey(const ValueKey<String>('speech_stop_button')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('speech_stop_button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('speech_transcript')),
+        findsNothing,
+      );
+      expect(find.text('Nội dung nhận dạng'), findsNothing);
+      expect(
+        find.byKey(const ValueKey<String>('speech_audio_player')),
+        findsOneWidget,
+      );
+      expect(find.text('Nghe lại bản thu của bạn'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('speech_audio_play_button')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('speech_audio_speed_button')),
+        findsOneWidget,
+      );
+      expect(find.text('00:00 / 00:02'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('speech_grade_button')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('speech_clear_button')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await engine.dispose();
     },
@@ -219,16 +384,35 @@ class _ScreenSpeechPermission implements SpeechPermissionGateway {
   Future<bool> requestMicrophonePermission() async => value;
 }
 
-class _ScreenSpeechTokenRepository implements SpeechTokenRepository {
-  const _ScreenSpeechTokenRepository();
+class _ScreenSpeechStreamingSessionRepository
+    implements SpeechStreamingSessionRepository {
+  const _ScreenSpeechStreamingSessionRepository();
 
   @override
-  Future<SpeechToken> issueToken() async => const SpeechToken(
-    value: 'temporary-token',
-    region: 'southeastasia',
-    language: 'ja-JP',
-    expiresInSeconds: 600,
-  );
+  Future<SpeechStreamingSession> createStreamingSession() async =>
+      const SpeechStreamingSession(
+        provider: 'AmazonTranscribe',
+        webSocketUrl:
+            'wss://transcribestreaming.ap-southeast-1.amazonaws.com:8443/stream',
+        language: 'ja-JP',
+        sampleRate: 16000,
+        mediaEncoding: 'pcm',
+        expiresInSeconds: 60,
+      );
+}
+
+class _ScreenDetailedPermission implements DetailedSpeechPermissionGateway {
+  const _ScreenDetailedPermission(this.outcome);
+
+  final SpeechPermissionOutcome outcome;
+
+  @override
+  Future<SpeechPermissionOutcome> checkAndRequestMicrophonePermission() async =>
+      outcome;
+
+  @override
+  Future<bool> requestMicrophonePermission() async =>
+      outcome == SpeechPermissionOutcome.granted;
 }
 
 class _ScreenSpeechEngine implements SpeechRecognitionEngine {
@@ -239,8 +423,10 @@ class _ScreenSpeechEngine implements SpeechRecognitionEngine {
   @override
   Stream<SpeechRecognitionUpdate> get updates => _controller.stream;
 
+  void emit(SpeechRecognitionUpdate update) => _controller.add(update);
+
   @override
-  Future<void> start(SpeechToken token) async {}
+  Future<void> start(SpeechStreamingSession session) async {}
 
   @override
   Future<void> stop() async {
@@ -250,6 +436,27 @@ class _ScreenSpeechEngine implements SpeechRecognitionEngine {
   @override
   Future<void> dispose() async {
     if (!_controller.isClosed) await _controller.close();
+  }
+}
+
+class _ScreenRecordedSpeechEngine extends _ScreenSpeechEngine
+    implements RecordedAudioSpeechEngine {
+  @override
+  SpeechCaptureDiagnostics get latestDiagnostics =>
+      const SpeechCaptureDiagnostics(
+        framesReceived: 10,
+        totalBytes: 64000,
+        peakDb: -20.0,
+        rmsDb: -28.0,
+        hasVoiceSignal: true,
+      );
+
+  @override
+  Future<Uint8List?> takeRecordedWavBytes() async {
+    final wav = Uint8List(44 + 64000);
+    wav.setRange(0, 4, 'RIFF'.codeUnits);
+    wav.setRange(8, 12, 'WAVE'.codeUnits);
+    return wav;
   }
 }
 
