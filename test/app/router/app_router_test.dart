@@ -564,7 +564,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Luyện tập'), findsOneWidget);
-    expect(find.text('Sổ từ'), findsOneWidget);
+    expect(find.text('Sổ tay'), findsOneWidget);
     expect(find.text('Cá nhân'), findsOneWidget);
 
     for (final destination in destinations) {
@@ -671,7 +671,7 @@ void main() {
             authState: AuthSessionState.authenticated,
             role: BackendUserRole.learner,
           ),
-          AppRoutes.profileSubscriptions,
+          '${AppRoutes.profileSubscriptions}?purchaseId=5&result=success',
         );
         expect(
           resolvePaymentDeepLinkRoute(

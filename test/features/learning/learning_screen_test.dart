@@ -1282,9 +1282,12 @@ class _TestPlacementRepository
       throw UnimplementedError();
 }
 
+/// Level-2 Learn routes stay inside the Learn shell branch, while the bottom
+/// navigation is hidden so the detail screen owns the full height.
 void _expectLearnTabSelected(WidgetTester tester) {
-  final navigation = tester.widget<RikiBottomNavigationBar>(
-    find.byType(RikiBottomNavigationBar),
+  final shell = tester.widget<StatefulNavigationShell>(
+    find.byType(StatefulNavigationShell),
   );
-  expect(navigation.selectedIndex, 1);
+  expect(shell.currentIndex, 1);
+  expect(find.byType(RikiBottomNavigationBar), findsNothing);
 }

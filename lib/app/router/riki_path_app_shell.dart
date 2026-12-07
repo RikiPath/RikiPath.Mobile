@@ -11,11 +11,17 @@ class RikiPathAppShell extends ConsumerWidget {
   const RikiPathAppShell({
     required this.navigationShell,
     required this.configuration,
+    this.currentLocation,
     super.key,
   });
 
   final StatefulNavigationShell navigationShell;
   final RikiPathNavigationConfiguration configuration;
+
+  /// Current matched location. Learner detail routes (anything below a root
+  /// tab) hide the bottom bar so the screen's back button is the single
+  /// navigation affordance.
+  final String? currentLocation;
 
   void _onDestinationSelected(int index) {
     navigationShell.goBranch(
@@ -54,12 +60,14 @@ class RikiPathAppShell extends ConsumerWidget {
       },
       child: Scaffold(
         body: navigationShell,
-        bottomNavigationBar: SakuraBottomNavigation(
-          key: configuration.bottomNavigationKey,
-          destinations: destinations,
-          selectedIndex: currentIndex,
-          onDestinationSelected: _onDestinationSelected,
-        ),
+        bottomNavigationBar: configuration.showsNavigationAt(currentLocation)
+            ? SakuraBottomNavigation(
+                key: configuration.bottomNavigationKey,
+                destinations: destinations,
+                selectedIndex: currentIndex,
+                onDestinationSelected: _onDestinationSelected,
+              )
+            : null,
       ),
     );
   }

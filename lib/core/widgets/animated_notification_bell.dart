@@ -335,7 +335,10 @@ class _AnimatedNotificationBellState extends State<AnimatedNotificationBell>
                       builder: (context, scale, badgeChild) =>
                           Transform.scale(scale: scale, child: badgeChild),
                       child: Container(
-                        constraints: const BoxConstraints(minWidth: 16),
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          maxWidth: 28,
+                        ),
                         height: 16,
                         alignment: Alignment.center,
                         padding: const EdgeInsets.symmetric(horizontal: 4),

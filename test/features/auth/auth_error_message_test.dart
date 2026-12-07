@@ -15,10 +15,28 @@ void main() {
     expect(message, isNot(contains('UnauthorizedError')));
   });
 
-  test('network failure is mapped to learner-friendly Vietnamese', () {
-    final message = authErrorMessage(const NetworkError(), AuthOperation.login);
-
-    expect(message, contains('kiểm tra mạng'));
+  test('network failures map cleanly by reason in learner-friendly Vietnamese', () {
+    expect(
+      authErrorMessage(
+        const NetworkError(reason: NetworkFailureReason.noInternet),
+        AuthOperation.login,
+      ),
+      'Vui lòng kiểm tra kết nối Internet.',
+    );
+    expect(
+      authErrorMessage(
+        const NetworkError(reason: NetworkFailureReason.serverUnreachable),
+        AuthOperation.login,
+      ),
+      'Hệ thống đang tạm thời không thể kết nối.',
+    );
+    expect(
+      authErrorMessage(
+        const NetworkError(reason: NetworkFailureReason.timeout),
+        AuthOperation.login,
+      ),
+      'Kết nối quá thời gian, vui lòng thử lại.',
+    );
   });
 
   test('source-backed unverified-email response is safely classified', () {

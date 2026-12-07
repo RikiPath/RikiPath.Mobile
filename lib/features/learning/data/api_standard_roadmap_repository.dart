@@ -150,6 +150,7 @@ class ApiStandardRoadmapRepository
       throw const FormatException('Invalid lesson progress.');
     }
     final quickScore = lesson['quickCheckPassingScorePercent'];
+    final bestScore = lesson['bestPracticeScore'];
     return StandardRoadmapLesson(
       lessonId: _positiveInt(lesson, 'lessonId'),
       title: _string(lesson, 'title'),
@@ -160,8 +161,12 @@ class ApiStandardRoadmapRepository
       skillCode: readOptionalString(lesson, 'skillCode'),
       languageSkillName: readOptionalString(lesson, 'languageSkillName'),
       levelCode: readOptionalString(lesson, 'levelCode'),
+      topicTitle: readOptionalString(lesson, 'topicTitle'),
+      description: readOptionalString(lesson, 'description'),
+      learningObjectives: readOptionalString(lesson, 'learningObjectives'),
       hasPracticeExercise: readBoolOrFalse(lesson, 'hasPracticeExercise'),
       practicePassed: readBoolOrFalse(lesson, 'practicePassed'),
+      needsReview: readBoolOrFalse(lesson, 'needsReview'),
       isLocked: readBoolOrFalse(lesson, 'isLocked'),
       estimatedMinutes: readOptionalInt(lesson, 'estimatedMinutes') ?? 15,
       completionState:
@@ -169,6 +174,10 @@ class ApiStandardRoadmapRepository
       isRecommendedNext: readBoolOrFalse(lesson, 'isRecommendedNext'),
       isRemediation: readBoolOrFalse(lesson, 'isRemediation'),
       recommendationReason: readOptionalString(lesson, 'recommendationReason'),
+      bestPracticeScore: bestScore is num ? bestScore.toDouble() : null,
+      vocabularyCount: readIntOrZero(lesson, 'vocabularyCount'),
+      kanjiCount: readIntOrZero(lesson, 'kanjiCount'),
+      grammarCount: readIntOrZero(lesson, 'grammarCount'),
       quickCheckExerciseId: readOptionalInt(lesson, 'quickCheckExerciseId'),
       quickCheckQuestionCount:
           readIntOrZero(lesson, 'quickCheckQuestionCount'),
@@ -211,6 +220,8 @@ class ApiStandardRoadmapRepository
               : 70),
       isUnlocked: readBoolOrFalse(json, 'isUnlocked'),
       isPassed: readBoolOrFalse(json, 'isPassed'),
+      isCompleted: readBoolOrFalse(json, 'isCompleted'),
+      needsReview: readBoolOrFalse(json, 'needsReview'),
       bestScorePercent: rawBest is num ? rawBest.toDouble() : null,
       attemptCount: readIntOrZero(json, 'attemptCount'),
       status: readOptionalString(json, 'status') ?? 'Locked',
@@ -236,6 +247,7 @@ class ApiStandardRoadmapRepository
       isBridgeStage: readBoolOrFalse(json, 'isBridgeStage'),
       sortOrder: readIntOrZero(json, 'sortOrder'),
       status: readOptionalString(json, 'status') ?? 'NotStarted',
+      needsReview: readBoolOrFalse(json, 'needsReview'),
       totalLessons: readIntOrZero(json, 'totalLessons'),
       completedLessons: readIntOrZero(json, 'completedLessons'),
       estimatedMinutesTotal: readIntOrZero(json, 'estimatedMinutesTotal'),

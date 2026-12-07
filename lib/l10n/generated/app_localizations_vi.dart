@@ -165,7 +165,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get navigationPractice => 'Luyện tập';
 
   @override
-  String get navigationNotebook => 'Sổ từ';
+  String get navigationNotebook => 'Sổ tay';
 
   @override
   String get navigationProfile => 'Cá nhân';
@@ -2107,7 +2107,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get nextLessonInRoadmap => 'Bài học tiếp theo trong lộ trình';
 
   @override
-  String get lockedContentUpper => 'NỘI DUNG CÓ KHÓA TIẾN TRÌNH';
+  String get lockedContentUpper => 'NỘI DUNG ĐANG CHỜ MỞ';
 
   @override
   String get lessonLockedDefault => 'Bài học này chưa được mở.';
@@ -2158,7 +2158,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get notebookShort => 'Sổ từ';
+  String get notebookShort => 'Sổ tay';
 
   @override
   String get processingSemantics => 'Đang xử lý';
@@ -3053,8 +3053,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get homeTargetGoalTitle => 'Mục tiêu JLPT';
 
   @override
-  String get commonErrorNetwork =>
-      'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.';
+  String get commonErrorNetwork => 'Hệ thống đang tạm thời không thể kết nối.';
+
+  @override
+  String get commonErrorNoInternet => 'Vui lòng kiểm tra kết nối Internet.';
+
+  @override
+  String get commonErrorServerUnreachable =>
+      'Hệ thống đang tạm thời không thể kết nối.';
+
+  @override
+  String get commonErrorTimeout => 'Kết nối quá thời gian, vui lòng thử lại.';
 
   @override
   String get commonErrorUnauthorized =>
@@ -4138,7 +4147,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String pathVersionLabel(int version) {
-    return 'Phiên bản $version';
+    return 'Lộ trình #$version';
   }
 
   @override
@@ -4180,7 +4189,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String learningPathPreviewVersion(int version) {
-    return 'Phiên bản $version sẽ chỉ thay thế lộ trình hiện tại sau khi bạn xác nhận. Lịch sử học tập vẫn được giữ nguyên.';
+    return 'Lộ trình mới #$version sẽ chỉ thay thế lộ trình hiện tại sau khi bạn xác nhận. Lịch sử học tập vẫn được giữ nguyên.';
   }
 
   @override
@@ -5258,7 +5267,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get srsEnrollFailed => 'Không thể thêm thẻ vào SRS.';
 
   @override
-  String get notebookV3WorkspaceTab => 'Không gian V3';
+  String get notebookV3WorkspaceTab => 'Tất cả';
 
   @override
   String get notebookV3FavoritesTab => 'Yêu thích';
@@ -5270,10 +5279,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get notebookV3CollectionsTab => 'Sổ từ';
 
   @override
-  String get notebookV3QuickSave => 'Lưu nhanh';
+  String get notebookV3QuickSave => 'Ghi nhanh';
 
   @override
-  String get notebookV3SearchHint => 'Tìm thư mục, trang hoặc mục đã lưu';
+  String get notebookV3SearchHint => 'Tìm ghi chú, thư mục hoặc từ vựng';
 
   @override
   String get notebookV3NewFolder => 'Thư mục mới';
@@ -5312,7 +5321,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get textScanTakePhoto => 'Chụp ảnh';
 
   @override
-  String get aiCreditRemaining => 'Lượt AI còn lại';
+  String get aiCreditRemaining => 'Lượt luyện tập còn lại';
 
   @override
   String get homeTeacherLearningTitle => 'Học cùng Giáo viên';

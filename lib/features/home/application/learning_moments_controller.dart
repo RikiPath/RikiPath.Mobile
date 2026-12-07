@@ -65,8 +65,8 @@ LearningMomentDescriptor? describeLearningMoment(LearningMoment moment) {
       final mode = d['mode'] ?? 'activation';
       final title = switch (mode) {
         'renewal' => 'Gia hạn gói học thành công!',
-        'topup' => 'Đã bổ sung lượt AI thành công!',
-        'credit' => 'Chúc mừng! Lượt AI của bạn đã được kích hoạt',
+        'topup' => 'Đã bổ sung lượt luyện tập thành công!',
+        'credit' => 'Chúc mừng! Lượt luyện tập của bạn đã được kích hoạt',
         _ => 'Chúc mừng! Gói học của bạn đã được kích hoạt',
       };
       final description = plan.isNotEmpty

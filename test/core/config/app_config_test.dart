@@ -252,15 +252,19 @@ ENABLE_API_LOGGING=false
       },
     );
 
-    test('missing .env falls back cleanly to local-emulator defaults', () {
+    test('missing .env falls back cleanly to remote Cloudflare defaults', () {
       final config = AppConfig.resolve(
         dartDefines: const {},
         dotEnvContent: null,
       );
 
-      expect(config.environment, AppEnv.development);
-      expect(config.apiProfile, ApiProfile.localEmulator);
-      expect(config.apiBaseUrl, Uri.parse('http://10.0.2.2:5265'));
+      expect(config.environment, AppEnv.staging);
+      expect(config.apiProfile, ApiProfile.remote);
+      expect(
+        config.apiBaseUrl,
+        Uri.parse('https://meetings-vessels-towards-reading.trycloudflare.com'),
+      );
+      expect(config.configSource, 'built-in-default');
     });
   });
 }

@@ -98,8 +98,8 @@ class _AnalyticsContent extends ConsumerWidget {
       if (!context.mounted) return;
       if (isSubscriptionOrAiGateError(error)) {
         toasts.error(
-          title: 'Hết lượt chấm AI',
-          description: 'Mở Gói tự học & Lượt AI để mua thêm lượt.',
+          title: 'Hết lượt chấm bài',
+          description: 'Mở Gói học để xem hoặc mua thêm lượt.',
         );
         unawaited(context.push(AppRoutes.profileSubscriptions));
         return;
@@ -347,7 +347,7 @@ class _AnalyticsContent extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Lịch sử luyện Nói / Viết AI', style: AppTypography.cardTitle),
+                  Text('Lịch sử luyện Nói / Viết', style: AppTypography.cardTitle),
                   const SizedBox(height: 6),
                   for (final p in history!.practices.take(5))
                     Padding(

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:rikipath_mobile/core/network/media_url_resolver.dart';
+import 'package:rikipath_mobile/core/widgets/riki_audio_player.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
@@ -87,8 +89,9 @@ class _SrsV2WorkspaceViewState extends ConsumerState<SrsV2WorkspaceView> {
                     kindOverride: SrsSessionKind.scheduled,
                   ),
                 ),
-                SrsV2WorkspaceTab.cards => _CardsTab(
+                SrsV2WorkspaceTab.cards => _SrsCardsSection(
                   state: state,
+                  controller: controller,
                   onCreateCustomCard: () =>
                       _openCreateCardSheet(context, controller),
                   onToggleSuspend: controller.toggleCardSuspended,
@@ -348,7 +351,7 @@ class _SrsV2TabRow extends StatelessWidget {
   }
 }
 
-class _OverviewTab extends StatelessWidget {
+class _OverviewTab extends ConsumerWidget {
   const _OverviewTab({
     required this.state,
     required this.onSelectMode,
@@ -362,16 +365,19 @@ class _OverviewTab extends StatelessWidget {
   final VoidCallback onStart;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = state.summary;
-    return ListView(
-      key: const ValueKey<String>('srs_v2_overview_tab'),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.space4,
-        AppSpacing.space2,
-        AppSpacing.space4,
-        AppSpacing.space8,
-      ),
+    return RefreshIndicator(
+      onRefresh: () => ref.read(srsV2ControllerProvider.notifier).refresh(),
+      child: ListView(
+        key: const ValueKey<String>('srs_v2_overview_tab'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.space4,
+          AppSpacing.space2,
+          AppSpacing.space4,
+          AppSpacing.space8,
+        ),
       children: [
         RikiCard(
           borderColor: AppColors.brandBorder,
@@ -522,11 +528,12 @@ class _OverviewTab extends StatelessWidget {
           ),
         ],
       ],
+      ),
     );
   }
 }
 
-class _StudyTab extends StatelessWidget {
+class _StudyTab extends ConsumerWidget {
   const _StudyTab({
     required this.state,
     required this.typingController,
@@ -544,7 +551,8 @@ class _StudyTab extends StatelessWidget {
   final VoidCallback onStartScheduled;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final apiBaseUrl = ref.watch(mediaBaseUrlProvider);
     final session = state.activeSession;
     if (session == null || state.activeQueue.isEmpty) {
       return Center(
@@ -637,7 +645,19 @@ class _StudyTab extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.space5),
           child: Column(
             children: [
-              Text(card.cardType, style: AppTypography.badgeText),
+              Text(
+                _cardTypeLabel(card.cardType),
+                style: AppTypography.badgeText,
+              ),
+              if (card.audioUrl != null && card.audioUrl!.trim().isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.space2),
+                RikiNetworkAudioPlayer(
+                  key: ValueKey<String>('srs_v2_audio_${card.reviewCardId}'),
+                  audioUrl: card.audioUrl!,
+                  title: 'Nghe phát âm',
+                  apiBaseUrl: apiBaseUrl,
+                ),
+              ],
               const SizedBox(height: AppSpacing.space3),
               Text(
                 card.term,
@@ -732,6 +752,117 @@ class _StudyTab extends StatelessWidget {
   }
 }
 
+class _SrsCardsSection extends StatefulWidget {
+  const _SrsCardsSection({
+    required this.state,
+    required this.controller,
+    required this.onCreateCustomCard,
+    required this.onToggleSuspend,
+    required this.onDelete,
+    required this.onEnrollTemplate,
+  });
+
+  final SrsV2WorkspaceState state;
+  final SrsV2Controller controller;
+  final VoidCallback onCreateCustomCard;
+  final Future<void> Function(SrsCardItem item) onToggleSuspend;
+  final Future<void> Function(SrsCardItem item) onDelete;
+  final Future<void> Function(SrsTemplateItem template) onEnrollTemplate;
+
+  @override
+  State<_SrsCardsSection> createState() => _SrsCardsSectionState();
+}
+
+class _SrsCardsSectionState extends State<_SrsCardsSection> {
+  late final TextEditingController _searchController;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController(
+      text: widget.controller.searchQuery,
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cardsPage = widget.state.cardsPage;
+    final hasMore = cardsPage.items.length < cardsPage.totalCount;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.space4,
+            AppSpacing.space2,
+            AppSpacing.space4,
+            AppSpacing.space1,
+          ),
+          child: TextField(
+            key: const ValueKey<String>('srs_v2_cards_search_input'),
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Tìm từ vựng, Hán tự hoặc nghĩa...',
+              prefixIcon: const Icon(Icons.search_rounded),
+              isDense: true,
+              suffixIcon: _searchController.text.trim().isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {});
+                        unawaited(widget.controller.searchCards(''));
+                      },
+                    )
+                  : null,
+            ),
+            onSubmitted: (value) =>
+                unawaited(widget.controller.searchCards(value)),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: widget.controller.refresh,
+            child: _CardsTab(
+              state: widget.state,
+              onCreateCustomCard: widget.onCreateCustomCard,
+              onToggleSuspend: widget.onToggleSuspend,
+              onDelete: widget.onDelete,
+              onEnrollTemplate: widget.onEnrollTemplate,
+            ),
+          ),
+        ),
+        if (hasMore)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.space4,
+                AppSpacing.space1,
+                AppSpacing.space4,
+                AppSpacing.space2,
+              ),
+              child: RikiSecondaryButton(
+                key: const ValueKey<String>('srs_v2_cards_load_more'),
+                label:
+                    'Tải thêm thẻ (${cardsPage.items.length}/${cardsPage.totalCount})',
+                onPressed: widget.state.isBusy
+                    ? null
+                    : () => unawaited(widget.controller.loadMoreCards()),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _CardsTab extends StatelessWidget {
   const _CardsTab({
     required this.state,
@@ -751,6 +882,7 @@ class _CardsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       key: const ValueKey<String>('srs_v2_cards_tab'),
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.space4,
         AppSpacing.space2,
@@ -776,7 +908,9 @@ class _CardsTab extends StatelessWidget {
                       child: Text(item.term, style: AppTypography.cardTitle),
                     ),
                     RikiStatusBadge(
-                      label: item.isSuspended ? 'Tạm dừng' : item.learningState,
+                      label: item.isSuspended
+                          ? 'Tạm dừng'
+                          : _learningStateLabel(item.learningState),
                       tone: item.isSuspended
                           ? RikiStatusTone.warning
                           : RikiStatusTone.brand,
@@ -838,10 +972,24 @@ class _CardsTab extends StatelessWidget {
                       ],
                     ),
                   ),
-                  OutlinedButton(
-                    onPressed: () => unawaited(onEnrollTemplate(tpl)),
-                    child: Text(context.l10n.srsAddToReview),
-                  ),
+                  if (tpl.alreadyEnrolled ||
+                      tpl.existingReviewCardId != null ||
+                      state.cardsPage.items.any(
+                        (c) =>
+                            c.term.trim().toLowerCase() ==
+                            tpl.frontText.trim().toLowerCase(),
+                      ))
+                    const RikiStatusBadge(
+                      label: 'Đã thêm',
+                      tone: RikiStatusTone.success,
+                    )
+                  else
+                    OutlinedButton(
+                      onPressed: state.isBusy
+                          ? null
+                          : () => unawaited(onEnrollTemplate(tpl)),
+                      child: Text(context.l10n.srsAddToReview),
+                    ),
                 ],
               ),
             ),
@@ -852,6 +1000,23 @@ class _CardsTab extends StatelessWidget {
     );
   }
 }
+
+String _cardTypeLabel(String raw) => switch (raw.trim().toLowerCase()) {
+  'vocabulary' || 'vocab' => 'Từ vựng',
+  'kanji' => 'Hán tự',
+  'grammar' => 'Ngữ pháp',
+  'custom' => 'Thẻ cá nhân',
+  _ => raw,
+};
+
+String _learningStateLabel(String raw) => switch (raw.trim().toLowerCase()) {
+  'new' => 'Mới',
+  'learning' => 'Đang học',
+  'relearning' => 'Ôn lại',
+  'review' => 'Đang ôn',
+  'mastered' => 'Thành thạo',
+  _ => raw,
+};
 
 String _modeLabel(BuildContext context, SrsStudyMode mode) => switch (mode) {
   SrsStudyMode.flip => context.l10n.srsV2ModeFlip,

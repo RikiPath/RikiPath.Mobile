@@ -279,8 +279,8 @@ class _ProfileSuccessViewState extends ConsumerState<_ProfileSuccessView>
               ProfileActionTile(
                 key: const ValueKey<String>('profile_subscriptions_action'),
                 icon: Icons.workspace_premium_outlined,
-                title: 'Gói tự học & Lượt AI',
-                subtitle: 'Xem lượt AI còn lại, gia hạn hoặc mua gói học',
+                title: 'Gói học & Quyền lợi',
+                subtitle: 'Xem quyền lợi gói học, gia hạn hoặc đăng ký mới',
                 onTap: () => context.push(AppRoutes.profileSubscriptions),
               ),
               ProfileActionTile(

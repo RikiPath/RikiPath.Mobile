@@ -1,3 +1,5 @@
+import 'package:rikipath_mobile/features/learning/domain/lesson.dart';
+
 class LessonPracticeExercise {
   const LessonPracticeExercise({
     required this.id,
@@ -59,6 +61,40 @@ class LessonPracticeAttempt {
   final bool resumed;
 }
 
+class LessonPracticeQuestionResult {
+  const LessonPracticeQuestionResult({
+    required this.questionId,
+    required this.questionText,
+    required this.isCorrect,
+    this.selectedOptionText,
+    this.correctOptionText,
+    this.explanation,
+  });
+
+  final int questionId;
+  final String questionText;
+  final bool isCorrect;
+  final String? selectedOptionText;
+  final String? correctOptionText;
+  final String? explanation;
+}
+
+class LessonPracticeProgression {
+  const LessonPracticeProgression({
+    required this.milestone,
+    this.nextLessonId,
+    this.nextLessonTitle,
+    this.nextStageId,
+    this.checkpointExerciseId,
+  });
+
+  final String milestone;
+  final int? nextLessonId;
+  final String? nextLessonTitle;
+  final int? nextStageId;
+  final int? checkpointExerciseId;
+}
+
 class LessonPracticeResult {
   const LessonPracticeResult({
     required this.attemptId,
@@ -67,6 +103,13 @@ class LessonPracticeResult {
     required this.gradedQuestions,
     required this.totalQuestions,
     this.passed,
+    this.needsReview = false,
+    this.unlocksNextLearningPathDay = false,
+    this.weakAreas = const <String>[],
+    this.nextRecommendation,
+    this.questionResults = const <LessonPracticeQuestionResult>[],
+    this.reviewVocabularySuggestions = const <LessonSrsSuggestion>[],
+    this.progression,
   });
 
   final int attemptId;
@@ -75,6 +118,13 @@ class LessonPracticeResult {
   final int gradedQuestions;
   final int totalQuestions;
   final bool? passed;
+  final bool needsReview;
+  final bool unlocksNextLearningPathDay;
+  final List<String> weakAreas;
+  final String? nextRecommendation;
+  final List<LessonPracticeQuestionResult> questionResults;
+  final List<LessonSrsSuggestion> reviewVocabularySuggestions;
+  final LessonPracticeProgression? progression;
 }
 
 abstract interface class LessonPracticeRepository {
@@ -83,6 +133,22 @@ abstract interface class LessonPracticeRepository {
   Future<LessonPracticeAttempt> start(int exerciseId);
 
   Future<LessonPracticeResult> submit({
+    required int attemptId,
+    required Map<int, int> selectedOptionIds,
+    required Map<int, String> textAnswers,
+  });
+}
+
+abstract interface class LessonPracticeV2Repository {
+  Future<List<LessonPracticeExercise>> loadForLessonV2(int lessonId);
+
+  Future<LessonPracticeAttempt> startV2(
+    int exerciseId, {
+    bool fromCatalog = false,
+    String? skill,
+  });
+
+  Future<LessonPracticeResult> submitV2({
     required int attemptId,
     required Map<int, int> selectedOptionIds,
     required Map<int, String> textAnswers,

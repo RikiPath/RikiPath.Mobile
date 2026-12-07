@@ -13,13 +13,17 @@ void main() async {
   String? dotEnvContent;
   try {
     dotEnvContent = await rootBundle.loadString('.env');
-  } catch (_) {
+  } catch (error) {
     dotEnvContent = null;
+    debugPrint('[AppConfig] .env asset could not be loaded ($error).');
   }
   final appConfig = AppConfig.fromEnvironmentAndDotEnv(dotEnvContent);
+  final modeLabel =
+      appConfig.apiProfile == ApiProfile.remote ? 'REMOTE' : 'LOCAL';
   debugPrint(
-    '[AppConfig] env=${appConfig.environment.name} '
-    'profile=${appConfig.apiProfile.name} baseUrl=${appConfig.apiBaseUrl}',
+    '[AppConfig] mode=$modeLabel env=${appConfig.environment.name} '
+    'profile=${appConfig.apiProfile.name} source=${appConfig.configSource} '
+    'baseUrl=${appConfig.apiBaseUrl}',
   );
 
   try {

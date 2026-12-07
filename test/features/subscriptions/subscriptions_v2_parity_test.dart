@@ -13,10 +13,12 @@ import 'package:rikipath_mobile/features/home/data/sidebar_counters_repository.d
 import 'package:rikipath_mobile/features/home/domain/learning_moment.dart';
 import 'package:rikipath_mobile/features/home/domain/sidebar_counters.dart';
 import 'package:rikipath_mobile/features/subscriptions/application/subscription_controller.dart';
+import 'package:rikipath_mobile/features/subscriptions/data/pending_payment_store.dart';
 import 'package:rikipath_mobile/features/subscriptions/data/subscription_repository.dart';
 import 'package:rikipath_mobile/features/subscriptions/domain/subscription_models.dart';
 import 'package:rikipath_mobile/features/subscriptions/presentation/subscriptions_screen.dart';
 import 'package:rikipath_mobile/l10n/generated/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/test_auth_session.dart';
 
@@ -210,6 +212,49 @@ class _LegacyOnlySubRepository implements SubscriptionRepository {
       const SubscriptionCheckoutResult(purchaseId: 1, checkoutUrl: '');
 }
 
+/// Same fixtures, but the plan never expires (Backend sentinel 2100-01-01)
+/// and carries bonus credits from older packages.
+class _UnlimitedAccessSubscriptionApiClient
+    extends _RecordingSubscriptionApiClient {
+  @override
+  Future<Response<T>> get<T>(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+    CancelToken? cancelToken,
+  }) async {
+    if (path == '/api/subscriptions/me') {
+      calls.add(_SubCall('GET', path, queryParameters));
+      return _ok(path, <String, Object?>{
+        'active': true,
+        'planName': 'Gói Tự học Plus',
+        'speaking': true,
+        'writing': false,
+        'aiGradingUsesRemaining': 8,
+        'speakingUsesRemaining': 0,
+        'writingUsesRemaining': 4,
+        'learningPathUsesRemaining': 3,
+        'selfStudyDaysRemaining': 27000,
+        'selfStudyExpiresAt': '2100-01-01T00:00:00Z',
+        'legacyAiBalances': <Object?>[
+          <String, Object?>{
+            'category': 'speaking',
+            'label': 'Gói luyện nói trước đây',
+            'remaining': 5,
+          },
+        ],
+        'purchases': const <Object?>[],
+      });
+    }
+    return super.get<T>(
+      path,
+      queryParameters: queryParameters,
+      options: options,
+      cancelToken: cancelToken,
+    );
+  }
+}
+
 void main() {
   group('Subscriptions V2 Wallet, History Pagination & Moments parity', () {
     test(
@@ -300,11 +345,14 @@ void main() {
           find.byKey(const Key('subscription_ai_wallet_summary')),
           findsOneWidget,
         );
-        expect(find.textContaining('Ví lượt AI · 15+ lượt'), findsOneWidget);
-        expect(find.text('Chấm AI: 8 lượt'), findsOneWidget);
-        expect(find.text('Luyện nói AI: Mở'), findsOneWidget);
-        expect(find.text('Luyện viết AI: 4 lượt'), findsOneWidget);
-        expect(find.text('Lộ trình AI: 3 lượt'), findsOneWidget);
+        expect(find.textContaining('Lượt AI còn lại ·'), findsOneWidget);
+        expect(find.text('Chấm bài: 8 lượt'), findsOneWidget);
+        expect(find.text('Luyện nói: Mở'), findsOneWidget);
+        expect(find.text('Luyện viết: 4 lượt'), findsOneWidget);
+        expect(
+          find.text('Lộ trình cá nhân hóa: 3 lượt'),
+          findsOneWidget,
+        );
 
         final loadMoreBtn = find.byKey(const Key('sub_history_load_more_button'));
         await tester.dragUntilVisible(
@@ -340,6 +388,116 @@ void main() {
     );
 
     testWidgets(
+      'Phone layout shows plan tabs, quota bento grid and a filterable history sheet',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final client = _UnlimitedAccessSubscriptionApiClient();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authSessionControllerProvider.overrideWith(
+                (_) => createTestAuthSession(),
+              ),
+              apiClientProvider.overrideWithValue(client),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('vi'),
+              home: const SubscriptionsScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Gói học của tôi'), findsOneWidget);
+        expect(find.byKey(const Key('subscription_tab_current')), findsOneWidget);
+        expect(find.byKey(const Key('subscription_access_card')), findsOneWidget);
+        expect(
+          find.text('Hạn dùng: Không giới hạn thời gian'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('2100'), findsNothing);
+        expect(find.textContaining('2099'), findsNothing);
+
+        expect(find.text('Quyền lợi gói học của bạn'), findsOneWidget);
+        Finder quota(String key, String text) => find.descendant(
+          of: find.byKey(Key(key)),
+          matching: find.text(text),
+        );
+        // Like Web: one shared AI wallet plus the credit price of each AI tool.
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('subscription_quota_ai_grading')),
+            matching: find.textContaining('Còn '),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          quota('subscription_quota_speaking', '1 lượt AI / lần'),
+          findsOneWidget,
+        );
+        expect(
+          quota('subscription_quota_writing', '1 lượt AI / lần'),
+          findsOneWidget,
+        );
+        expect(
+          quota('subscription_quota_learning_path', '1 lượt AI / lần'),
+          findsOneWidget,
+        );
+        expect(find.text('Tự do luyện tập'), findsNothing);
+        // The desktop dropdown grid is not used on phones.
+        expect(find.byKey(const Key('sub_history_status_filter')), findsNothing);
+
+        // Bonus credits stay folded until requested.
+        expect(find.text('Gói luyện nói trước đây'), findsNothing);
+        await tester.ensureVisible(
+          find.byKey(const Key('subscription_legacy_toggle')),
+        );
+        await tester.tap(find.byKey(const Key('subscription_legacy_toggle')));
+        await tester.pumpAndSettle();
+        expect(find.text('Gói luyện nói trước đây'), findsOneWidget);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('subscription_open_store_button')),
+        );
+        await tester.tap(find.byKey(const Key('subscription_open_store_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Gói Tự học JLPT N3'), findsOneWidget);
+        expect(find.byKey(const Key('subscription_access_card')), findsNothing);
+
+        await tester.tap(find.byKey(const Key('subscription_history_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Lịch sử mua gói'), findsOneWidget);
+        expect(find.byKey(const ValueKey('sub_history_item_801')), findsOneWidget);
+
+        final speakingChip = find.byKey(
+          const ValueKey('sub_history_category_speaking'),
+        );
+        await tester.ensureVisible(speakingChip);
+        await tester.pumpAndSettle();
+        await tester.tap(speakingChip);
+        await tester.pumpAndSettle();
+        expect(
+          client.calls.any(
+            (c) =>
+                c.path == '/api/subscriptions/history' &&
+                c.queryParameters?['category'] == 'speaking',
+          ),
+          isTrue,
+        );
+        expect(find.text('Gói Luyện nói AI 20'), findsOneWidget);
+        expect(find.byKey(const ValueKey('sub_history_item_801')), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'SubscriptionsScreen falls back to access.purchases when SubscriptionV2Repository is absent',
       (tester) async {
         await tester.pumpWidget(
@@ -367,10 +525,182 @@ void main() {
           find.byKey(const Key('subscription_ai_wallet_summary')),
           findsOneWidget,
         );
-        expect(find.text('Ví lượt AI · 11 lượt'), findsOneWidget);
+        expect(find.textContaining('Lượt AI còn lại ·'), findsOneWidget);
         expect(find.byKey(const Key('sub_history_status_all')), findsNothing);
         expect(find.text('Gói Legacy Fallback'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'SubscriptionsScreen groups 3 canonical plan categories, filters retired plans, and requires confirmation sheet before checkout',
+      (tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final repo = _GroupedCheckoutSubRepository();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authSessionControllerProvider.overrideWith(
+                (_) => createTestAuthSession(),
+              ),
+              subscriptionRepositoryProvider.overrideWithValue(repo),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('vi'),
+              home: const SubscriptionsScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('plan_group_self_study')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('plan_group_ai_pack')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('plan_group_combo')), findsOneWidget);
+        expect(find.text('Gói Cũ Ngừng Bán'), findsNothing);
+
+        final buyBtn = find.byKey(const ValueKey<String>('buy_subscription_10'));
+        await tester.dragUntilVisible(
+          buyBtn,
+          find.byType(Scrollable).first,
+          const Offset(0, -250),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(buyBtn);
+        await tester.pumpAndSettle();
+
+        // Confirmation sheet opened; purchasePlan not called yet.
+        expect(repo.purchasedIds, isEmpty);
+        expect(
+          find.byKey(const ValueKey<String>('confirm_purchase_btn_10')),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey<String>('confirm_purchase_btn_10')),
+        );
+        await tester.pumpAndSettle();
+        expect(repo.purchasedIds, <int>[10]);
+      },
+    );
+
+    testWidgets(
+      'PendingPaymentStore isolates pending purchaseId per user and SubscriptionsScreen reconciles initialPurchaseId on restart',
+      (tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        await PendingPaymentStore.save(
+          42,
+          const PendingPaymentRecord(
+            purchaseId: 777,
+            checkoutUrl: 'https://pay.test/777',
+            planId: 10,
+            planName: 'Gói Tự học 3 tháng',
+          ),
+        );
+        expect((await PendingPaymentStore.load(42))?.purchaseId, 777);
+        expect(await PendingPaymentStore.load(99), isNull);
+
+        final repo = _GroupedCheckoutSubRepository();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authSessionControllerProvider.overrideWith(
+                (_) => createTestAuthSession(userId: 42),
+              ),
+              subscriptionRepositoryProvider.overrideWithValue(repo),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('vi'),
+              home: const SubscriptionsScreen(initialPurchaseId: 777),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(repo.checkedPurchaseIds, contains(777));
+        expect(await PendingPaymentStore.load(42), isNull);
+      },
+    );
   });
+}
+
+class _GroupedCheckoutSubRepository implements SubscriptionRepository {
+  final List<int> purchasedIds = <int>[];
+  final List<int> checkedPurchaseIds = <int>[];
+
+  @override
+  Future<String> checkPurchaseStatus(int purchaseId) async {
+    checkedPurchaseIds.add(purchaseId);
+    return 'Paid';
+  }
+
+  @override
+  Future<StudyAccessStatus> fetchMyAccess() async => const StudyAccessStatus(
+    active: false,
+    speaking: false,
+    writing: false,
+    aiGradingUsesRemaining: 0,
+    speakingUsesRemaining: 0,
+    writingUsesRemaining: 0,
+    learningPathUsesRemaining: 0,
+    purchases: <PurchasedSubscriptionRecord>[],
+  );
+
+  @override
+  Future<List<SubscriptionPlanOffer>> fetchPlans() async => const <SubscriptionPlanOffer>[
+    SubscriptionPlanOffer(
+      id: 10,
+      name: 'Gói Tự học 3 tháng',
+      description: 'Mở toàn bộ bài học lộ trình',
+      price: 299000,
+      durationDays: 90,
+      aiUses: 0,
+      isPopular: false,
+      kind: 'self_study',
+      features: <String>['Truy cập toàn bộ chặng học', 'Bài luyện tập theo bài'],
+    ),
+    SubscriptionPlanOffer(
+      id: 20,
+      name: 'Gói Luyện tập 20 lượt',
+      description: 'Luyện nói, viết và chấm bài',
+      price: 99000,
+      durationDays: 30,
+      aiUses: 20,
+      isPopular: false,
+      kind: 'ai_pack',
+    ),
+    SubscriptionPlanOffer(
+      id: 30,
+      name: 'Gói Toàn diện 6 tháng',
+      description: 'Tự học + luyện tập nâng cao',
+      price: 599000,
+      durationDays: 180,
+      aiUses: 40,
+      isPopular: true,
+      kind: 'combo',
+    ),
+    SubscriptionPlanOffer(
+      id: 99,
+      name: 'Gói Cũ Ngừng Bán',
+      description: 'Đã ngừng',
+      price: 50000,
+      durationDays: 30,
+      aiUses: 5,
+      isPopular: false,
+      kind: 'mentor',
+    ),
+  ];
+
+  @override
+  Future<SubscriptionCheckoutResult> purchasePlan(int planId) async {
+    purchasedIds.add(planId);
+    return SubscriptionCheckoutResult(
+      purchaseId: 800 + planId,
+      checkoutUrl: 'https://pay.test/${800 + planId}',
+    );
+  }
 }

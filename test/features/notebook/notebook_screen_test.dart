@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
-import 'package:rikipath_mobile/core/widgets/riki_bottom_navigation_bar.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_3d_icon.dart';
 import 'package:rikipath_mobile/features/auth/application/auth_session_controller.dart';
 import 'package:rikipath_mobile/features/auth/presentation/login_screen.dart';
@@ -26,6 +25,7 @@ import 'package:rikipath_mobile/l10n/generated/app_localizations_ja.dart';
 import 'package:rikipath_mobile/l10n/generated/app_localizations_vi.dart';
 
 import '../../support/test_auth_session.dart';
+import '../../support/shell_navigation_expectations.dart';
 
 void main() {
   test('Notebook detail route stays under the Notebook shell branch', () {
@@ -47,10 +47,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NotebookScreen), findsOneWidget);
-    final navigation = tester.widget<RikiBottomNavigationBar>(
-      find.byType(RikiBottomNavigationBar),
-    );
-    expect(navigation.selectedIndex, 3);
+    expectShellBranch(tester, 3);
   });
 
   testWidgets('unauthenticated Notebook access redirects to login', (
@@ -401,10 +398,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NotebookEntryDetailScreen), findsOneWidget);
-    final navigation = tester.widget<RikiBottomNavigationBar>(
-      find.byType(RikiBottomNavigationBar),
-    );
-    expect(navigation.selectedIndex, 3);
+    expectShellBranch(tester, 3);
   });
 
   testWidgets('remove confirmation deletes a saved entry', (tester) async {

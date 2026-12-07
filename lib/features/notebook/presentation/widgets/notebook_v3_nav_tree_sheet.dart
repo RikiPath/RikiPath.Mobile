@@ -9,9 +9,12 @@ import 'package:rikipath_mobile/features/notebook/application/notebook_v3_contro
 import 'package:rikipath_mobile/features/notebook/domain/notebook_v3.dart';
 import 'package:rikipath_mobile/features/notebook/presentation/widgets/notebook_v3_modals.dart';
 
+/// [onSelectPage] (tùy chọn) thay việc chọn trang tại chỗ — giao diện điện
+/// thoại dùng nó để mở trình soạn toàn màn hình sau khi sheet đã đóng.
 Future<void> showNotebookV3NavTreeSheet(
   BuildContext context, {
   ValueChanged<String>? onSubmitSearch,
+  ValueChanged<int>? onSelectPage,
 }) async {
   await showModalBottomSheet<void>(
     context: context,
@@ -20,15 +23,19 @@ Future<void> showNotebookV3NavTreeSheet(
     showDragHandle: true,
     builder: (_) => FractionallySizedBox(
       heightFactor: 0.88,
-      child: _NotebookV3NavTreeSheet(onSubmitSearch: onSubmitSearch),
+      child: _NotebookV3NavTreeSheet(
+        onSubmitSearch: onSubmitSearch,
+        onSelectPage: onSelectPage,
+      ),
     ),
   );
 }
 
 class _NotebookV3NavTreeSheet extends ConsumerStatefulWidget {
-  const _NotebookV3NavTreeSheet({this.onSubmitSearch});
+  const _NotebookV3NavTreeSheet({this.onSubmitSearch, this.onSelectPage});
 
   final ValueChanged<String>? onSubmitSearch;
+  final ValueChanged<int>? onSelectPage;
 
   @override
   ConsumerState<_NotebookV3NavTreeSheet> createState() =>
@@ -51,6 +58,11 @@ class _NotebookV3NavTreeSheetState
     int? id,
   }) {
     Navigator.of(context).pop();
+    final onSelectPage = widget.onSelectPage;
+    if (view == NotebookV3ViewKind.page && id != null && onSelectPage != null) {
+      onSelectPage(id);
+      return;
+    }
     unawaited(controller.selectView(view, id: id));
   }
 
@@ -76,7 +88,7 @@ class _NotebookV3NavTreeSheetState
             children: [
               Expanded(
                 child: Text(
-                  'Cây sổ tay',
+                  'Chọn thư mục',
                   style: AppTypography.sectionTitle,
                 ),
               ),

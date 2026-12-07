@@ -32,6 +32,8 @@ class SessionResetService {
     'r3_fixture_notebook_',
     'r3_practice_session_',
     'lesson_notes_',
+    'lesson_resume_',
+    'pending_study_purchase_',
     'auth.mentor_application_intent',
   ];
 

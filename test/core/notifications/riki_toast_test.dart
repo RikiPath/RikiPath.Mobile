@@ -9,13 +9,12 @@ import 'package:rikipath_mobile/core/widgets/riki_learner_header.dart';
 import 'package:rikipath_mobile/core/widgets/riki_toast_host.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_app_header.dart';
 import 'package:rikipath_mobile/core/widgets/sakura_glass_notification.dart';
-import 'package:rikipath_mobile/core/widgets/sakura_loading.dart';
 import 'package:rikipath_mobile/features/notifications/application/notification_controller.dart';
 import 'package:rikipath_mobile/features/notifications/domain/app_notification.dart';
 import 'package:rikipath_mobile/features/notifications/domain/notification_repository.dart';
 
 void main() {
-  testWidgets('success toast renders the unified Sakura Glass treatment', (
+  testWidgets('success toast renders the compact white toast surface', (
     tester,
   ) async {
     final container = await _pumpToastApp(tester);
@@ -34,11 +33,6 @@ void main() {
     expect(card, findsOneWidget);
     expect(find.text(l10n.toastProfileUpdateSuccessTitle), findsOneWidget);
 
-    final backdrop = tester.widget<BackdropFilter>(
-      find.descendant(of: card, matching: find.byType(BackdropFilter)),
-    );
-    expect(backdrop, isNotNull);
-
     final surface = tester.widget<DecoratedBox>(
       find.descendant(
         of: card,
@@ -51,15 +45,15 @@ void main() {
     expect(box.border?.top.color, SakuraGlassNotificationTokens.glassBorder);
     expect(
       (box.borderRadius! as BorderRadius).topLeft.x,
-      inInclusiveRange(20, 24),
+      SakuraGlassNotificationTokens.borderRadius,
     );
 
-    final emblemPaint = tester.widget<CustomPaint>(
+    final badge = tester.widget<Container>(
       find.byKey(const ValueKey<String>('riki_toast_icon_success')),
     );
     expect(
-      (emblemPaint.painter! as SakuraGlassBlossomPainter).type,
-      RikiToastType.success,
+      (badge.decoration! as BoxDecoration).color,
+      SakuraGlassNotificationTokens.successBadge,
     );
 
     final titleText = tester.widget<Text>(
@@ -67,14 +61,14 @@ void main() {
     );
     final descText = tester.widget<Text>(find.text(l10n.profileUpdateSuccess));
     expect(titleText.style?.color, SakuraGlassNotificationTokens.titleColor);
-    expect(titleText.style?.fontWeight, FontWeight.w700);
+    expect(titleText.style?.fontWeight, FontWeight.w600);
     expect(
       descText.style?.color,
       SakuraGlassNotificationTokens.descriptionColor,
     );
   });
 
-  testWidgets('all six notification states share the unified Sakura Glass surface and differ only in emblem glyph and copy', (
+  testWidgets('all six notification states share the unified white surface and differ by status badge and copy', (
     tester,
   ) async {
     final container = await _pumpToastApp(tester);
@@ -100,10 +94,6 @@ void main() {
 
       final card = find.byKey(ValueKey<String>('riki_toast_${type.name}'));
       expect(card, findsOneWidget);
-      expect(
-        find.descendant(of: card, matching: find.byType(BackdropFilter)),
-        findsOneWidget,
-      );
 
       final surface = tester.widget<DecoratedBox>(
         find.descendant(
@@ -117,22 +107,22 @@ void main() {
       expect(box.border?.top.color, SakuraGlassNotificationTokens.glassBorder);
       expect(
         (box.borderRadius! as BorderRadius).topLeft.x,
-        inInclusiveRange(20, 24),
+        SakuraGlassNotificationTokens.borderRadius,
       );
 
       if (type == RikiToastType.loading) {
         expect(
           find.descendant(
             of: find.byKey(const ValueKey<String>('riki_toast_icon_loading')),
-            matching: find.byType(SakuraLoadingIndicator),
+            matching: find.byType(CircularProgressIndicator),
           ),
           findsOneWidget,
         );
       } else {
-        final blossom = tester.widget<CustomPaint>(
+        expect(
           find.byKey(ValueKey<String>('riki_toast_icon_${type.name}')),
+          findsOneWidget,
         );
-        expect((blossom.painter! as SakuraGlassBlossomPainter).type, type);
       }
 
       container.read(rikiToastServiceProvider.notifier).dismiss(id);
@@ -170,7 +160,6 @@ void main() {
     await tester.pump();
 
     expect(find.byType(SakuraGlassNotification), findsOneWidget);
-    expect(find.byType(BackdropFilter), findsOneWidget);
     expect(find.text('Xác nhận đổi lịch'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey<String>('standalone_close')));
     expect(closed, isTrue);

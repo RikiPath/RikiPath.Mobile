@@ -1,10 +1,16 @@
+import 'package:rikipath_mobile/core/errors/api_error.dart';
 import 'package:rikipath_mobile/core/network/api_client.dart';
+import 'package:rikipath_mobile/core/network/json_read_helpers.dart';
 import 'package:rikipath_mobile/features/learning/data/learning_api_paths.dart';
+import 'package:rikipath_mobile/features/learning/domain/lesson.dart';
 import 'package:rikipath_mobile/features/learning/domain/lesson_practice.dart';
 
-/// Sử dụng API PracticeExercise hiện có và PracticeExercises V2 cho checkpoint / assessment roadmap.
+/// Sử dụng PracticeExercises V2 (/api/practice-exercises/*) với fallback V1 khi cần.
 class ApiLessonPracticeRepository
-    implements LessonPracticeRepository, CheckpointPracticeRepository {
+    implements
+        LessonPracticeRepository,
+        LessonPracticeV2Repository,
+        CheckpointPracticeRepository {
   const ApiLessonPracticeRepository(this._client);
 
   final ApiClient _client;
@@ -18,9 +24,39 @@ class ApiLessonPracticeRepository
   }
 
   @override
+  Future<List<LessonPracticeExercise>> loadForLessonV2(int lessonId) async {
+    try {
+      final response = await _client.get<Object?>(
+        LearningApiPaths.v2LessonExercises(lessonId),
+      );
+      final parsed = _parseExercises(response.data, expectedLessonId: lessonId);
+      if (parsed.isNotEmpty) return parsed;
+    } on NotFoundError {
+      // Fallback below.
+    }
+    return loadForLesson(lessonId);
+  }
+
+  @override
   Future<LessonPracticeAttempt> start(int exerciseId) async {
     final response = await _client.post<Object?>(
       '/api/PracticeExercise/$exerciseId/start',
+    );
+    return _parseAttempt(response.data, expectedExerciseId: exerciseId);
+  }
+
+  @override
+  Future<LessonPracticeAttempt> startV2(
+    int exerciseId, {
+    bool fromCatalog = false,
+    String? skill,
+  }) async {
+    final response = await _client.post<Object?>(
+      LearningApiPaths.startV2ExerciseAttempt(exerciseId),
+      queryParameters: <String, Object?>{
+        if (fromCatalog) 'fromCatalog': true,
+        if (skill != null && skill.isNotEmpty) 'skill': skill,
+      },
     );
     return _parseAttempt(response.data, expectedExerciseId: exerciseId);
   }
@@ -33,6 +69,19 @@ class ApiLessonPracticeRepository
   }) async {
     final response = await _client.post<Object?>(
       '/api/PracticeExercise/attempt/$attemptId/submit',
+      data: _submitPayload(selectedOptionIds, textAnswers),
+    );
+    return _parseResult(response.data, expectedAttemptId: attemptId);
+  }
+
+  @override
+  Future<LessonPracticeResult> submitV2({
+    required int attemptId,
+    required Map<int, int> selectedOptionIds,
+    required Map<int, String> textAnswers,
+  }) async {
+    final response = await _client.post<Object?>(
+      LearningApiPaths.submitV2ExerciseAttempt(attemptId),
       data: _submitPayload(selectedOptionIds, textAnswers),
     );
     return _parseResult(response.data, expectedAttemptId: attemptId);
@@ -230,6 +279,73 @@ class ApiLessonPracticeRepository
   }) {
     final json = _object(_result(body));
     final scorePercent = _number(json, 'scorePercent');
+    final rawWeak = json['weakAreas'];
+    final weakAreas = rawWeak is List<Object?>
+        ? rawWeak.whereType<String>().toList(growable: false)
+        : const <String>[];
+    final rawQuestionResults = json['questionResults'];
+    final questionResults = <LessonPracticeQuestionResult>[
+      if (rawQuestionResults is List<Object?>)
+        for (final item in rawQuestionResults)
+          if (item is Map)
+            () {
+              final q = _object(item);
+              return LessonPracticeQuestionResult(
+                questionId: readIntOrZero(q, 'questionId'),
+                questionText: readStringOrEmpty(q, 'questionText'),
+                isCorrect: readBoolOrFalse(q, 'isCorrect'),
+                selectedOptionText: _optionalString(q, 'selectedOptionText'),
+                correctOptionText: _optionalString(q, 'correctOptionText'),
+                explanation: _optionalString(q, 'explanation'),
+              );
+            }(),
+    ];
+    final rawSuggestions = json['reviewVocabularySuggestions'];
+    final suggestions = <LessonSrsSuggestion>[
+      if (rawSuggestions is List<Object?>)
+        for (final item in rawSuggestions)
+          if (item is Map)
+            () {
+              final s = _object(item);
+              return LessonSrsSuggestion(
+                suggestedKey: readStringOrEmpty(s, 'suggestedKey'),
+                cardType: readOptionalString(s, 'cardType') ?? 'Vocabulary',
+                sourceType: readOptionalString(s, 'sourceType') ?? 'Lesson',
+                sourceId: readOptionalInt(s, 'sourceId'),
+                lessonId: readOptionalInt(s, 'lessonId'),
+                vocabularyId: readOptionalInt(s, 'vocabularyId'),
+                kanjiId: readOptionalInt(s, 'kanjiId'),
+                grammarPatternId: readOptionalInt(s, 'grammarPatternId'),
+                srsCardTemplateId: readOptionalInt(s, 'srsCardTemplateId'),
+                jlptLevel: readOptionalString(s, 'jlptLevel'),
+                frontText: readStringOrEmpty(s, 'frontText'),
+                backText: readStringOrEmpty(s, 'backText'),
+                reading: readOptionalString(s, 'reading'),
+                meaning: readOptionalString(s, 'meaning'),
+                exampleSentence: readOptionalString(s, 'exampleSentence'),
+                exampleMeaning: readOptionalString(s, 'exampleMeaning'),
+                audioUrl: readOptionalString(s, 'audioUrl'),
+                sourceLabel: readOptionalString(s, 'sourceLabel'),
+                alreadyEnrolled: readBoolOrFalse(s, 'alreadyEnrolled'),
+                existingReviewCardId: readOptionalInt(
+                  s,
+                  'existingReviewCardId',
+                ),
+              );
+            }(),
+    ];
+    final rawProg = json['progression'];
+    LessonPracticeProgression? progression;
+    if (rawProg is Map) {
+      final p = _object(rawProg);
+      progression = LessonPracticeProgression(
+        milestone: readOptionalString(p, 'milestone') ?? 'NONE',
+        nextLessonId: readOptionalInt(p, 'nextLessonId'),
+        nextLessonTitle: readOptionalString(p, 'nextLessonTitle'),
+        nextStageId: readOptionalInt(p, 'nextStageId'),
+        checkpointExerciseId: readOptionalInt(p, 'checkpointExerciseId'),
+      );
+    }
     final result = LessonPracticeResult(
       attemptId: _positiveInt(json, 'attemptId'),
       scorePercent: scorePercent,
@@ -239,6 +355,20 @@ class ApiLessonPracticeRepository
           : _nonNegativeInt(json, 'totalQuestions'),
       totalQuestions: _nonNegativeInt(json, 'totalQuestions'),
       passed: json['passed'] is bool ? json['passed']! as bool : null,
+      needsReview: readBoolOrFalse(json, 'needsReview'),
+      unlocksNextLearningPathDay: readBoolOrFalse(
+        json,
+        'unlocksNextLearningPathDay',
+      ),
+      weakAreas: weakAreas,
+      nextRecommendation: _optionalString(json, 'nextRecommendation'),
+      questionResults: List<LessonPracticeQuestionResult>.unmodifiable(
+        questionResults,
+      ),
+      reviewVocabularySuggestions: List<LessonSrsSuggestion>.unmodifiable(
+        suggestions,
+      ),
+      progression: progression,
     );
     if (result.attemptId != expectedAttemptId) {
       throw const FormatException(

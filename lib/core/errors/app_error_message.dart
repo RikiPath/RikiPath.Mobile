@@ -19,7 +19,6 @@ String appErrorMessage(
   String? fallback,
 }) {
   if (error is DioException) {
-    if (_isConnectivityFailure(error)) return l10n.commonErrorNetwork;
     return appErrorMessage(
       const ApiErrorMapper().fromDioException(error),
       l10n,
@@ -37,26 +36,26 @@ String appErrorMessage(
   }
 
   return switch (error) {
-    NetworkError() => l10n.commonErrorNetwork,
+    NetworkError(:final reason) => switch (reason) {
+      NetworkFailureReason.noInternet => l10n.commonErrorNoInternet,
+      NetworkFailureReason.timeout => l10n.commonErrorTimeout,
+      NetworkFailureReason.serverUnreachable =>
+        l10n.commonErrorServerUnreachable,
+    },
     UnauthorizedError() => l10n.commonErrorUnauthorized,
     ForbiddenError() => l10n.commonErrorForbidden,
     NotFoundError() => l10n.commonErrorNotFound,
     ConflictError() => l10n.commonErrorConflict,
     ValidationError() => l10n.commonErrorValidation,
+    ServerError(:final statusCode)
+        when statusCode == 502 ||
+            statusCode == 503 ||
+            statusCode == 504 ||
+            statusCode == 530 =>
+      l10n.commonErrorServerUnreachable,
     ServerError() => l10n.commonErrorServer,
     UnknownError() => fallback ?? l10n.commonErrorUnknown,
     _ => fallback ?? l10n.commonErrorUnknown,
-  };
-}
-
-bool _isConnectivityFailure(DioException error) {
-  return switch (error.type) {
-    DioExceptionType.connectionTimeout ||
-    DioExceptionType.sendTimeout ||
-    DioExceptionType.receiveTimeout ||
-    DioExceptionType.connectionError => true,
-    DioExceptionType.unknown => error.response == null,
-    _ => false,
   };
 }
 
@@ -155,9 +154,9 @@ const Map<String, String> _codeMessages = {
       'Bạn đang có một yêu cầu chuyển lớp chờ duyệt.',
   // Homework (PR #70 + Cohort).
   'HOMEWORK_AI_DRAFT_UNAVAILABLE':
-      'Chưa tạo được gợi ý chấm bằng AI. Giáo viên có thể xem bài nộp và chấm trực tiếp.',
+      'Chưa tạo được gợi ý chấm tự động. Giáo viên có thể xem bài nộp và chấm trực tiếp.',
   'HOMEWORK_SUBMISSION_CHANGED':
-      'Học viên vừa nộp phiên bản mới. Vui lòng tải lại trước khi công bố điểm.',
+      'Học viên vừa nộp bản cập nhật mới. Vui lòng tải lại trước khi công bố điểm.',
   'HOMEWORK_ALREADY_GRADED':
       'Bài tập này đã được chấm điểm nên không thể nộp lại.',
   'HOMEWORK_CLOSED': 'Bài tập đã đóng hoặc không còn mở nộp.',
@@ -165,11 +164,11 @@ const Map<String, String> _codeMessages = {
       'Vui lòng hoàn thành các bài luyện tập đính kèm trước khi nộp.',
   // AI / Subscriptions gates.
   'AI_CREDIT_REQUIRED':
-      'Bạn chưa có lượt AI cho tính năng này. Vào Mua gói để mua thêm lượt.',
+      'Bạn chưa có lượt luyện tập cho tính năng này. Vào Gói học để mở thêm lượt.',
   'SELF_STUDY_PACKAGE_REQUIRED':
       'Bạn cần kích hoạt gói tự học để sử dụng nội dung này.',
   'WRITING_PACKAGE_REQUIRED':
-      'Bạn cần gói luyện viết AI để chấm bài viết.',
+      'Bạn cần mở gói luyện viết để sử dụng tính năng chấm bài viết.',
   // Cohort schedule requests.
   'COHORT_SCHEDULE_REQUEST_PENDING':
       'Lớp đang có một yêu cầu dời lịch/hủy lớp chờ xử lý.',
@@ -202,7 +201,7 @@ const Map<String, String> _codeMessages = {
   'CONCURRENCY_CONFLICT':
       'Dữ liệu vừa được cập nhật. Vui lòng tải lại và thử lại.',
   'DUPLICATE_REQUEST': 'Yêu cầu này đã được gửi trước đó.',
-  'UPSTREAM_TIMEOUT': 'Hệ thống phản hồi quá lâu. Vui lòng thử lại sau.',
+  'UPSTREAM_TIMEOUT': 'Kết nối quá thời gian, vui lòng thử lại sau.',
 };
 
 /// Maps a backend `errorCode` to user-facing copy, or `null` when the code is

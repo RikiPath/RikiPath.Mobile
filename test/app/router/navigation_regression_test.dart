@@ -403,14 +403,12 @@ void main() {
         router.go(AppRoutes.learnRoadmap);
         await tester.pumpAndSettle();
         expect(find.byType(LearningRoadmapScreen), findsOneWidget);
+        // Level-2 detail screens hide the bottom navigation.
+        expect(find.byType(SakuraBottomNavigation), findsNothing);
 
-        // Switch to Practice tab, verify tab 2 selected
-        await tester.tap(
-          find.descendant(
-            of: find.byType(SakuraBottomNavigation),
-            matching: find.text('Luyện tập'),
-          ),
-        );
+        // Switch to Practice branch (same call the tab bar makes), verify
+        // tab 2 selected once the root tab shows the navigation again.
+        _goBranch(tester, 2);
         await tester.pumpAndSettle();
         expect(find.byType(PracticeScreen), findsOneWidget);
         expect(
@@ -433,12 +431,7 @@ void main() {
         expect(find.byType(LearningRoadmapScreen), findsOneWidget);
 
         // Switch to Profile tab, press Android back -> lands back on Tab 0 (Home)
-        await tester.tap(
-          find.descendant(
-            of: find.byType(SakuraBottomNavigation),
-            matching: find.text('Cá nhân'),
-          ),
-        );
+        _goBranch(tester, 4);
         await tester.pumpAndSettle();
         expect(find.byType(ProfileScreen), findsOneWidget);
 
@@ -1455,4 +1448,12 @@ class _RegNotebookRepository implements NotebookRepository {
 class _StubLearnerMyCoursesController extends LearnerMyCoursesController {
   @override
   Future<List<LearnerStudyCourseDetail>> build() async => const [];
+}
+
+/// Switches shell branch exactly like a bottom-navigation tap does; used
+/// while a level-2 screen hides the bar.
+void _goBranch(WidgetTester tester, int index) {
+  tester
+      .widget<StatefulNavigationShell>(find.byType(StatefulNavigationShell))
+      .goBranch(index);
 }

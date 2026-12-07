@@ -595,6 +595,79 @@ void main() {
   });
 
   testWidgets(
+    'Phone layout folds entitlements into a one-line banner and filters via a sheet',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repo = _FakeCohortRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [cohortRepositoryProvider.overrideWithValue(repo)],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('vi'),
+            home: const LearnerCohortsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // One-line ticket banner, details folded; no raw IDs or references.
+      expect(
+        find.byKey(const Key('learner_cohorts_entitlement_banner')),
+        findsOneWidget,
+      );
+      expect(find.text('Bạn còn 1 lượt đăng ký lớp nhóm'), findsOneWidget);
+      expect(find.textContaining('ENT-C10'), findsNothing);
+      expect(find.textContaining('Lớp #'), findsNothing);
+      await tester.tap(
+        find.byKey(const Key('learner_cohorts_entitlement_toggle')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Lớp học nhóm theo gói • Chưa sử dụng'),
+        findsOneWidget,
+      );
+
+      // The 2x2 dropdown grid is replaced by search + "Lọc".
+      expect(find.byKey(const Key('cohort_filter_intensity')), findsNothing);
+      expect(
+        find.byKey(const Key('learner_cohorts_search_field')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('cohort_filter_open_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('cohort_filter_intensity_Light')),
+      );
+      final weekday = find.byKey(const ValueKey('cohort_filter_weekday_3'));
+      await tester.ensureVisible(weekday);
+      await tester.pumpAndSettle();
+      await tester.tap(weekday);
+      await tester.pump();
+      // Nothing is applied until "Xem kết quả".
+      expect(repo.cohortQueries.last['intensity'], isNull);
+      await tester.tap(find.byKey(const Key('cohort_filter_apply_button')));
+      await tester.pumpAndSettle();
+      expect(repo.cohortQueries.last['intensity'], 'Light');
+      expect(repo.cohortQueries.last['weekday'], 3);
+      expect(find.text('Lọc (2)'), findsOneWidget);
+      expect(find.byKey(const Key('cohort_filter_tag_intensity')), findsOneWidget);
+
+      // Removing a tag drops that criterion only.
+      await tester.tap(find.byKey(const Key('cohort_filter_tag_intensity')));
+      await tester.pumpAndSettle();
+      expect(repo.cohortQueries.last['intensity'], isNull);
+      expect(repo.cohortQueries.last['weekday'], 3);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'LearnerCohortDetailScreen renders room link, cohort homework grade & mentor support plan',
     (tester) async {
       final repo = _FakeCohortRepository();

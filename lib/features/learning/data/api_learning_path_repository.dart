@@ -9,7 +9,8 @@ class ApiLearningPathRepository
     implements
         LearningPathRepository,
         LearningPathVersionRepository,
-        LearningPathDayRepository {
+        LearningPathDayRepository,
+        LearningPathGenerationRepository {
   const ApiLearningPathRepository(this._client);
 
   final ApiClient _client;
@@ -139,6 +140,33 @@ class ApiLearningPathRepository
     return _readVersioned(response.data, LearningPathStatus.active);
   }
 
+  @override
+  Future<LearningPathGenerationStatus> loadGenerationStatus() async {
+    final response = await _client.get<Object?>(
+      LearningApiPaths.generationStatus,
+    );
+    try {
+      final dto = readLearningPathGenerationStatus(response.data);
+      return LearningPathGenerationStatus(
+        state: dto.state,
+        kind: dto.kind,
+        stage: dto.stage,
+        completedBatches: dto.completedBatches,
+        totalBatches: dto.totalBatches,
+        planDurationDays: dto.planDurationDays,
+        continuesWhenClientLeaves: dto.continuesWhenClientLeaves,
+        pathId: dto.pathId,
+        errorCode: dto.errorCode,
+        errorMessage: dto.errorMessage,
+        creditsPreserved: dto.creditsPreserved,
+      );
+    } on FormatException {
+      throw const UnknownError(
+        message: 'The learning-path generation status did not match the contract.',
+      );
+    }
+  }
+
   RecommendedLearningPath _readVersioned(
     Object? body, [
     LearningPathStatus? expectedStatus,
@@ -169,6 +197,9 @@ class ApiLearningPathRepository
                 day: day.day,
                 title: day.title,
                 focus: day.focus,
+                date: day.date,
+                coreStudyMinutes: day.coreStudyMinutes,
+                skills: List<String>.unmodifiable(day.skills),
                 canStart: day.canStart,
                 isStarted: day.isStarted,
                 isCompleted: day.isCompleted,
@@ -197,6 +228,37 @@ class ApiLearningPathRepository
       suggestedExamDate: dto.suggestedExamDate,
       focusTopics: List<String>.unmodifiable(dto.focusTopics),
       dailySchedules: List<RecommendedLearningDay>.unmodifiable(dailySchedules),
+      phases: List<LearningPathPhase>.unmodifiable([
+        for (final phase in dto.phases)
+          LearningPathPhase(
+            title: phase.title,
+            focus: phase.focus,
+            startDay: phase.startDay,
+            endDay: phase.endDay,
+            startDate: phase.startDate,
+            endDate: phase.endDate,
+          ),
+      ]),
+      sectionAssessments: List<LearningPathSectionAssessment>.unmodifiable([
+        for (final item in dto.sectionAssessments)
+          LearningPathSectionAssessment(
+            sectionTitle: item.sectionTitle,
+            skill: item.skill,
+            skillCode: item.skillCode,
+            estimatedLevelCode: item.estimatedLevelCode,
+            hasData: item.hasData,
+            scorePercent: item.scorePercent,
+            correctCount: item.correctCount,
+            totalCount: item.totalCount,
+            recommendation: item.recommendation,
+          ),
+      ]),
+      studyTimeAdvice: dto.studyTimeAdvice,
+      estimationNote: dto.estimationNote,
+      dailyStudyMinutes: dto.dailyStudyMinutes,
+      totalStudyDays: dto.totalStudyDays,
+      planningExamDate: dto.planningExamDate,
+      isAlternativePlan: dto.isAlternativePlan,
       pathId: dto.pathId,
       version: dto.version,
       status: switch (dto.status?.toUpperCase()) {

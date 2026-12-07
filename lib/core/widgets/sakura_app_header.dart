@@ -88,10 +88,9 @@ class SakuraAppHeader extends ConsumerWidget implements PreferredSizeWidget {
       actions: [
         if (showHeaderStreak && effectiveStreak != null)
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: AppSpacing.space1,
-            ),
+            key: const ValueKey<String>('home_streak_pill'),
+            height: 32,
+            padding: const EdgeInsets.fromLTRB(8, 0, 10, 0),
             decoration: BoxDecoration(
               color: AppColors.streakFireBackground,
               borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -131,6 +130,7 @@ class SakuraAppHeader extends ConsumerWidget implements PreferredSizeWidget {
         ),
         IconButton(
           key: const ValueKey<String>('home_calendar_button'),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           icon: const SakuraColorfulIcon(
             type: SakuraColorfulIconType.calendar,
             size: 24,

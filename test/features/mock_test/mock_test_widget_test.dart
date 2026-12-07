@@ -36,7 +36,53 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
+        find.byKey(const ValueKey<String>('practice_section_tabs')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('practice_tab_standard')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('practice_tab_ai')),
+        findsOneWidget,
+      );
+
+      // Default tab: Luyện tập thường
+      expect(
         find.byKey(const ValueKey<String>('practice_mock_library_card')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('practice_sets_card')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('practice_daily_review_card')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('practice_writing_card')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('practice_essay_writing_card')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('practice_speech_card')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('practice_text_scan_card')),
+        findsNothing,
+      );
+
+      // Switch to AI tab: Luyện tập AI
+      await tester.tap(find.byKey(const ValueKey<String>('practice_tab_ai')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('practice_ai_credits_banner')),
         findsOneWidget,
       );
       expect(
@@ -44,8 +90,16 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.byKey(const ValueKey<String>('practice_daily_review_card')),
+        find.byKey(const ValueKey<String>('practice_speech_card')),
         findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('practice_text_scan_card')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('practice_mock_library_card')),
+        findsNothing,
       );
       expect(find.text('Luyện tập theo nhịp của bạn'), findsNothing);
       expect(find.text('Chiến lược ôn luyện'), findsNothing);
@@ -80,6 +134,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
+        await tester.tap(find.byKey(const ValueKey<String>('practice_tab_ai')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
         await _pump(
           tester,
           container,
@@ -107,6 +165,10 @@ void main() {
       textScale: 2,
       locale: const Locale('ja'),
     );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const ValueKey<String>('practice_tab_ai')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 

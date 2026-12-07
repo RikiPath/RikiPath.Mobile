@@ -9,7 +9,6 @@ import 'package:rikipath_mobile/app/router/app_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/widgets/riki_toast_host.dart';
-import 'package:rikipath_mobile/core/widgets/riki_bottom_navigation_bar.dart';
 import 'package:rikipath_mobile/features/catalog/application/jlpt_catalog_controller.dart';
 import 'package:rikipath_mobile/features/learning/application/learning_controller.dart';
 import 'package:rikipath_mobile/features/learning/data/fixture_learning_repository.dart';
@@ -27,6 +26,7 @@ import 'package:rikipath_mobile/features/vocabulary/presentation/vocabulary_libr
 
 import '../../support/test_auth_session.dart';
 import '../../support/test_jlpt_catalog.dart';
+import '../../support/shell_navigation_expectations.dart';
 
 void main() {
   test('vocabulary routes are nested Learn-branch paths', () {
@@ -54,10 +54,7 @@ void main() {
     );
     expect(find.text('Nội dung bổ sung'), findsOneWidget);
 
-    final navigation = tester.widget<RikiBottomNavigationBar>(
-      find.byType(RikiBottomNavigationBar),
-    );
-    expect(navigation.selectedIndex, 1);
+    expectShellBranch(tester, 1);
 
     await tester.tap(
       find.byKey(const ValueKey<String>('vocabulary_filter_dropdown')),
@@ -164,10 +161,7 @@ void main() {
       find.byKey(const ValueKey<String>('shared_bank_grammar')),
       findsOneWidget,
     );
-    final navigation = tester.widget<RikiBottomNavigationBar>(
-      find.byType(RikiBottomNavigationBar),
-    );
-    expect(navigation.selectedIndex, 1);
+    expectShellBranch(tester, 1);
 
     await tester.tap(
       find.byKey(const ValueKey<String>('shared_bank_vocabulary')),

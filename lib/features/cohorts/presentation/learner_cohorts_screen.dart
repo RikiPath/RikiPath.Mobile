@@ -9,6 +9,7 @@ import 'package:rikipath_mobile/core/errors/app_error_message.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/network/safe_external_http_uri.dart';
 import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
+import 'package:rikipath_mobile/core/utils/student_display_formatters.dart';
 import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/cohorts/presentation/widgets/cohort_summary_facts.dart';
 import 'package:rikipath_mobile/features/cohorts/application/cohort_controller.dart';
@@ -371,8 +372,266 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Điện thoại (< 768px): banner lượt đăng ký một dòng + thanh "Tìm + Lọc".
+  // ---------------------------------------------------------------------------
+
+  void _resetAllFilters() {
+    _searchController.clear();
+    setState(() => _selectedLevel = 'ALL');
+    ref.read(learnerCohortFilterProvider.notifier).clear();
+  }
+
+  static String? _labelFor<T>(List<(T, String)> options, T value) {
+    for (final (v, label) in options) {
+      if (v == value) return label;
+    }
+    return null;
+  }
+
+  Widget _buildEntitlementBanner(CohortDiscoveryData value) {
+    final usable = value.entitlements.where((e) => e.isUsable).length;
+    return Container(
+      key: const Key('learner_cohorts_entitlement_banner'),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space3),
+      decoration: BoxDecoration(
+        color: AppColors.brandTint.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(
+          color: AppColors.brandPrimary.withValues(alpha: 0.2),
+        ),
+      ),
+      child: RikiDisclosure(
+        headerKey: const Key('learner_cohorts_entitlement_toggle'),
+        leading: const Icon(
+          Icons.confirmation_number_outlined,
+          size: 20,
+          color: AppColors.brandPrimaryPressed,
+        ),
+        title: StudentDisplayFormatters.groupEnrollmentQuotaMessage(usable),
+        titleMaxLines: 1,
+        trailingLabel: 'Xem chi tiết',
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.space3),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (value.entitlements.isEmpty)
+                Text(
+                  'Lượt đăng ký lớp nhóm đi kèm một số gói học. Khi bạn có lượt, thông tin sẽ hiện ở đây.',
+                  style: AppTypography.metadata.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                )
+              else
+                for (final ent in value.entitlements)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.space1),
+                    child: Row(
+                      children: [
+                        Icon(
+                          ent.isUsable
+                              ? Icons.check_circle_outline_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          size: 16,
+                          color: ent.isUsable
+                              ? AppColors.success
+                              : AppColors.textMuted,
+                        ),
+                        const SizedBox(width: AppSpacing.space2),
+                        Expanded(
+                          child: Text(
+                            StudentDisplayFormatters.humanizeEnrollmentRecord(
+                              ent.status,
+                              isUsable: ent.isUsable,
+                            ),
+                            style: AppTypography.metadata.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobileSearchBar(CohortDiscoveryFilter filter) {
+    final intensityLabel = _labelFor(_intensityOptions, filter.intensity);
+    final weekdayLabel = _labelFor(_weekdayOptions, filter.weekday);
+    String? timeLabel;
+    for (final (from, to, label) in _timeOptions) {
+      if (from == filter.fromTime && to == filter.toTime) timeLabel = label;
+    }
+    final mentorLabel = filter.mentorId == null
+        ? null
+        : _knownMentors[filter.mentorId];
+
+    final tags = <RikiActiveFilterTag>[
+      if (_selectedLevel != 'ALL')
+        RikiActiveFilterTag(
+          key: const Key('cohort_filter_tag_level'),
+          label: _selectedLevel,
+          onRemove: () {
+            setState(() => _selectedLevel = 'ALL');
+            _setFilter(filter.copyWith(level: () => null));
+          },
+        ),
+      if (filter.intensity != null)
+        RikiActiveFilterTag(
+          key: const Key('cohort_filter_tag_intensity'),
+          label: intensityLabel ?? filter.intensity!,
+          onRemove: () => _setFilter(filter.copyWith(intensity: () => null)),
+        ),
+      if (filter.weekday != null)
+        RikiActiveFilterTag(
+          key: const Key('cohort_filter_tag_weekday'),
+          label: weekdayLabel ?? '',
+          onRemove: () => _setFilter(filter.copyWith(weekday: () => null)),
+        ),
+      if (filter.fromTime != null || filter.toTime != null)
+        RikiActiveFilterTag(
+          key: const Key('cohort_filter_tag_time'),
+          label: timeLabel ?? 'Khung giờ',
+          onRemove: () => _setFilter(
+            filter.copyWith(fromTime: () => null, toTime: () => null),
+          ),
+        ),
+      if (filter.mentorId != null)
+        RikiActiveFilterTag(
+          key: const Key('cohort_filter_tag_mentor'),
+          label: mentorLabel ?? 'Giáo viên',
+          onRemove: () => _setFilter(filter.copyWith(mentorId: () => null)),
+        ),
+    ];
+
+    return RikiSearchFilterBar(
+      key: const Key('learner_cohort_filters'),
+      controller: _searchController,
+      hintText: 'Tìm lớp, giáo viên hoặc lịch học',
+      searchFieldKey: const Key('learner_cohorts_search_field'),
+      filterButtonKey: const Key('cohort_filter_open_button'),
+      onChanged: (_) => setState(() {}),
+      onOpenFilters: () => _openFilterSheet(filter),
+      activeFilterCount: tags.length,
+      activeTags: tags,
+    );
+  }
+
+  Future<void> _openFilterSheet(CohortDiscoveryFilter filter) async {
+    final mentors = _knownMentors.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    final result = await showRikiFilterSheet(
+      context: context,
+      title: 'Lọc lớp học',
+      applyButtonKey: const Key('cohort_filter_apply_button'),
+      resetButtonKey: const Key('cohort_filter_reset_button'),
+      sections: <RikiFilterSection<Object?>>[
+        RikiFilterSection<Object?>(
+          id: 'level',
+          title: 'Cấp độ',
+          value: _selectedLevel,
+          resetValue: 'ALL',
+          options: [
+            for (final level in ['ALL', 'N5', 'N4', 'N3', 'N2'])
+              RikiFilterOption<Object?>(
+                key: ValueKey('cohort_filter_level_$level'),
+                value: level,
+                label: level == 'ALL' ? 'Tất cả' : level,
+              ),
+          ],
+        ),
+        RikiFilterSection<Object?>(
+          id: 'intensity',
+          title: 'Cường độ',
+          value: filter.intensity,
+          resetValue: null,
+          options: [
+            for (final (value, label) in _intensityOptions)
+              RikiFilterOption<Object?>(
+                key: ValueKey('cohort_filter_intensity_${value ?? 'all'}'),
+                value: value,
+                label: label,
+              ),
+          ],
+        ),
+        RikiFilterSection<Object?>(
+          id: 'weekday',
+          title: 'Ngày học',
+          value: filter.weekday,
+          resetValue: null,
+          options: [
+            for (final (value, label) in _weekdayOptions)
+              RikiFilterOption<Object?>(
+                key: ValueKey(
+                  'cohort_filter_weekday_${value?.toString() ?? 'all'}',
+                ),
+                value: value,
+                label: label,
+              ),
+          ],
+        ),
+        RikiFilterSection<Object?>(
+          id: 'time',
+          title: 'Khung giờ',
+          value: (filter.fromTime, filter.toTime),
+          resetValue: (null, null),
+          options: [
+            for (final (from, to, label) in _timeOptions)
+              RikiFilterOption<Object?>(
+                key: ValueKey(
+                  'cohort_filter_time_${from ?? 'all'}_${to ?? 'all'}',
+                ),
+                value: (from, to),
+                label: label,
+              ),
+          ],
+        ),
+        if (mentors.isNotEmpty)
+          RikiFilterSection<Object?>(
+            id: 'mentor',
+            title: 'Giáo viên',
+            value: filter.mentorId,
+            resetValue: null,
+            options: [
+              const RikiFilterOption<Object?>(
+                key: ValueKey('cohort_filter_mentor_all'),
+                value: null,
+                label: 'Tất cả',
+              ),
+              for (final m in mentors)
+                RikiFilterOption<Object?>(
+                  key: ValueKey('cohort_filter_mentor_${m.key}'),
+                  value: m.key,
+                  label: m.value,
+                ),
+            ],
+          ),
+      ],
+    );
+    if (result == null || !mounted) return;
+    final level = result['level'] as String? ?? 'ALL';
+    final time = result['time'] as (String?, String?)? ?? (null, null);
+    setState(() => _selectedLevel = level);
+    _setFilter(
+      filter.copyWith(
+        level: () => level == 'ALL' ? null : level,
+        intensity: () => result['intensity'] as String?,
+        weekday: () => result['weekday'] as int?,
+        fromTime: () => time.$1,
+        toTime: () => time.$2,
+        mentorId: () => result['mentor'] as int?,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final compact = RikiBreakpoints.isCompact(context);
     final state = ref.watch(learnerCohortDiscoveryProvider);
     final filter = ref.watch(learnerCohortFilterProvider);
     final query = _searchController.text.trim().toLowerCase();
@@ -439,6 +698,12 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
                       key: Key('learner_cohorts_reloading'),
                     ),
                   ),
+                if (compact) ...[
+                  _buildEntitlementBanner(value),
+                  const SizedBox(height: RikiMobileMetrics.cardGap),
+                  _buildMobileSearchBar(filter),
+                  const SizedBox(height: AppSpacing.space4),
+                ] else ...[
                 RikiCard(
                   backgroundColor: AppColors.brandTint.withValues(alpha: 0.45),
                   borderColor: AppColors.brandPrimary.withValues(alpha: 0.2),
@@ -457,7 +722,7 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
                         const SizedBox(height: 6),
                         for (final ent in value.entitlements)
                           Text(
-                            '• Lớp #${ent.studyCohortId}: ${ent.entitlementReference} (${_entitlementStatusLabel(ent.status)})',
+                            '• ${StudentDisplayFormatters.humanizeEnrollmentRecord(ent.status, isUsable: ent.isUsable)}',
                             style: AppTypography.metadata.copyWith(
                               color: AppColors.textSecondary,
                             ),
@@ -483,6 +748,7 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.space4),
+                ],
                 Builder(
                   builder: (context) {
                     final filtered = value.cohorts.where((c) {
@@ -513,15 +779,11 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
                           if (hasFilters)
                             TextButton.icon(
                               key: const Key('learner_cohorts_clear_filters'),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _selectedLevel = 'ALL');
-                                ref
-                                    .read(learnerCohortFilterProvider.notifier)
-                                    .clear();
-                              },
+                              onPressed: _resetAllFilters,
                               icon: const Icon(Icons.filter_alt_off_outlined),
-                              label: const Text('Xóa bộ lọc'),
+                              label: Text(
+                                compact ? 'Đặt lại bộ lọc' : 'Xóa bộ lọc',
+                              ),
                             ),
                         ],
                       );
@@ -598,14 +860,6 @@ class _LearnerCohortsScreenState extends ConsumerState<LearnerCohortsScreen> {
       ),
     );
   }
-
-  static String _entitlementStatusLabel(String status) => switch (status) {
-    'Approved' || 'Available' || 'Usable' => 'Khả dụng',
-    'Consumed' || 'Used' => 'Đã sử dụng',
-    'Revoked' => 'Đã thu hồi',
-    'Expired' => 'Hết hạn',
-    _ => status,
-  };
 }
 
 /// "★ 4.6 · 12 đánh giá" from the public cohort review summary, or

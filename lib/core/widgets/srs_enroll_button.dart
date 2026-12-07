@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:rikipath_mobile/features/practice/application/daily_review_controller.dart';
+import 'package:rikipath_mobile/features/practice/application/srs_v2_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
 import 'package:rikipath_mobile/core/errors/app_error_message.dart';
@@ -190,6 +192,8 @@ class _SrsEnrollButtonState extends State<SrsEnrollButton> {
       });
       final container = _containerOrNull();
       container?.invalidate(sidebarCountersProvider);
+      container?.invalidate(srsV2ControllerProvider);
+      container?.invalidate(dailyReviewControllerProvider);
       if (container != null) {
         try {
           container

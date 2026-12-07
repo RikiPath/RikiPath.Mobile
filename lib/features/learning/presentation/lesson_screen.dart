@@ -4,9 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:rikipath_mobile/app/router/app_routes.dart';
 import 'package:rikipath_mobile/app/router/navigation_helpers.dart';
 import 'package:rikipath_mobile/app/theme/app_theme.dart';
+import 'package:rikipath_mobile/core/errors/api_error.dart';
 import 'package:rikipath_mobile/core/localization/localization.dart';
 import 'package:rikipath_mobile/core/notifications/riki_toast_service.dart';
-import 'package:rikipath_mobile/core/widgets/sakura_loading.dart';
+import 'package:rikipath_mobile/core/widgets/riki_design_system.dart';
 import 'package:rikipath_mobile/features/learning/application/lesson_controller.dart';
 import 'package:rikipath_mobile/features/learning/domain/lesson.dart';
 import 'package:rikipath_mobile/features/learning/domain/lesson_session.dart';
@@ -18,19 +19,39 @@ import 'package:rikipath_mobile/features/learning/presentation/widgets/lesson_lo
 import 'package:rikipath_mobile/features/learning/presentation/widgets/lesson_shared_widgets.dart';
 import 'package:rikipath_mobile/features/learning/presentation/widgets/lesson_state_views.dart';
 import 'package:rikipath_mobile/features/learning/presentation/widgets/lesson_video_view.dart';
+import 'package:rikipath_mobile/features/learning/presentation/widgets/unified_lesson_player.dart';
 import 'package:rikipath_mobile/features/notebook/application/notebook_controller.dart';
 import 'package:rikipath_mobile/features/notebook/domain/notebook.dart';
+import 'package:rikipath_mobile/features/subscriptions/application/subscription_controller.dart';
+import 'package:rikipath_mobile/features/subscriptions/domain/subscription_models.dart';
 
 class LessonScreen extends ConsumerWidget {
-  const LessonScreen({required this.lessonId, super.key});
+  const LessonScreen({
+    required this.lessonId,
+    this.sourceMode,
+    this.stageId,
+    super.key,
+  });
 
   final String lessonId;
+  final String? sourceMode;
+  final int? stageId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lessonState = ref.watch(lessonControllerProvider(lessonId));
+    final provider = sourceMode == null
+        ? lessonControllerProvider(lessonId)
+        : lessonWithSourceControllerProvider((
+            lessonId: lessonId,
+            sourceMode: sourceMode,
+          ));
+    final lessonState = ref.watch(provider);
     final session = lessonState.value;
-    final controller = ref.read(lessonControllerProvider(lessonId).notifier);
+    final controller = ref.read(provider.notifier);
+    final accessState = ref.watch(studyAccessProvider);
+    final contentAccess = accessState.hasValue
+        ? resolveFeatureAccess(accessState.requireValue, 'LESSONS_CONTENT')
+        : ResolvedFeatureAccess.unknown;
 
     return PopScope(
       canPop: false,
@@ -54,8 +75,14 @@ class LessonScreen extends ConsumerWidget {
               top: false,
               child: lessonState.when(
                 loading: () => const LessonLoadingView(),
-                error: (_, _) => LessonLoadErrorView(onRetry: controller.retry),
-                data: (data) => _body(context, ref, controller, data),
+                error: (error, _) => _errorBody(context, error, controller),
+                data: (data) => _body(
+                  context,
+                  ref,
+                  controller,
+                  data,
+                  contentAccess,
+                ),
               ),
             ),
           ),
@@ -69,13 +96,108 @@ class LessonScreen extends ConsumerWidget {
     );
   }
 
+  Widget _errorBody(
+    BuildContext context,
+    Object error,
+    LessonController controller,
+  ) {
+    if (error is ApiError) {
+      final code = error.errorCode;
+      if (code == 'SELF_STUDY_PACKAGE_REQUIRED' ||
+          code == 'FEATURE_PLAN_REQUIRED' ||
+          code == 'FEATURE_DISABLED' ||
+          code == 'SUBSCRIPTION_REQUIRED') {
+        return FeatureLockedView(
+          key: const ValueKey<String>('lesson_subscription_locked_view'),
+          isDisabled: code == 'FEATURE_DISABLED',
+          title: code == 'FEATURE_DISABLED'
+              ? 'Bài học đang tạm ngừng phục vụ'
+              : 'Cần gói tự học để mở bài này',
+          reason: error.message.isNotEmpty
+              ? error.message
+              : 'Bạn cần gói tự học đang hiệu lực để mở nội dung bài học và làm bài luyện tập.',
+          onViewPlans: () => context.push(AppRoutes.profileSubscriptions),
+          secondaryLabel: 'Quay lại lộ trình',
+          onSecondaryAction: () => context.go(AppRoutes.learnRoadmap),
+        );
+      }
+      if (code == 'SELF_STUDY_LESSON_LOCKED') {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.space5),
+            child: RikiCard(
+              key: const ValueKey<String>('lesson_prerequisite_locked_view'),
+              borderColor: AppColors.border,
+              padding: const EdgeInsets.all(AppSpacing.space5),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(
+                    Icons.lock_outline_rounded,
+                    size: 40,
+                    color: AppColors.textMuted,
+                  ),
+                  const SizedBox(height: AppSpacing.space3),
+                  Text(
+                    'Chưa mở bài học này',
+                    style: AppTypography.sectionTitle,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.space2),
+                  Text(
+                    error.message.isNotEmpty
+                        ? error.message
+                        : 'Hãy hoàn thành bài học trước đó trong lộ trình để mở bài này.',
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.space4),
+                  RikiPrimaryButton(
+                    label: 'Quay lại lộ trình',
+                    onPressed: () => stageId != null
+                        ? context.go(AppRoutes.learnRoadmapStage(stageId!))
+                        : context.go(AppRoutes.learnRoadmap),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+    }
+    return LessonLoadErrorView(onRetry: controller.retry);
+  }
+
   Widget _body(
     BuildContext context,
     WidgetRef ref,
     LessonController controller,
     LessonSession session,
+    ResolvedFeatureAccess contentAccess,
   ) {
     final lesson = session.lesson;
+    if (lesson.remoteLessonId != null &&
+        !contentAccess.isUnknown &&
+        !contentAccess.allowed) {
+      return FeatureLockedView(
+        key: const ValueKey<String>('lesson_subscription_locked_view'),
+        isDisabled: contentAccess.isDisabled,
+        title: contentAccess.isDisabled
+            ? 'Bài học đang tạm ngừng phục vụ'
+            : 'Cần gói tự học để mở bài này',
+        reason: contentAccess.lockReason ??
+            'Bạn cần gói tự học đang hiệu lực để học bài và làm bài luyện tập.',
+        onViewPlans: () => context.push(AppRoutes.profileSubscriptions),
+        secondaryLabel: 'Quay lại lộ trình',
+        onSecondaryAction: () => stageId != null
+            ? context.go(AppRoutes.learnRoadmapStage(stageId!))
+            : context.go(AppRoutes.learnRoadmap),
+      );
+    }
+
     if (lesson.availability == LessonAvailability.locked) {
       return LessonLockedView(
         lesson: lesson,
@@ -85,6 +207,27 @@ class LessonScreen extends ConsumerWidget {
                 AppRoutes.lesson(lesson.prerequisite!.routeId),
               ),
         onBackToRoadmap: () => context.go(AppRoutes.learnRoadmap),
+      );
+    }
+
+    if (lesson.remoteLessonId != null) {
+      final mediaDriver = ref.watch(lessonMediaDriverProvider(lessonId));
+      return UnifiedLessonPlayerView(
+        lesson: lesson,
+        sourceMode: sourceMode,
+        stageId: stageId,
+        onToggleVocabularyBookmark: (index) {
+          _bookmarkVocabulary(context, ref, controller, lesson, index);
+        },
+        onToggleKanjiBookmark: (index) {
+          _bookmarkKanji(context, ref, controller, lesson, index);
+        },
+        onToggleGrammarBookmark: (index) {
+          _bookmarkGrammar(context, ref, controller, lesson, index);
+        },
+        videoController: mediaDriver.videoController,
+        onInitializeVideo: controller.openVideo,
+        onToggleVideoPlayback: controller.togglePlayback,
       );
     }
 

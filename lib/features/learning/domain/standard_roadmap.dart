@@ -42,6 +42,8 @@ class RoadmapCheckpoint {
     this.passingScorePercent = 70,
     required this.isUnlocked,
     required this.isPassed,
+    this.isCompleted = false,
+    this.needsReview = false,
     this.bestScorePercent,
     this.attemptCount = 0,
     required this.status,
@@ -57,6 +59,8 @@ class RoadmapCheckpoint {
   final double passingScorePercent;
   final bool isUnlocked;
   final bool isPassed;
+  final bool isCompleted;
+  final bool needsReview;
   final double? bestScorePercent;
   final int attemptCount;
   final String status;
@@ -75,6 +79,7 @@ class StandardRoadmapStage {
     this.isBridgeStage = false,
     required this.sortOrder,
     required this.status,
+    this.needsReview = false,
     required this.totalLessons,
     required this.completedLessons,
     this.estimatedMinutesTotal = 0,
@@ -92,6 +97,7 @@ class StandardRoadmapStage {
   final bool isBridgeStage;
   final int sortOrder;
   final String status;
+  final bool needsReview;
   final int totalLessons;
   final int completedLessons;
   final int estimatedMinutesTotal;
@@ -161,14 +167,22 @@ class StandardRoadmapLesson {
     this.skillCode,
     this.languageSkillName,
     this.levelCode,
+    this.topicTitle,
+    this.description,
+    this.learningObjectives,
     this.hasPracticeExercise = false,
     this.practicePassed = false,
+    this.needsReview = false,
     this.isLocked = false,
     this.estimatedMinutes = 15,
     this.completionState = 'NotStarted',
     this.isRecommendedNext = false,
     this.isRemediation = false,
     this.recommendationReason,
+    this.bestPracticeScore,
+    this.vocabularyCount = 0,
+    this.kanjiCount = 0,
+    this.grammarCount = 0,
     this.quickCheckExerciseId,
     this.quickCheckQuestionCount = 0,
     this.quickCheckPassingScorePercent,
@@ -183,14 +197,22 @@ class StandardRoadmapLesson {
   final String? skillCode;
   final String? languageSkillName;
   final String? levelCode;
+  final String? topicTitle;
+  final String? description;
+  final String? learningObjectives;
   final bool hasPracticeExercise;
   final bool practicePassed;
+  final bool needsReview;
   final bool isLocked;
   final int estimatedMinutes;
   final String completionState;
   final bool isRecommendedNext;
   final bool isRemediation;
   final String? recommendationReason;
+  final double? bestPracticeScore;
+  final int vocabularyCount;
+  final int kanjiCount;
+  final int grammarCount;
   final int? quickCheckExerciseId;
   final int quickCheckQuestionCount;
   final double? quickCheckPassingScorePercent;

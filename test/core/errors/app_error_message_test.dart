@@ -8,13 +8,29 @@ void main() {
   final l10n = AppLocalizationsVi();
 
   test('network error uses localized copy instead of transport text', () {
-    final message = appErrorMessage(
-      const NetworkError(message: 'SocketException: host lookup failed'),
+    final noInternetMessage = appErrorMessage(
+      const NetworkError(
+        reason: NetworkFailureReason.noInternet,
+        message: 'SocketException: host lookup failed',
+      ),
+      l10n,
+    );
+    final serverUnreachableMessage = appErrorMessage(
+      const NetworkError(message: 'Connection refused'),
+      l10n,
+    );
+    final timeoutMessage = appErrorMessage(
+      const NetworkError(
+        reason: NetworkFailureReason.timeout,
+        message: 'Receive timeout',
+      ),
       l10n,
     );
 
-    expect(message, l10n.commonErrorNetwork);
-    expect(message, isNot(contains('SocketException')));
+    expect(noInternetMessage, l10n.commonErrorNoInternet);
+    expect(noInternetMessage, isNot(contains('SocketException')));
+    expect(serverUnreachableMessage, l10n.commonErrorServerUnreachable);
+    expect(timeoutMessage, l10n.commonErrorTimeout);
   });
 
   test('authorization statuses keep distinct user-facing messages', () {
@@ -69,12 +85,8 @@ void main() {
   });
 
   group('Task 05 backend error codes', () {
-    const offline =
-        'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.';
-
-    test('raw DioException connection/timeout errors map to offline copy', () {
+    test('raw DioException connection/timeout errors map cleanly by cause', () {
       for (final type in [
-        DioExceptionType.connectionError,
         DioExceptionType.connectionTimeout,
         DioExceptionType.receiveTimeout,
         DioExceptionType.sendTimeout,
@@ -83,15 +95,36 @@ void main() {
           DioException(
             requestOptions: RequestOptions(path: '/api/study-courses/cohorts'),
             type: type,
-            error: 'SocketException: Failed host lookup',
           ),
           l10n,
         );
-        expect(message, offline, reason: type.name);
-        expect(message, isNot(contains('SocketException')));
+        expect(message, l10n.commonErrorTimeout, reason: type.name);
       }
-      // The mapped NetworkError uses the same copy.
-      expect(appErrorMessage(const NetworkError(), l10n), offline);
+
+      final offlineMessage = appErrorMessage(
+        DioException(
+          requestOptions: RequestOptions(path: '/api/study-courses/cohorts'),
+          type: DioExceptionType.connectionError,
+          error: 'SocketException: Failed host lookup',
+        ),
+        l10n,
+      );
+      expect(offlineMessage, l10n.commonErrorNoInternet);
+      expect(offlineMessage, isNot(contains('SocketException')));
+
+      final unreachableMessage = appErrorMessage(
+        DioException(
+          requestOptions: RequestOptions(path: '/api/study-courses/cohorts'),
+          type: DioExceptionType.connectionError,
+          error: 'SocketException: Connection refused',
+        ),
+        l10n,
+      );
+      expect(unreachableMessage, l10n.commonErrorServerUnreachable);
+      expect(
+        appErrorMessage(const NetworkError(), l10n),
+        l10n.commonErrorServerUnreachable,
+      );
     });
 
     test('DioException with an envelope body maps through the error code', () {
@@ -198,21 +231,21 @@ void main() {
           ),
           l10n,
         ),
-        contains('Chưa tạo được gợi ý chấm bằng AI'),
+        contains('Chưa tạo được gợi ý chấm tự động'),
       );
       expect(
         appErrorMessage(
           const ConflictError(errorCode: 'HOMEWORK_SUBMISSION_CHANGED'),
           l10n,
         ),
-        contains('Học viên vừa nộp phiên bản mới'),
+        contains('Học viên vừa nộp bản cập nhật mới'),
       );
       expect(
         appErrorMessage(
           const ServerError(statusCode: 403, errorCode: 'AI_CREDIT_REQUIRED'),
           l10n,
         ),
-        contains('chưa có lượt AI'),
+        contains('chưa có lượt luyện tập'),
       );
       expect(
         appErrorMessage(

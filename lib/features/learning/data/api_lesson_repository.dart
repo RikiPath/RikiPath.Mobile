@@ -8,7 +8,10 @@ import 'package:rikipath_mobile/features/learning/domain/lesson.dart';
 import 'package:rikipath_mobile/features/learning/domain/lesson_repository.dart';
 
 class ApiLessonRepository
-    implements LessonRepository, LessonSrsSuggestionsRepository {
+    implements
+        LessonRepository,
+        LessonSrsSuggestionsRepository,
+        LessonUnifiedSyncRepository {
   const ApiLessonRepository(this._client);
 
   final ApiClient _client;
@@ -17,6 +20,19 @@ class ApiLessonRepository
   Future<Lesson> loadLesson(String routeId) async {
     final id = _lessonId(routeId);
     final response = await _client.get<Object?>(LearningApiPaths.lesson(id));
+    return _readLesson(response.data, expectedId: id);
+  }
+
+  @override
+  Future<Lesson> loadLessonForSource(
+    String routeId, {
+    String? sourceMode,
+  }) async {
+    final id = _lessonId(routeId);
+    final path = sourceMode == 'roadmap'
+        ? LearningApiPaths.assessmentRoadmapLesson(id)
+        : LearningApiPaths.lesson(id);
+    final response = await _client.get<Object?>(path);
     return _readLesson(response.data, expectedId: id);
   }
 
@@ -42,6 +58,52 @@ class ApiLessonRepository
     final id = _lessonId(routeId);
     final response = await _client.post<Object?>(LearningApiPaths.complete(id));
     return _readProgress(response.data, expectedId: id);
+  }
+
+  @override
+  Future<LessonProgress> completeLessonForSource(
+    String routeId, {
+    String? sourceMode,
+  }) async {
+    final id = _lessonId(routeId);
+    final path = sourceMode == 'roadmap'
+        ? LearningApiPaths.completeAssessmentRoadmapLesson(id)
+        : LearningApiPaths.complete(id);
+    final response = await _client.post<Object?>(path);
+    return _readProgress(response.data, expectedId: id);
+  }
+
+  @override
+  Future<void> recordInteraction(int lessonId) async {
+    await _client.post<Object?>(LearningApiPaths.lessonInteract(lessonId));
+  }
+
+  @override
+  Future<void> enrollSrsSuggestionsBatch(
+    List<LessonSrsSuggestion> suggestions,
+  ) async {
+    if (suggestions.isEmpty) return;
+    await _client.post<Object?>(
+      LearningApiPaths.reviewEnrollBatch,
+      data: <String, Object?>{
+        'cards': <Map<String, Object?>>[
+          for (final suggestion in suggestions)
+            <String, Object?>{
+              'vocabularyId': ?suggestion.vocabularyId,
+              'kanjiId': ?suggestion.kanjiId,
+              'grammarPatternId': ?suggestion.grammarPatternId,
+              'srsCardTemplateId': ?suggestion.srsCardTemplateId,
+              'lessonId': ?suggestion.lessonId,
+              'sourceId': ?suggestion.sourceId,
+              'sourceType': suggestion.sourceType,
+              'sourceLabel': ?suggestion.sourceLabel,
+              'cardType': suggestion.cardType,
+              'frontText': suggestion.frontText,
+              'backText': suggestion.backText,
+            },
+        ],
+      },
+    );
   }
 
   @override
