@@ -1,0 +1,49 @@
+name: Build iOS IPA (Unsigned for Sideloadly)
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'API_BASE_URL (https://..., không có /api ở cuối)'
+        required: true
+        default: 'https://meetings-vessels-towards-reading.trycloudflare.com'
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build unsigned iOS app
+        run: |
+          API_URL="${{ inputs.api_base_url }}"
+          API_URL="${API_URL%/}"
+          flutter build ios --release --no-codesign \
+            --dart-define=APP_ENV=development \
+            --dart-define=API_PROFILE=remote \
+            --dart-define=API_BASE_URL="$API_URL" \
+            --dart-define=SWAGGER_URL="$API_URL/swagger/index.html" \
+            --dart-define=ENABLE_API_LOGGING=false
+
+      - name: Package RikiPath.ipa
+        run: |
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r RikiPath.ipa Payload
+
+      - name: Upload RikiPath.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RikiPath-iOS-IPA
+          path: RikiPath.ipa
+          retention-days: 14
